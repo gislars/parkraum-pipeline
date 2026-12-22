@@ -1,0 +1,16 @@
+# 0007: Kreuzungen über Straßenflächen freihalten
+
+Status: angenommen, Dezember 2026
+
+## Kontext
+Bisher wurden 5 m um die Schnittpunkte der Bordsteinlinien ausgestanzt. In breiten Einmündungen blieb
+dazwischen ein Rest stehen, und Fortsetzungen derselben Straße mussten über den Namen erkannt werden.
+
+## Entscheidung
+Eine Kreuzung ist ein OSM-Knoten mit mindestens drei Armen. Freigehalten wird die Fläche jeder anderen
+Straße in der Nähe des Knotens, erweitert um 5 m. Zufahrten nutzen dasselbe Verfahren ohne Zuschlag.
+
+## Folgen
+Keine Reste in Einmündungen und keine Sonderfälle für geteilte Ways. An T-Kreuzungen bleibt die
+durchgehende Seite frei zum Parken. Straßen, die in OSM keinen gemeinsamen Knoten haben, gelten nicht
+als Kreuzung.

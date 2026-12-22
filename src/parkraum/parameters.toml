@@ -1,0 +1,44 @@
+# Alle fachlichen Annahmen der Berechnung stehen hier und nur hier.
+# Nach einer Änderung genügt `parkraum process`, ein neuer Import ist nicht nötig.
+
+[general]
+srid = 25833              # metrisches Koordinatensystem für alle Berechnungen
+min_segment_m = 1.7       # kürzere Reststücke werden verworfen
+junction_clearance_m = 5  # Parkverbot vor Kreuzungen und Einmündungen (StVO § 12)
+junction_reach_m = 30     # so weit wirkt eine kreuzende Straße um den Knoten
+min_driveway_radius_m = 2 # Mindestabstand von der Mitte einer Zufahrt
+
+# Fahrbahnbreite, wenn kein width-Tag vorhanden ist
+[road_width_m]
+default = 11
+primary = 17
+secondary = 15
+tertiary = 13
+service = 4
+driveway = 2.5            # highway=service + service=driveway
+
+# spacing: Abstand von Fahrzeug zu Fahrzeug, footprint: Platzbedarf eines Fahrzeugs,
+# jeweils entlang des Bordsteins. angle: Drehung zum Bordstein in Grad.
+[vehicle.parallel]
+spacing_m = 5.2
+footprint_m = 4.4
+angle_deg = 0
+
+[vehicle.diagonal]
+spacing_m = 3.1
+footprint_m = 4.384       # (Länge 4,4 m + Breite 1,8 m) / Wurzel 2
+angle_deg = 45
+
+[vehicle.perpendicular]
+spacing_m = 2.5
+footprint_m = 1.8
+angle_deg = 90
+
+# Freizuhaltender Radius am Bordstein je Art der Querung
+[crossing_radius_m]
+signal = 10               # Haltelinie einer Ampel, nur in Fahrtrichtung
+zebra = 4.5
+traffic_signals = 4.5
+extension = 3             # Gehwegvorstreckung oder Sperrfläche
+marked = 2
+default = 2.5

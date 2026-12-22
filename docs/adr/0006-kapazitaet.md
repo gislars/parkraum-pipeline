@@ -1,0 +1,15 @@
+# 0006: Nur ganze Fahrzeuge zählen
+
+Status: angenommen, Dezember 2026
+
+## Kontext
+Bisher rundete eine Tabelle kaufmännisch, eine andere ab. Auf 9 m wurden so zwei Fahrzeuge längs
+gezählt, obwohl sie 9,6 m brauchen. Segmente und Stellplätze ergaben verschiedene Summen.
+
+## Entscheidung
+Kapazität = abgerundet((Länge − Platzbedarf) / Abstand) + 1. Stellplätze entstehen aus dieser Zahl.
+Eine erfasste Kapazität hat Vorrang und wird nach Länge verteilt; ihre Summe bleibt exakt.
+
+## Folgen
+Segmente und Stellplätze stimmen überein, das wird vor jedem Veröffentlichen geprüft. Die Werte sind
+tendenziell niedriger als bisher.

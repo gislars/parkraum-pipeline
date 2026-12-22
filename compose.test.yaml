@@ -1,0 +1,33 @@
+# Eigene Wegwerf-Datenbank im Arbeitsspeicher: Tests berühren nie echte Daten.
+name: parkraum-test
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_DB: test
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, test]
+      interval: 1s
+      retries: 60
+
+  tests:
+    build:
+      context: .
+      target: dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: test
+      PGDATABASE: test
+      PARKRAUM_TEST_DB: "1"
+      COVERAGE_FILE: /tmp/.coverage
+    volumes:
+      - .:/app:ro
+    command: pytest -p no:cacheprovider --cov --cov-report=term-missing

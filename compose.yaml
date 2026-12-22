@@ -1,0 +1,47 @@
+name: parkraum
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    restart: unless-stopped
+    shm_size: 512mb
+    environment:
+      POSTGRES_USER: parkraum
+      POSTGRES_DB: parkraum
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Bitte zuerst make setup ausführen}
+    command: >-
+      postgres -c shared_buffers=1GB -c work_mem=64MB -c maintenance_work_mem=512MB
+      -c max_wal_size=4GB -c jit=off
+    volumes:
+      - db:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:${DB_PORT:-5440}:5432
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, parkraum]
+      interval: 3s
+      retries: 20
+
+  pipeline:
+    build:
+      context: .
+      target: runtime
+    profiles: [tools]
+    user: ${UID:-1000}:${GID:-1000}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: parkraum
+      PGDATABASE: parkraum
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./data:/app/data:ro
+      - ./output:/app/output
+
+volumes:
+  db:
