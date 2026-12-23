@@ -2,10 +2,12 @@
 
 ```mermaid
 flowchart LR
-    pbf[OSM-Datei] -->|osm2pgsql + Lua| osm[(osm)]
-    osm -->|SQL-Stufen| build[(build)]
-    toml[parameters.toml] --> build
-    build -->|Prüfungen bestanden| core[(core)]
+    pbf[OSM-Datei] -->|import| osm[(osm)]
+    diff[OSM-Änderungen] -->|update| osm
+    osm -->|geänderte Kacheln| cell[(meta.cell<br>Warteschlange)]
+    region[meta.region] -->|neue Kacheln| cell
+    cell -->|SQL-Stufen und Prüfungen| core[(core)]
+    toml[parameters.toml] --> core
     core --> api[(api)]
     core --> legacy[(legacy)]
     api --> export[GeoPackage / GeoJSON]
@@ -13,25 +15,63 @@ flowchart LR
 
 | Schema | Inhalt | Stabil? |
 |---|---|---|
-| `osm` | Ausgewertete Rohdaten, eine Zeile je Straßenseite | intern |
-| `build` | Lauf in Arbeit | intern |
-| `core` | Zuletzt veröffentlichte Berechnung (EPSG:25833, Meter) | intern |
+| `osm` | OSM-Bestand: ausgewertete Rohdaten und die Zwischentabellen von osm2pgsql (`planet_osm_*`), EPSG:3857 | intern |
+| `core` | Veröffentlichtes Ergebnis, EPSG:4326 | intern |
 | `api` | Öffentliche Views (EPSG:4326) | ja |
 | `legacy` | Alte Tabellennamen für den Übergang | bis zur Ablösung |
-| `meta` | Läufe und Laufzeiten | intern |
+| `meta` | Regionen, Warteschlange, Läufe und Laufzeiten | intern |
+
+Warum so gebaut wurde, steht in [ADR 0010](adr/0010-regionen.md).
+
+## Regionen und Kacheln
+
+Es gibt einen gemeinsamen OSM-Bestand. Eine Region ist nur eine Grenze darin und braucht keinen eigenen
+Import. Überlappen sich Regionen, wird trotzdem nur einmal gerechnet. Die Grenze ist eine Kopie: Ändert
+sie sich in OSM, muss die Region entfernt und neu angelegt werden.
+
+Gerechnet wird in Kacheln der Zoomstufe 15. Jede Straße und jede Parkfläche gehört zu genau einer Kachel,
+nämlich zu der, in der ihr erster Punkt liegt. Ragt eine Straße in die Region, wird deshalb auch ihre
+Kachel außerhalb der Grenze berechnet.
+
+Nachbarn beeinflussen sich, zum Beispiel an Kreuzungen. Beim Rechnen kommen darum anliegende Objekte dazu,
+und bei einer Änderung wird alles im Umkreis von `context_m` neu berechnet. Der Wert in
+`parameters.toml` muss größer sein als alle anderen Reichweiten dort.
+
+## Warteschlange
+
+`parkraum update` spielt Änderungen in den Bestand ein, osm2pgsql meldet die betroffenen Kacheln.
+`parkraum process` arbeitet die wartenden Kacheln in `meta.cell` ab, `parkraum follow` macht beides
+fortlaufend. Änderungen kommen vor neuen Regionen, eine große neue Region hält sie also nicht auf.
+Mehrere Stapel laufen mit `--jobs` gleichzeitig.
+
+Vollständig neu gerechnet wird nach einem Import, mit `process --all` und automatisch in zwei Fällen:
+
+| Geändert | Folge |
+|---|---|
+| Parameter oder SQL-Stufen | Das alte Ergebnis bleibt stehen und wird Stapel für Stapel ersetzt |
+| Tabellen oder Views (`core.sql`) | Das Ergebnis wird geleert und ist bis zum Ende der Berechnung unvollständig |
 
 ## Stufen
 
-1. `010_road`: Straßen mit gemessener oder angenommener Breite
-2. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
-3. `030_junction`: Knoten mit mindestens drei Armen und die Flächen ihrer Straßen
-4. `040_cutout`: gesperrte Flächen mit Grund
-5. `050_segment`: verbleibende Parkstreifen mit Kapazität
-6. `060_space`: ein Punkt je Stellplatz
+Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zone.
+
+1. `000_input`: Straßen und Parkflächen der Kacheln mit ihrem Umfeld
+2. `010_road`: Straßen mit gemessener oder angenommener Breite
+3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
+4. `030_junction`: Knoten mit mindestens drei Armen und die Flächen ihrer Straßen
+5. `040_strip`: Parkstreifen aus Straßenlinien und Parkflächen
+6. `050_cutout`: gesperrte Flächen mit Grund
+7. `060_segment`: verbleibende Parkstreifen mit Kapazität
+8. `070_space`: ein Punkt je Stellplatz
 
 ## Wenn etwas schiefgeht
 
-Gerechnet wird in `build`. Erst wenn alle Stufen und Prüfungen erfolgreich waren, ersetzt eine
-Transaktion `core` und die Views. Bei einem Fehler bleibt das alte Ergebnis stehen, `build` bleibt
-zur Fehlersuche erhalten, und `parkraum status` zeigt den Grund. Eine Sperre verhindert zwei
-gleichzeitige Läufe.
+Jeder Stapel ist eine Transaktion. Erst wenn alle Stufen und Prüfungen erfolgreich waren, ersetzt sie das
+Ergebnis dieser Kacheln. Bei einem Fehler wird der Stapel halbiert, bis die fehlerhafte Kachel allein
+übrig ist. Dort bleibt das alte Ergebnis stehen, die übrigen Kacheln werden veröffentlicht.
+
+`parkraum status` nennt gescheiterte Kacheln, die Meldung steht in `meta.cell.error`. Sie werden erneut
+berechnet, sobald sich dort etwas ändert, oder mit `parkraum process --retry`.
+
+Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
+einen Import während einer Berechnung.

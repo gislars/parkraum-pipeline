@@ -120,3 +120,23 @@ def test_capacity(parse, text, expected):
     )
     assert sides["left"].get("capacity") == expected
     assert issues == ([] if expected else ["capacity_unusable"])
+
+
+def test_prohibited_strip_keeps_its_shape(parse):
+    sides, _ = parse(parking__left="lane", parking__left__taxi="designated")
+    assert (sides["left"]["status"], sides["left"]["orientation"]) == ("no_parking", "parallel")
+
+
+def test_strip_width(parse):
+    sides, _ = parse(parking__left="lane", parking__left__width="2.3 m")
+    assert sides["left"]["strip_width_m"] == pytest.approx(2.3)
+
+
+def test_parking_area(lua):
+    parse_area = lua.eval('(require("parking")).parse_area')
+    tags = {"amenity": "parking", "parking": "lane", "disabled": "private", "capacity": "viele"}
+    area, issues = parse_area(lua.table_from(tags))
+    assert (area.position, area.orientation, area.disabled) == ("lane", "parallel", "private")
+    assert [issue.code for issue in issues.values()] == ["orientation_assumed", "capacity_unusable"]
+    assert parse_area(lua.table_from({**tags, "parking": "surface"}))[0] is None
+    assert parse_area(lua.table_from({**tags, "amenity": "bicycle_parking"}))[0] is None

@@ -1,6 +1,6 @@
 # 0004: Eine Zeile je Straßenseite, Parameter an einer Stelle
 
-Status: angenommen, Dezember 2026
+Status: angenommen, Dezember 2026. Die Rechenkoordinaten sind ersetzt durch [0010](0010-regionen.md).
 
 ## Kontext
 Bisher gab es jedes Attribut doppelt (`parking_left_*`, `parking_right_*`). Beim Weiterreichen gingen

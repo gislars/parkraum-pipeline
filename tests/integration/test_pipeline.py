@@ -5,8 +5,7 @@ import json
 import psycopg
 import pytest
 
-from parkraum import cli, pipeline
-from parkraum.config import load_parameters
+from parkraum.database import LOCK_RESULT
 from tests.integration.osm import OsmFile
 
 LEGACY_SEGMENT_COLUMNS = {
@@ -18,18 +17,6 @@ LEGACY_SEGMENT_COLUMNS = {
 
 
 @pytest.fixture
-def command(monkeypatch, capsys):
-    def call(*arguments):
-        monkeypatch.setattr("sys.argv", ["parkraum", *map(str, arguments)])
-        with pytest.raises(SystemExit) as result:
-            cli.main()
-        output = capsys.readouterr()
-        return result.value.code, output.out + output.err
-
-    return call
-
-
-@pytest.fixture
 def street(osm, tmp_path):
     osm.way((0, 0), (100, 0), name="Teststraße", parking__both="lane")
     return osm.write(tmp_path / "street.osm")
@@ -38,11 +25,13 @@ def street(osm, tmp_path):
 def test_commands_from_import_to_export(conn, command, street, tmp_path):
     assert "Noch kein Lauf" in command("status")[1]
     assert command("process")[0] == 1
-    assert command("export")[0] == 1
+    assert "Noch keine Region" in command("region", "list")[1]
     assert command("import", street)[0] == 0
+    assert "Noch keine Region" in command("process", "--all")[1]
+    assert command("region", "add", "test", "--bbox", "14,52,16,53")[0] == 0
     code, output = command("process")
     assert code == 0
-    assert "050_segment" in output
+    assert "060_segment" in output
 
     assert "38 Stellplätze · 100.0 % der Straßenseiten" in command("status")[1]
 
@@ -75,43 +64,42 @@ def test_expected_errors_have_no_stacktrace(conn, command, tmp_path, monkeypatch
     assert "Keine Verbindung" in command("status")[1]
 
 
-def test_failed_check_keeps_published_result(conn, run, osm, command, tmp_path):
+def test_empty_import_keeps_published_result(conn, run, osm, command, tmp_path):
     osm.way((0, 0), (100, 0), parking__both="lane")
     query = run()
     empty = OsmFile()
     empty.node((0, 0), highway="crossing")
-    command("import", empty.write(tmp_path / "leer.osm"))
 
-    code, output = command("process")
+    code, output = command("import", empty.write(tmp_path / "leer.osm"))
 
     assert code == 1
-    assert "roads_present" in output
+    assert "enthält keine Straßen" in output
     assert query("select count(*) from api.segment") == [(2,)]
-    assert query("select status from meta.run order by id") == [("published",), ("failed",)]
 
 
 def test_failing_stage_is_named(conn, run, osm, command):
     osm.way((0, 0), (100, 0))
     run()
     conn.execute("alter table osm.crossing rename column geom to anders")
-    assert "Stufe 040_cutout ist fehlgeschlagen" in command("process")[1]
+    assert "Stufe 050_cutout ist fehlgeschlagen" in command("process", "--all")[1]
 
 
-def test_only_one_run_at_a_time(conn, run, osm, command):
-    osm.way((0, 0), (100, 0))
+def test_import_waits_for_running_calculation(conn, run, osm, command, street):
     run()
-    conn.execute("select pg_advisory_lock(%s)", (pipeline.LOCK_ID,))
-    assert "bereits eine Verarbeitung" in command("process")[1]
+    conn.execute("select pg_advisory_lock_shared(%s)", (LOCK_RESULT,))
+    assert "Gerade wird gerechnet" in command("import", street)[1]
 
 
-def test_result_is_reproducible(conn, run, osm):
-    osm.way((0, 0), (50, 0), (100, 0), parking__both="lane")
-    osm.way((50, 0), (50, 50), parking__both="lane")
+def test_changed_rules_and_tables_trigger_recalculation(conn, run, osm, command):
+    osm.way((0, 0), (100, 0), parking__both="lane")
     query = run()
-    snapshot = "select id, way_id, capacity, st_asewkt(geom) from api.segment order by id"
-    before = query(snapshot)
-    pipeline.process(conn, load_parameters(), lambda stage, seconds: None)
-    assert query(snapshot) == before
+    assert "Nichts zu tun" in command("process")[1]
+    for key in ("rules", "core"):
+        conn.execute("update meta.setting set value = 'alt' where key = %s", (key,))
+        command("status")
+        assert query("select count(*) from api.segment") == [(2,)]
+        assert "1 Kacheln" in command("process")[1]
+        assert query("select count(*) from api.segment") == [(2,)]
 
 
 def test_legacy_views_keep_their_names(run, osm):

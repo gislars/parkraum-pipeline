@@ -29,4 +29,4 @@ nachher mit demselben Ausschnitt messen:
 select run_id, stage, round(seconds::numeric, 1) from meta.run_stage order by run_id, stage;
 ```
 
-Richtwert: Nord-Neukölln (3 MB PBF, rund 3.000 Segmente) rechnet in etwa 3 Sekunden.
+Richtwert: Nord-Neukölln (3 MB PBF, rund 3.900 Segmente) rechnet in etwa 3 Sekunden.

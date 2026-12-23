@@ -13,7 +13,7 @@ def test_default_parameters_are_complete():
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
-        ("srid = 25833", "", "general.srid"),
+        ("min_segment_m = 1.7", "", "general.min_segment_m"),
         ("spacing_m = 5.2", 'spacing_m = "weit"', "vehicle.parallel.spacing_m"),
         ("zebra = 4.5", "zebra = -1", "crossing_radius_m.zebra"),
         ("default = 11", "", "road_width_m.default"),

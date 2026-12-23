@@ -21,7 +21,7 @@ services:
       interval: 3s
       retries: 20
 
-  pipeline:
+  pipeline: &pipeline
     build:
       context: .
       target: runtime
@@ -39,9 +39,18 @@ services:
       PGUSER: parkraum
       PGDATABASE: parkraum
       PGPASSWORD: ${DB_PASSWORD}
+      REPLICATION_SERVER: ${REPLICATION_SERVER:-https://download.openstreetmap.fr/replication/europe/germany/minute}
     volumes:
       - ./data:/app/data:ro
       - ./output:/app/output
+
+  # Dauerhafte Aktualisierung: make follow
+  follow:
+    <<: *pipeline
+    profiles: [follow]
+    restart: unless-stopped
+    init: true
+    command: [follow, --interval, "${FOLLOW_INTERVAL:-300}", --jobs, "${FOLLOW_JOBS:-2}"]
 
 volumes:
   db:

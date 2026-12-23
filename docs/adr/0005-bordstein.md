@@ -1,6 +1,6 @@
 # 0005: Bordstein am Fahrbahnrand
 
-Status: angenommen, Dezember 2026
+Status: ersetzt durch [0008](0008-fahrgasse.md)
 
 ## Kontext
 Die alte Pipeline verrechnete die Breite der Parkstreifen beider Seiten mit der Fahrbahn. Einseitiges

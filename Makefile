@@ -4,7 +4,7 @@ PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup up down import process export status lint format unit test security check
+.PHONY: help setup up down import region process update follow unfollow export status lint format unit test security check
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -24,11 +24,23 @@ import: up ## OSM-Datei laden: make import FILE=data/berlin.osm.pbf
 	@test -n "$(FILE)" || { echo "Bitte Datei angeben: make import FILE=data/berlin.osm.pbf"; exit 2; }
 	$(PIPELINE) import $(FILE)
 
-process: up ## Berechnen, prüfen und veröffentlichen
-	$(PIPELINE) process
+region: up ## Regionen verwalten: make region ARGS="add berlin --relation 62422"
+	$(PIPELINE) region $(or $(ARGS),list)
 
-export: up ## GeoPackages nach output/ schreiben
-	$(PIPELINE) export
+process: up ## Neues und Geändertes berechnen; alles mit ARGS=--all
+	$(PIPELINE) process $(ARGS)
+
+update: up ## OSM-Änderungen einmal holen und einspielen
+	$(PIPELINE) update $(ARGS)
+
+follow: up ## Im Hintergrund dauerhaft aktuell bleiben
+	docker compose up -d follow
+
+unfollow: ## Dauerhafte Aktualisierung beenden
+	docker compose stop follow
+
+export: up ## GeoPackages nach output/ schreiben; eine Region mit ARGS="--region berlin"
+	$(PIPELINE) export $(ARGS)
 
 status: up ## Läufe und Kennzahlen
 	$(PIPELINE) status

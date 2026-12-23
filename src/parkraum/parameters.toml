@@ -2,11 +2,13 @@
 # Nach einer Änderung genügt `parkraum process`, ein neuer Import ist nicht nötig.
 
 [general]
-srid = 25833              # metrisches Koordinatensystem für alle Berechnungen
 min_segment_m = 1.7       # kürzere Reststücke werden verworfen
 junction_clearance_m = 5  # Parkverbot vor Kreuzungen und Einmündungen (StVO § 12)
 junction_reach_m = 30     # so weit wirkt eine kreuzende Straße um den Knoten
 min_driveway_radius_m = 2 # Mindestabstand von der Mitte einer Zufahrt
+area_reach_m = 10         # so weit darf eine Parkfläche vom Bordstein entfernt sein
+double_row_depth = 1.8    # Mittelstreifen: ab so vielen Parkstreifenbreiten zwei Reihen
+context_m = 120           # so weit beeinflusst ein Objekt andere; größer als alle Reichweiten oben
 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist
 [road_width_m]
@@ -16,6 +18,21 @@ secondary = 15
 tertiary = 13
 service = 4
 driveway = 2.5            # highway=service + service=driveway
+
+# Breite eines Parkstreifens quer zur Straße, wenn kein width-Tag vorhanden ist
+[strip_width_m]
+parallel = 2
+diagonal = 4.5
+perpendicular = 5
+
+# Anteil des Parkstreifens, der auf der Fahrbahn liegt und in ihrer Breite steckt
+[carriageway_share]
+lane = 1
+yes = 1
+half_on_kerb = 0.5
+on_kerb = 0
+street_side = 0
+shoulder = 0
 
 # spacing: Abstand von Fahrzeug zu Fahrzeug, footprint: Platzbedarf eines Fahrzeugs,
 # jeweils entlang des Bordsteins. angle: Drehung zum Bordstein in Grad.

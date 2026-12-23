@@ -26,18 +26,35 @@ select
     j.id as junction_id,
     r.way_id,
     r.is_service,
+    -- Die OSM-Linie liegt nicht immer mittig: erst zur Mitte versetzen, dann beidseitig
+    -- puffern. Einseitige Puffer brechen in GEOS an manchen Linien ab.
     st_buffer(
-        st_intersection(r.geom, st_buffer(j.geom, p.junction_reach_m)),
         case
-            when r.is_service then greatest(r.width_m / 2, p.min_driveway_radius_m)
-            else r.width_m / 2 + p.junction_clearance_m
+            when abs(keep.left_m - keep.right_m) < 0.01 then arm_line.geom
+            else st_offsetcurve(arm_line.geom, (keep.left_m - keep.right_m) / 2)
         end,
+        (keep.left_m + keep.right_m) / 2,
         'endcap=flat'
     ) as geom
 from junction as j
 cross join param as p
 cross join lateral unnest(j.way_ids) as arm (way_id)
-inner join road as r on arm.way_id = r.way_id;
+inner join road as r on arm.way_id = r.way_id
+cross join
+    lateral (
+        select st_intersection(r.geom, st_buffer(j.geom, p.junction_reach_m)) as geom
+    ) as arm_line
+cross join lateral (
+    select
+        case
+            when r.is_service then greatest(r.kerb_left_m, p.min_driveway_radius_m)
+            else r.kerb_left_m + p.junction_clearance_m
+        end as left_m,
+        case
+            when r.is_service then greatest(r.kerb_right_m, p.min_driveway_radius_m)
+            else r.kerb_right_m + p.junction_clearance_m
+        end as right_m
+) as keep;
 
 create index on junction_arm (junction_id);
 analyze junction_arm;

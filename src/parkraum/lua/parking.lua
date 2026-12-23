@@ -11,6 +11,11 @@ local ORIENTATIONS = { parallel = true, diagonal = true, perpendicular = true }
 -- Positionen, bei denen ohne Angabe längs geparkt wird.
 local DEFAULTS_TO_PARALLEL = { lane = true, street_side = true }
 
+-- Parkflächen direkt an der Straße, im Gegensatz zu Parkplätzen und Garagen.
+local AREA_POSITIONS = {
+    lane = true, street_side = true, on_kerb = true, half_on_kerb = true, shoulder = true,
+}
+
 local PROHIBITIONS = { no_parking = true, no_standing = true, no_stopping = true }
 
 -- Attribute, die unverändert übernommen werden: Spalte -> Tag-Endung
@@ -42,6 +47,37 @@ local function side_reader(tags, side, issues)
     end
 end
 
+-- Liest Ausrichtung und Kapazität, gleich für Straßenseiten und Parkflächen.
+local function read_shape(result, position, read, issues)
+    local orientation = read("orientation")
+    if ORIENTATIONS[orientation] then
+        result.orientation = orientation
+    elseif orientation == nil and DEFAULTS_TO_PARALLEL[position] then
+        result.orientation = "parallel"
+        table.insert(issues, {
+            side = result.side,
+            code = "orientation_assumed",
+            detail = "orientation fehlt, parallel angenommen",
+        })
+    else
+        table.insert(issues, {
+            side = result.side,
+            code = "orientation_unusable",
+            detail = "orientation=" .. tostring(orientation) .. " ist nicht auswertbar",
+        })
+    end
+
+    local capacity = read("capacity")
+    result.capacity = units.to_count(capacity)
+    if capacity ~= nil and result.capacity == nil then
+        table.insert(issues, {
+            side = result.side,
+            code = "capacity_unusable",
+            detail = "capacity=" .. capacity .. " ist keine Anzahl",
+        })
+    end
+end
+
 local function is_prohibited(position, read)
     return position == "no"
         or read("access") == "no"
@@ -69,39 +105,14 @@ local function parse_side(tags, side, issues)
         result[column] = read(suffix)
     end
 
-    if prohibited then
-        result.status = "no_parking"
+    result.status = prohibited and "no_parking" or "parking"
+    if position == nil or position == "no" then
         return result
     end
-    result.status = "parking"
 
-    local orientation = read("orientation")
-    if ORIENTATIONS[orientation] then
-        result.orientation = orientation
-    elseif orientation == nil and DEFAULTS_TO_PARALLEL[position] then
-        result.orientation = "parallel"
-        table.insert(issues, {
-            side = side,
-            code = "orientation_assumed",
-            detail = "orientation fehlt, parallel angenommen",
-        })
-    else
-        table.insert(issues, {
-            side = side,
-            code = "orientation_unusable",
-            detail = "orientation=" .. tostring(orientation) .. " ist nicht auswertbar",
-        })
-    end
-
-    local capacity = read("capacity")
-    result.capacity = units.to_count(capacity)
-    if capacity ~= nil and result.capacity == nil then
-        table.insert(issues, {
-            side = side,
-            code = "capacity_unusable",
-            detail = "capacity=" .. capacity .. " ist keine Anzahl",
-        })
-    end
+    -- Auch wo Parken verboten ist, etwa am Taxistand, belegt der Streifen Platz.
+    result.strip_width_m = units.to_meters(read("width"))
+    read_shape(result, position, read, issues)
     return result
 end
 
@@ -115,6 +126,28 @@ function parking.parse(tags)
         end
     end
     return sides, issues
+end
+
+--- Liefert die Attribute einer straßennahen Parkfläche, sonst nil.
+function parking.parse_area(tags)
+    local position = tags.parking
+    if tags.amenity ~= "parking" or not AREA_POSITIONS[position] then
+        return nil, {}
+    end
+    local function read(name)
+        return tags[name]
+    end
+    local result, issues = {
+        position = position,
+        location = tags.location,
+        disabled = tags.disabled,
+        is_taxi_rank = tags.taxi == "designated",
+    }, {}
+    for column, name in pairs(PLAIN_ATTRIBUTES) do
+        result[column] = read(name)
+    end
+    read_shape(result, position, read, issues)
+    return result, issues
 end
 
 return parking

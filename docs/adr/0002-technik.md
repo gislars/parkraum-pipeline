@@ -7,7 +7,7 @@ Die Berechnung besteht fast nur aus Geometrieoperationen auf großen Tabellen.
 
 ## Entscheidung
 osm2pgsql importiert, nummerierte SQL-Dateien rechnen, ein kleines Python-Programm steuert den
-Ablauf. dbt wurde geprüft: Es würde Abhängigkeiten und Tests ordnen, bringt bei sechs linearen Stufen
+Ablauf. dbt wurde geprüft: Es würde Abhängigkeiten und Tests ordnen, bringt bei wenigen linearen Stufen
 aber mehr Konzepte als Nutzen.
 
 ## Folgen

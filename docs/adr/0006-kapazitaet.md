@@ -5,6 +5,8 @@ Status: angenommen, Dezember 2026
 ## Kontext
 Bisher rundete eine Tabelle kaufmännisch, eine andere ab. Auf 9 m wurden so zwei Fahrzeuge längs
 gezählt, obwohl sie 9,6 m brauchen. Segmente und Stellplätze ergaben verschiedene Summen.
+[Issue #46](https://github.com/osmberlin/osm-parking-processing/issues/46) legte bereits das Abrunden
+nahe, und die [Straßenraumkarte v2](https://github.com/osmberlin/strassenraumkarte) rundet ebenfalls ab.
 
 ## Entscheidung
 Kapazität = abgerundet((Länge − Platzbedarf) / Abstand) + 1. Stellplätze entstehen aus dieser Zahl.

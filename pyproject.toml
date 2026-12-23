@@ -70,6 +70,7 @@ exclude_rules = [
     "references.qualification",
     "references.special_chars", # alte Spaltennamen wie "source:capacity"
     "structure.column_order",
+    "structure.subquery",       # cross join lateral benennt Zwischenwerte
 ]
 
 [tool.sqlfluff.rules.capitalisation.keywords]

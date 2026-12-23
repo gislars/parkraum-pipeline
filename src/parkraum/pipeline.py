@@ -1,77 +1,234 @@
-"""Führt die SQL-Stufen aus, prüft das Ergebnis und veröffentlicht es."""
+"""Arbeitet die Warteschlange ab: Kacheln berechnen, prüfen und veröffentlichen."""
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from pathlib import Path
+import hashlib
+import json
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from threading import Lock
 from time import perf_counter
-from typing import Any
 
 import psycopg
 
 from parkraum.config import Parameters
+from parkraum.database import (
+    LOCK_RESULT,
+    SQL_DIR,
+    Connection,
+    connect,
+    enqueue_all,
+    execute,
+    has_raw_data,
+    lock,
+    setting_changed,
+    setup,
+)
 from parkraum.errors import ParkraumError
 
-SQL_DIR = Path(__file__).parent / "sql"
-LOCK_ID = 7_275_000  # beliebig, aber fest: verhindert zwei gleichzeitige Läufe
+BATCH_SIZE = 100
+KEEP_RUNS = "90 days"
 
-Connection = psycopg.Connection[tuple[Any, ...]]
-Report = Callable[[str, float], None]
-
-
-def connect() -> Connection:
-    """Verbindet über die üblichen PG*-Umgebungsvariablen."""
-    try:
-        return psycopg.connect(autocommit=True)
-    except psycopg.OperationalError as error:
-        raise ParkraumError(
-            f"Keine Verbindung zur Datenbank. Läuft sie (`make up`)?\n{error}"
-        ) from error
+Cells = list[tuple[int, int]]
 
 
-def process(conn: Connection, parameters: Parameters, report: Report) -> int:
-    """Berechnet alles neu und liefert die Nummer des Laufs.
+@dataclass
+class Result:
+    """Was ein Lauf erledigt hat. Mehrere Prozesse melden in dasselbe Objekt."""
 
-    Gebaut wird im Schema `build`. Schlägt etwas fehl, bleibt das zuletzt
-    veröffentlichte Ergebnis unverändert.
+    cells: int = 0
+    stages: dict[str, float] = field(default_factory=dict)
+    failures: dict[tuple[int, int], str] = field(default_factory=dict)
+    run_id: int | None = None
+
+    def add(self, other: "Result") -> None:
+        """Zählt ein Teilergebnis hinzu."""
+        self.cells += other.cells
+        self.failures.update(other.failures)
+        for stage, seconds in other.stages.items():
+            self.add_time(stage, seconds)
+
+    def add_time(self, stage: str, seconds: float) -> None:
+        """Zählt Rechenzeit einer Stufe hinzu."""
+        self.stages[stage] = self.stages.get(stage, 0) + seconds
+
+
+def process(  # noqa: PLR0913 - Schalter der Kommandozeile
+    conn: Connection,
+    parameters: Parameters,
+    *,
+    jobs: int = 1,
+    everything: bool = False,
+    retry: bool = False,
+    report: Callable[[Result], None] = lambda result: None,
+) -> Result:
+    """Berechnet alle wartenden Kacheln, auf Wunsch alle bekannten oder gescheiterten.
+
+    Jeder Stapel Kacheln ist eine Transaktion. Scheitert eine Kachel, bleibt dort
+    das alte Ergebnis stehen, und die übrigen laufen weiter.
     """
-    with _exclusive(conn):
-        _execute(conn, SQL_DIR / "setup.sql")
-        if conn.execute("select to_regclass('osm.road')").fetchone() == (None,):
+    setup(conn, renew_result=True)
+    busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
+    with lock(conn, LOCK_RESULT, busy, shared=True):
+        if not has_raw_data(conn):
             raise ParkraumError("Es sind noch keine Daten da. Zuerst `parkraum import` ausführen.")
-        run_id = _start_run(conn)
+        if conn.execute("select 1 from meta.region limit 1").fetchone() is None:
+            raise ParkraumError(
+                "Noch keine Region. Zum Beispiel: parkraum region add berlin --relation 62422"
+            )
+        enqueue_changes(conn, parameters)
+        if everything or setting_changed(conn, "rules", _fingerprint(parameters)):
+            enqueue_all(conn)
+        if retry:
+            conn.execute(
+                "update meta.cell set queued_at = clock_timestamp() where error is not null"
+            )
+        result = Result()
+        if (
+            conn.execute("select 1 from meta.cell where queued_at is not null limit 1").fetchone()
+            is None
+        ):
+            return result
+        result.run_id = _start_run(conn)
         try:
-            _build(conn, parameters, run_id, report)
-            _check(conn)
-            with conn.transaction():
-                _execute(conn, SQL_DIR / "publish.sql")
+            _run_jobs(parameters, jobs, result, report)
         except Exception as error:
-            _finish_run(conn, run_id, "failed", str(error))
+            _finish_run(conn, result, str(error))
             raise
-        _finish_run(conn, run_id, "published", None)
-        return run_id
+        _finish_run(conn, result, "\n".join(result.failures.values()) or None)
+        return result
 
 
-def _build(conn: Connection, parameters: Parameters, run_id: int, report: Report) -> None:
-    conn.execute("drop schema if exists build cascade")
-    conn.execute("create schema build")
-    conn.execute("set search_path to build, public")
-    _load_parameters(conn, parameters)
+def enqueue_changes(conn: Connection, parameters: Parameters) -> None:
+    """Übernimmt die von osm2pgsql gemeldeten Änderungen in die Warteschlange."""
+    with conn.transaction():
+        conn.execute("set local search_path to pg_temp, public")
+        _load_parameters(conn, parameters, srid=0)
+        execute(conn, SQL_DIR / "queue" / "enqueue_changes.sql")
+    conn.execute("discard temp")
+
+
+def _run_jobs(
+    parameters: Parameters, jobs: int, result: Result, report: Callable[[Result], None]
+) -> None:
+    guard = Lock()
+
+    def work() -> None:
+        with connect() as conn:
+            while cells := _next_cells(conn):
+                done = _process_cells(conn, parameters, cells)
+                with guard:
+                    result.add(done)
+                    report(result)
+
+    with ThreadPoolExecutor(jobs) as executor:
+        for future in [executor.submit(work) for _ in range(jobs)]:
+            future.result()
+
+
+def _next_cells(conn: Connection) -> Cells:
+    """Die nächsten Kacheln einer UTM-Zone, Änderungen vor neuen Regionen."""
+    return conn.execute(
+        """
+        with first as (
+            select meta.utm_srid(x, y) as srid, priority from meta.cell
+            where queued_at is not null order by priority, queued_at limit 1
+            for update skip locked
+        )
+        select c.x, c.y from meta.cell as c inner join first as f
+            on meta.utm_srid(c.x, c.y) = f.srid and c.priority = f.priority
+        where c.queued_at is not null
+        order by c.x / 8, c.y / 8, c.x, c.y limit %s for update of c skip locked
+        """,
+        (BATCH_SIZE,),
+    ).fetchall()
+
+
+def _process_cells(conn: Connection, parameters: Parameters, cells: Cells) -> Result:
+    result = Result()
+    try:
+        with conn.transaction():
+            conn.execute("set local search_path to pg_temp, public")
+            srid = _claim(conn, cells)
+            if srid is not None:
+                _compute(conn, parameters, srid, result)
+    except psycopg.errors.DeadlockDetected:
+        return Result()  # Die Kacheln warten noch und kommen gleich wieder dran.
+    except (psycopg.Error, ParkraumError) as error:
+        if conn.closed:
+            raise ParkraumError(f"Verbindung zur Datenbank verloren: {error}") from error
+        if len(cells) == 1:
+            return _give_up(conn, cells[0], str(error))
+        # Den Stapel halbieren, bis die fehlerhafte Kachel allein ist.
+        middle = len(cells) // 2
+        combined = Result()
+        for part in (cells[:middle], cells[middle:]):
+            combined.add(_process_cells(conn, parameters, part))
+        return combined
+    conn.execute("discard temp")
+    return result
+
+
+def _claim(conn: Connection, cells: Cells) -> int | None:
+    """Sperrt die Kacheln, die noch warten, und legt sie in der Tabelle `cell` ab."""
+    conn.execute(
+        """
+        create table cell as
+        select c.x, c.y from meta.cell as c
+        inner join unnest(%s::integer[], %s::integer[]) as wanted (x, y)
+            on c.x = wanted.x and c.y = wanted.y
+        where c.queued_at is not null order by c.x, c.y for update of c skip locked
+        """,
+        ([x for x, _ in cells], [y for _, y in cells]),
+    )
+    row = conn.execute("select meta.utm_srid(x, y) from cell limit 1").fetchone()
+    return int(row[0]) if row else None
+
+
+def _compute(conn: Connection, parameters: Parameters, srid: int, result: Result) -> None:
+    conn.execute("analyze cell")
+    _load_parameters(conn, parameters, srid)
     for path in sorted((SQL_DIR / "stages").glob("*.sql")):
         started = perf_counter()
         try:
-            with conn.transaction():
-                _execute(conn, path)
+            execute(conn, path)
+        except psycopg.errors.DeadlockDetected:
+            raise
         except psycopg.Error as error:
             raise ParkraumError(f"Stufe {path.stem} ist fehlgeschlagen: {error}") from error
-        seconds = perf_counter() - started
-        conn.execute("insert into meta.run_stage values (%s, %s, %s)", (run_id, path.stem, seconds))
-        report(path.stem, seconds)
+        result.add_time(path.stem, perf_counter() - started)
+    started = perf_counter()
+    _check(conn)
+    execute(conn, SQL_DIR / "publish.sql")
+    result.add_time("publish", perf_counter() - started)
+    row = conn.execute("select count(*) from cell").fetchone()
+    result.cells = row[0] if row else 0
 
 
-def _load_parameters(conn: Connection, parameters: Parameters) -> None:
-    _execute(conn, SQL_DIR / "parameters.sql")
+def _give_up(conn: Connection, cell: tuple[int, int], message: str) -> Result:
+    conn.execute(
+        "update meta.cell set queued_at = null, error = %s where x = %s and y = %s",
+        (message, *cell),
+    )
+    return Result(failures={cell: f"Kachel 15/{cell[0]}/{cell[1]}: {message}"})
+
+
+def _check(conn: Connection) -> None:
+    """Bricht vor dem Veröffentlichen ab, wenn eine Prüfung Zeilen liefert."""
+    failures = []
+    for path in sorted((SQL_DIR / "checks").glob("*.sql")):
+        rows = execute(conn, path).fetchall()
+        if rows:
+            examples = ", ".join(str(row[0]) for row in rows[:5])
+            failures.append(f"{path.stem}: {len(rows)} Treffer, z. B. {examples}")
+    if failures:
+        raise ParkraumError("Prüfung nicht bestanden: " + "; ".join(failures))
+
+
+def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> None:
+    execute(conn, SQL_DIR / "parameters.sql")
     with conn.cursor() as cursor:
-        cursor.execute("insert into param values (%s, %s, %s, %s, %s)", parameters.general)
+        marks = ", ".join(["%s"] * (len(parameters.general) + 1))
+        cursor.execute(f"insert into param values ({marks})", (*parameters.general, srid))  # noqa: S608 - nur Platzhalter
         cursor.executemany(
             "insert into param_road_width values (%s, %s)", parameters.road_widths.items()
         )
@@ -82,46 +239,41 @@ def _load_parameters(conn: Connection, parameters: Parameters) -> None:
         cursor.executemany(
             "insert into param_crossing values (%s, %s)", parameters.crossing_radii.items()
         )
-
-
-def _check(conn: Connection) -> None:
-    """Bricht vor dem Veröffentlichen ab, wenn eine Prüfung Zeilen liefert."""
-    failures = []
-    for path in sorted((SQL_DIR / "checks").glob("*.sql")):
-        rows = _execute(conn, path).fetchall()
-        if rows:
-            examples = ", ".join(str(row[0]) for row in rows[:5])
-            failures.append(f"{path.stem}: {len(rows)} Treffer, z. B. {examples}")
-    if failures:
-        raise ParkraumError(
-            "Prüfung nicht bestanden, nichts veröffentlicht:\n  " + "\n  ".join(failures)
+        cursor.executemany(
+            "insert into param_strip_width values (%s, %s)", parameters.strip_widths.items()
+        )
+        cursor.executemany(
+            "insert into param_carriageway_share values (%s, %s)",
+            parameters.carriageway_shares.items(),
         )
 
 
-@contextmanager
-def _exclusive(conn: Connection) -> Iterator[None]:
-    if conn.execute("select pg_try_advisory_lock(%s)", (LOCK_ID,)).fetchone() != (True,):
-        raise ParkraumError("Es läuft bereits eine Verarbeitung.")
-    try:
-        yield
-    finally:
-        conn.execute("select pg_advisory_unlock(%s)", (LOCK_ID,))
+def _fingerprint(parameters: Parameters) -> str:
+    """Ändert sich eine Regel oder ein Parameter, muss alles neu berechnet werden."""
+    digest = hashlib.sha256(json.dumps(asdict(parameters), sort_keys=True).encode())
+    paths = set(SQL_DIR.rglob("*.sql")) - {SQL_DIR / "core.sql"}
+    for path in sorted(paths):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
 
 
 def _start_run(conn: Connection) -> int:
+    conn.execute("delete from meta.run where started_at < now() - %s::interval", (KEEP_RUNS,))
     row = conn.execute("insert into meta.run default values returning id").fetchone()
     assert row is not None  # noqa: S101 - RETURNING liefert immer eine Zeile
     return int(row[0])
 
 
-def _finish_run(conn: Connection, run_id: int, status: str, message: str | None) -> None:
+def _finish_run(conn: Connection, result: Result, message: str | None) -> None:
+    if conn.closed:
+        return
     conn.execute(
-        "update meta.run set finished_at = clock_timestamp(), status = %s, message = %s"
-        " where id = %s",
-        (status, message, run_id),
+        "update meta.run set finished_at = clock_timestamp(), status = %s, cells = %s,"
+        " message = %s where id = %s",
+        ("failed" if message else "published", result.cells, message, result.run_id),
     )
-
-
-def _execute(conn: Connection, path: Path) -> psycopg.Cursor[tuple[Any, ...]]:
-    # Die Dateien gehören zum Paket, es fließt keine Eingabe von außen ein.
-    return conn.execute(path.read_bytes())
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            "insert into meta.run_stage values (%s, %s, %s)",
+            [(result.run_id, stage, seconds) for stage, seconds in result.stages.items()],
+        )

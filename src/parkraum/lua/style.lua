@@ -14,15 +14,28 @@ local ROAD_TYPES = {
     road = true, unclassified = true, service = true,
 }
 
+-- Kacheln, in denen sich etwas geändert hat; osm2pgsql meldet sie nur für EPSG:3857.
+local expired = osm2pgsql.define_expire_output({
+    maxzoom = 15, schema = SCHEMA, table = "expired",
+})
+
+local function geometry(kind)
+    return {
+        column = "geom", type = kind, projection = 3857, not_null = true,
+        expire = { { output = expired } },
+    }
+end
+
 local road = osm2pgsql.define_way_table("road", {
     { column = "highway", type = "text", not_null = true },
+    { column = "under_construction", type = "bool", not_null = true },
     { column = "service", type = "text" },
     { column = "name", type = "text" },
     { column = "oneway", type = "text" },
     { column = "operator_type", type = "text" },
     { column = "surface", type = "text" },
     { column = "width_m", type = "real" },
-    { column = "geom", type = "linestring", projection = 4326, not_null = true },
+    geometry("linestring"),
 }, { schema = SCHEMA })
 
 local parking_side = osm2pgsql.define_way_table("parking_side", {
@@ -30,6 +43,7 @@ local parking_side = osm2pgsql.define_way_table("parking_side", {
     { column = "status", type = "text", not_null = true },
     { column = "position", type = "text" },
     { column = "orientation", type = "text" },
+    { column = "strip_width_m", type = "real" },
     { column = "capacity", type = "integer" },
     { column = "fee", type = "text" },
     { column = "fee_conditional", type = "text" },
@@ -40,11 +54,41 @@ local parking_side = osm2pgsql.define_way_table("parking_side", {
     { column = "restriction_conditional", type = "text" },
 }, { schema = SCHEMA })
 
-local tag_issue = osm2pgsql.define_way_table("tag_issue", {
-    { column = "side", type = "text", not_null = true },
-    { column = "code", type = "text", not_null = true },
-    { column = "detail", type = "text", not_null = true },
+-- area_id ist die Way-ID oder die negative Relations-ID.
+local parking_area = osm2pgsql.define_area_table("parking_area", {
+    { column = "position", type = "text", not_null = true },
+    { column = "location", type = "text" },
+    { column = "orientation", type = "text" },
+    { column = "capacity", type = "integer" },
+    { column = "disabled", type = "text" },
+    { column = "is_taxi_rank", type = "bool", not_null = true },
+    { column = "fee", type = "text" },
+    { column = "fee_conditional", type = "text" },
+    { column = "access", type = "text" },
+    { column = "zone", type = "text" },
+    { column = "maxstay", type = "text" },
+    { column = "restriction", type = "text" },
+    { column = "restriction_conditional", type = "text" },
+    geometry("geometry"),
 }, { schema = SCHEMA })
+
+-- Verwaltungsgrenzen, aus denen Regionen angelegt werden können.
+local boundary = osm2pgsql.define_relation_table("boundary", {
+    { column = "name", type = "text" },
+    { column = "admin_level", type = "text" },
+    { column = "geom", type = "multipolygon", projection = 3857, not_null = true },
+}, { schema = SCHEMA })
+
+local tag_issue = osm2pgsql.define_table({
+    name = "tag_issue",
+    schema = SCHEMA,
+    ids = { type = "any", type_column = "osm_type", id_column = "osm_id" },
+    columns = {
+        { column = "side", type = "text" },
+        { column = "code", type = "text", not_null = true },
+        { column = "detail", type = "text", not_null = true },
+    },
+})
 
 local crossing = osm2pgsql.define_node_table("crossing", {
     { column = "highway", type = "text", not_null = true },
@@ -53,7 +97,7 @@ local crossing = osm2pgsql.define_node_table("crossing", {
     { column = "buffer_marking", type = "text" },
     { column = "kerb_extension", type = "text" },
     { column = "signal_direction", type = "text" },
-    { column = "geom", type = "point", projection = 4326, not_null = true },
+    geometry("point"),
 }, { schema = SCHEMA })
 
 function osm2pgsql.process_node(object)
@@ -72,14 +116,49 @@ function osm2pgsql.process_node(object)
     })
 end
 
+local function insert_issues(issues)
+    for _, issue in ipairs(issues) do
+        tag_issue:insert(issue)
+    end
+end
+
+local function insert_area(tags, geom)
+    local area, issues = parking.parse_area(tags)
+    if area and not geom:is_null() then
+        area.geom = geom
+        parking_area:insert(area)
+        insert_issues(issues)
+    end
+end
+
+function osm2pgsql.process_relation(object)
+    local tags = object.tags
+    if tags.type == "multipolygon" then
+        insert_area(tags, object:as_multipolygon())
+    elseif tags.boundary == "administrative" then
+        local geom = object:as_multipolygon()
+        if not geom:is_null() then
+            boundary:insert({ name = tags.name, admin_level = tags.admin_level, geom = geom })
+        end
+    end
+end
+
 function osm2pgsql.process_way(object)
     local tags = object.tags
-    if not ROAD_TYPES[tags.highway] or tags.area == "yes" then
+    if object.is_closed then
+        insert_area(tags, object:as_polygon())
+    end
+
+    -- Baustellen zählen nur, wenn dort eine Straße entsteht, nicht etwa ein Gehweg.
+    local under_construction = tags.highway == "construction"
+    local highway = under_construction and tags.construction or tags.highway
+    if not ROAD_TYPES[highway] or tags.area == "yes" then
         return
     end
 
     road:insert({
-        highway = tags.highway,
+        highway = highway,
+        under_construction = under_construction,
         service = tags.service,
         name = tags.name,
         oneway = tags.oneway,
@@ -95,7 +174,5 @@ function osm2pgsql.process_way(object)
     for _, side in ipairs(sides) do
         parking_side:insert(side)
     end
-    for _, issue in ipairs(issues) do
-        tag_issue:insert(issue)
-    end
+    insert_issues(issues)
 end
