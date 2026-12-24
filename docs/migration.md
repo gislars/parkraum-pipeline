@@ -18,9 +18,9 @@
 | Gehwegübergänge (`footway=crossing` ohne Querungsknoten) | offen |
 | Zusammenführen gleicher Streifen über mehrere Ways (#66) | übernommen, neu umgesetzt ([ADR 0013](adr/0013-verbundene-streifen.md)) |
 | `condition_class` und `parking_access_type` (#80, #86) | übernommen, neu umgesetzt ([ADR 0014](adr/0014-parkregeln.md)) |
-| Statistik je Verwaltungsgebiet | offen |
+| Statistik je Verwaltungsgebiet | übernommen, neu umgesetzt ([ADR 0020](adr/0020-statistik.md)) |
 | Regionen und laufende OSM-Aktualisierung | übernommen, neu umgesetzt ([ADR 0010](adr/0010-regionen.md)) |
-| Kartendienst (pg_tileserv, Cache) | offen |
+| Kartendienst, Downloads und alte Adressen | übernommen, neu umgesetzt ([ADR 0021](adr/0021-webserver.md)) |
 
 ## Bewusste Unterschiede
 
@@ -65,12 +65,33 @@ mit Berliner Daten vom Dezember 2026.
 | Offen: Statistik, Export und Karte | #28, #35, #41, #44, #50, #76, #81 |
 | Außerhalb der Berechnung | #14, #19, #105 |
 
-## Übergangs-Views
+## Alte Schnittstelle
 
-`legacy.parking_segments`, `parking_spaces` und `parking_lanes` behalten die alten Spaltennamen.
-Es fehlen: `highway_width_proc_effective`, `width`, `error_output`. `condition_class` ist leer, wenn die
-Gebühr nicht erfasst ist und keine Einschränkung gilt. `parking_segments` enthält nur Parkstreifen; Verbote stehen in
-`parking_lanes`. Wer das Schema fest einträgt, muss `processing` durch `legacy` ersetzen.
+Das Schema `processing` und die Adressen `/processing.*`, `/index.json` und `/export/` verhalten sich wie auf
+vts.mapwebbing.eu. Die Projektseite und der Atlas (TILDA) brauchen nur eine neue Serveradresse, oder keine Änderung,
+wenn die Domain auf den neuen Server zeigt ([ADR 0021](adr/0021-webserver.md)).
+
+Verglichen im Dezember 2026 mit denselben Abrufen wie der Atlas: Alle Layer sind da, und alle Felder, die er
+für Farben und Filter liest, haben denselben Typ. Abweichungen:
+
+| Feld oder Layer | Neu |
+|---|---|
+| `id` in allen Layern außer `boundaries_stats` | größere Zahl, bleibt dafür zwischen Läufen gleich |
+| `boundaries_stats.id` | OSM-Relation statt laufender Nummer |
+| `width` in `parking_segments` | immer leer |
+| `surface` und `private` in `parking_poly` | leer beziehungsweise nicht vorhanden |
+| `capacity_status` | `other` kommt nicht mehr vor |
+| Fahrradständer | nicht mehr in `parking_poly` |
+| `boundaries_stats`: Längen | Straßenlänge je Lage des Parkens. Straßen mit separater Parkfläche zählen als `street_side_km` |
+| `done_percent` | Anteil der erfassten Straßenseiten, `coverage_percent` in `api.statistics` |
+| `buffer_highways` | leer, die Kreuzungen stehen in `buffer_kerb_intersections` |
+| Übrige `buffer_*` | nur Sperrungen, die einen Parkstreifen treffen |
+| `error_output` | entfällt |
+
+`condition_class` ist leer, wenn die Gebühr nicht erfasst ist und keine Einschränkung gilt.
+
+**Vor dem Umschalten** müssen alle Regionen der Projektseite angelegt und berechnet sein. Dafür braucht es einen
+Import von ganz Deutschland; geprüft ist bisher nur Berlin.
 
 ## Vergleich mit der alten Pipeline
 

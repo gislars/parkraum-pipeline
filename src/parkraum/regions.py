@@ -13,6 +13,7 @@ from parkraum.database import (
     execute,
     has_raw_data,
     lock,
+    require_raw_data,
     setup,
 )
 from parkraum.errors import ParkraumError
@@ -81,8 +82,7 @@ def _add(  # noqa: PLR0913, PLR0917 - kleine Hilfsfunktion für drei Quellen
     if not re.fullmatch(r"[a-z0-9_-]+", name):
         raise ParkraumError("Namen bitte nur aus a-z, 0-9, - und _ bilden, z. B. luebeck")
     setup(conn)
-    if not has_raw_data(conn):
-        raise ParkraumError("Es sind noch keine Daten da. Zuerst `parkraum import` ausführen.")
+    require_raw_data(conn)
     try:
         with conn.transaction():
             added = conn.execute(
@@ -111,6 +111,7 @@ def enqueue_missing(conn: Connection) -> int:
 def remove(conn: Connection, name: str) -> None:
     """Löscht die Region und Ergebnisse, die keine andere Region braucht."""
     setup(conn)
+    require_raw_data(conn)
     busy = "Gerade wird gerechnet. Bitte danach erneut versuchen."
     with lock(conn, LOCK_RESULT, busy), conn.transaction():
         if conn.execute("delete from meta.region where name = %s", (name,)).rowcount == 0:

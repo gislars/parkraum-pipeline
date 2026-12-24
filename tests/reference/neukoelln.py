@@ -57,7 +57,7 @@ FIGURES = {
 
 def load(conn: Connection) -> None:
     """Importiert den Ausschnitt in eine leere Testdatenbank."""
-    conn.execute("drop schema if exists osm, core, api, legacy, meta cascade")
+    conn.execute("drop schema if exists osm, core, api, legacy, processing, meta cascade")
     tools.import_osm(conn, SOURCE)
     regions.add_bbox(conn, "neukoelln", BBOX)
 

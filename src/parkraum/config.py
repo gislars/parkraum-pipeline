@@ -34,6 +34,8 @@ GENERAL_KEYS = (
     "lot_medium_m2",
     "lot_mapped_share",
     "lot_overlap_share",
+    "statistics_min_cover",
+    "label_offset_m",
     "context_m",
 )
 ORIENTATIONS = ("parallel", "diagonal", "perpendicular")

@@ -91,3 +91,16 @@ def test_reason_cuts_out(osm, run, reason):
     query = run()
     assert query("select distinct reason from core.cutout") == [(reason,)]
     assert query("select sum(length_m) < 199 from core.segment where area_id is null") == [(True,)]
+
+
+def test_cutouts_are_listed_once(osm, run):
+    """Eine Kreuzung sperrt beide Straßenseiten mit derselben Fläche."""
+    osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", name="Hauptstraße")
+    osm.way((50, -50), (50, 0), (50, 50), name="Querstraße")
+    query = run()
+    [(stored, different)] = query("select count(*), count(distinct geom) from core.cutout")
+    assert stored > different > 0
+    assert query("select count(*), min(reason), max(reason) from api.cutout") == [
+        (different, "junction", "junction")
+    ]
+    assert query("select distinct streets from api.cutout") == [("Hauptstraße",)]

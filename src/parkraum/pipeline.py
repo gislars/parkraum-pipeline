@@ -27,6 +27,9 @@ from parkraum.errors import ParkraumError
 
 BATCH_SIZE = 100
 KEEP_RUNS = "90 days"
+STATISTICS = "statistics.sql"
+STREETS = "street.sql"
+STAMP = "stamp.sql"
 
 Cells = list[tuple[int, int]]
 
@@ -86,6 +89,7 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
             conn.execute("select 1 from meta.cell where queued_at is not null limit 1").fetchone()
             is None
         ):
+            execute(conn, SQL_DIR / STAMP)
             return result
         result.run_id = _start_run(conn)
         try:
@@ -94,6 +98,7 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
             _finish_run(conn, result, str(error))
             raise
         _finish_run(conn, result, "\n".join(result.failures.values()) or None)
+        execute(conn, SQL_DIR / STAMP)
         return result
 
 
@@ -104,6 +109,23 @@ def enqueue_changes(conn: Connection, parameters: Parameters) -> None:
         _load_parameters(conn, parameters, srid=0)
         execute(conn, SQL_DIR / "queue" / "enqueue_changes.sql")
     conn.execute("discard temp")
+
+
+def refresh_statistics(conn: Connection, parameters: Parameters) -> None:
+    """Berechnet Kennzahlen und Straßenverzeichnis aus dem veröffentlichten Ergebnis neu."""
+    if conn.execute("select to_regclass('core.statistics')").fetchone() == (None,):
+        raise ParkraumError(
+            "Es gibt noch kein Ergebnis dieser Version. Zuerst `parkraum process` ausführen."
+        )
+    busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
+    with lock(conn, LOCK_RESULT, busy, shared=True):
+        require_raw_data(conn)
+        with conn.transaction():
+            conn.execute("set local search_path to pg_temp, public")
+            _load_parameters(conn, parameters, srid=0)
+            execute(conn, SQL_DIR / STATISTICS)
+            execute(conn, SQL_DIR / STREETS)
+        conn.execute("discard temp")
 
 
 def _run_jobs(
@@ -254,12 +276,16 @@ def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> Non
         cursor.executemany(
             "insert into param_disabled_space values (%s, %s)", parameters.disabled_spaces.items()
         )
+    # Ohne Statistik rechnet PostgreSQL mit Hunderten Zeilen und plant falsch.
+    conn.execute("analyze param")
 
 
 def _fingerprint(parameters: Parameters) -> str:
     """Ändert sich eine Regel oder ein Parameter, muss alles neu berechnet werden."""
     digest = hashlib.sha256(json.dumps(asdict(parameters), sort_keys=True).encode())
-    paths = set(SQL_DIR.rglob("*.sql")) - {SQL_DIR / "core.sql"}
+    paths = set(SQL_DIR.rglob("*.sql")) - {
+        SQL_DIR / name for name in ("core.sql", STATISTICS, STAMP)
+    }
     for path in sorted(paths):
         digest.update(path.read_bytes())
     return digest.hexdigest()

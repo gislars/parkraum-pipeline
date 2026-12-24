@@ -1,13 +1,17 @@
 """Aufrufe der externen Programme osm2pgsql, osm2pgsql-replication und ogr2ogr."""
 
+import json
 import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 from parkraum.database import (
     LOCK_RAW_DATA,
     LOCK_RESULT,
     Connection,
+    connect,
     enqueue_all,
     lock,
     require_raw_data,
@@ -20,8 +24,83 @@ from parkraum.regions import enqueue_missing
 
 STYLE = Path(__file__).parent / "lua" / "style.lua"
 OSM2PGSQL_OPTIONS = ["--slim", "--output=flex", f"--style={STYLE}", "--middle-schema=osm"]
-EXPORT_LAYERS = ("segment", "space", "kerb_line", "parking_lot", "parking_entrance")
+EXPORT_LAYERS = (
+    "segment",
+    "space",
+    "kerb_line",
+    "parking_area",
+    "parking_lot",
+    "parking_entrance",
+    "statistics",
+)
 EXPORT_DRIVERS = {"gpkg": "GPKG", "geojson": "GeoJSON"}
+# Die Statistik gibt es immer auch ohne Geometrie für die Tabellenkalkulation.
+TABLE_DRIVERS = {"csv": "CSV", "xlsx": "XLSX"}
+
+# Dateien der alten Schnittstelle (ADR 0021)
+OLD_TABLES = ("parking_lanes", "parking_spaces", "parking_segments")
+LICENSE = (
+    "These data sets are made available under the Open Database License:"
+    " http://opendatacommons.org/licenses/odbl/1.0/. Any rights in individual contents of the"
+    " database are licensed under the Database Contents License:"
+    " http://opendatacommons.org/licenses/dbcl/1.0/"
+)
+_REGION_LABELS = """
+    select r.name, coalesce(b.name, initcap(translate(r.name, '_', '-')))
+    from meta.region as r
+    left join osm.boundary as b on r.source = 'relation ' || b.relation_id
+    order by r.name
+"""
+_REGION_SUMMARY = """
+    with place as (
+        select b.*, st_pointonsurface(b.geom) as geom_label
+        from processing.boundaries_stats as b
+        inner join core.statistics as s on b.id = s.relation_id
+        where %(region)s = any(s.regions)
+    ),
+    feature as (
+        select
+            p.id, p.name, p.admin_level, p.area_sqkm, p.street_side_km, p.lane_km,
+            p.d_other_km, p.sum_km, p.length_wo_dual_carriageway,
+            round(p.done_percent) as done_percent, p.geom,
+            st_asgeojson(p.geom_label)::json as geom_label,
+            (
+                select json_agg(st_asgeojson(c.*)::json order by c.admin_level, c.name)
+                from (
+                    select b.* from processing.boundaries_stats as b
+                    inner join place as q on b.id = q.id
+                    where q.admin_level > p.admin_level and st_contains(p.geom, q.geom_label)
+                ) as c
+            ) as childs
+        from place as p
+    ),
+    -- Städte ohne passende Ebene: wenigstens die Grenze, die Projektseite liest daraus die Lage.
+    outline as (
+        select st_transform(geom, 4326) as geom from meta.region where name = %(region)s
+    )
+    select json_build_object(
+        'type', 'FeatureCollection',
+        'license', 'ODbL 1.0, https://opendatacommons.org/licenses/odbl/',
+        'attribution', 'OpenStreetMap, https://www.openstreetmap.org/copyright',
+        'bbox', (select st_extent(geom)::text from outline),
+        'center', (
+            select st_asgeojson(st_centroid(st_extent(geom)::geometry))::json from outline
+        ),
+        'timestamp_export', to_char(
+            statement_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"'
+        ),
+        'timestamp_osm', (
+            select value from osm.osm2pgsql_properties where property = 'current_timestamp'
+        ),
+        'features', coalesce(
+            (
+                select json_agg(st_asgeojson(f.*, 'geom')::json order by f.admin_level, f.name)
+                from feature as f
+            ),
+            (select json_agg(st_asgeojson(o.*)::json) from outline as o)
+        )
+    )
+"""
 
 _UPDATE_RUNNING = "Es läuft bereits ein Import oder Update."
 
@@ -73,44 +152,123 @@ def export(
         raise ParkraumError(f"Unbekanntes Format {file_format}. Möglich: gpkg, geojson")
     if conn.execute("select to_regclass('api.segment')").fetchone() == (None,):
         raise ParkraumError("Es gibt noch kein Ergebnis. Zuerst `parkraum process` ausführen.")
-    condition = ""
+    statistics_condition = ""
     if region is not None:
         if conn.execute("select 1 from meta.region where name = %s", (region,)).fetchone() is None:
             raise ParkraumError(f"Die Region {region} gibt es nicht.")
-        # Der Name ist geprüft: Regionen bestehen nur aus a-z, 0-9, - und _.
-        condition = (
-            " where exists (select 1 from meta.region_part as p where p.region = "  # noqa: S608
-            f"'{region}' and st_intersects(st_transform(p.geom, 4326), t.geom))"
-        )
+        statistics_condition = f" where '{region}' = any(t.regions)"
         target = target / region
     target.mkdir(parents=True, exist_ok=True)
     written = []
     for layer in EXPORT_LAYERS:
-        path = target / f"{layer}.{file_format}"
-        # Erst vollständig schreiben, dann ersetzen: keine halben Dateien.
-        partial = target / f".{layer}.partial.{file_format}"
-        partial.unlink(missing_ok=True)
-        _run(
-            [
-                "ogr2ogr",
-                "-f",
-                EXPORT_DRIVERS[file_format],
-                str(partial),
-                f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}",
-                "-sql",
-                f"select t.* from api.{layer} as t{condition}",  # noqa: S608
-                "-nln",
-                layer,
-            ]
+        if layer == "statistics":
+            where = statistics_condition
+        else:
+            where = _inside(f"api.{layer}", region) if region else ""
+        query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
+        written.append(_write(target, layer, file_format, EXPORT_DRIVERS[file_format], query))
+    columns = ", ".join(
+        f"t.{name}"
+        for (name,) in conn.execute(
+            "select column_name from information_schema.columns where table_schema = 'api'"
+            " and table_name = 'statistics' and column_name != 'geom' order by ordinal_position"
         )
-        partial.replace(path)
-        written.append(path)
+    )
+    query = (
+        f"select {columns} from api.statistics as t{statistics_condition}"  # noqa: S608
+        " order by length(t.admin_level) nulls first, t.admin_level, t.name"
+    )
+    for extension, driver in TABLE_DRIVERS.items():
+        written.append(_write(target, "statistics", extension, driver, query))
     return written
+
+
+def write_downloads(conn: Connection, target: Path, url: str, jobs: int = 1) -> list[Path]:
+    """Schreibt alle Regionen zum Herunterladen, dazu die Dateien der alten Schnittstelle."""
+    regions = conn.execute(_REGION_LABELS).fetchall()
+    with ThreadPoolExecutor(jobs) as executor:
+        files = executor.map(lambda region: _write_region(target, region[0]), regions)
+        written = [path for paths in files for path in paths]
+    today = f"{datetime.now(UTC):%d.%m.%Y}"
+    kinds = [(table, "gpkg") for table in OLD_TABLES] + [("summary", "geojson")]
+    entries = [
+        {
+            "name": region,
+            "label": label,
+            "lastUpdate": today,
+            "point": "",
+            "borderURL": "",
+            "exports": [
+                {"name": name, "file_type": kind, "lastUpdate": today} for name, kind in kinds
+            ],
+        }
+        for region, label in regions
+    ]
+    index = {
+        "regions": {"region": entries},
+        "export_url_prefix": f"{url.rstrip('/')}/export/",
+        "license": LICENSE,
+    }
+    written.append(
+        _replace(target / "exports.json", json.dumps(index, ensure_ascii=False, indent=2))
+    )
+    return written
+
+
+def _write_region(target: Path, region: str) -> list[Path]:
+    """Alle Dateien einer Region, mit eigener Verbindung für gleichzeitige Läufe."""
+    folder = target / region
+    with connect() as conn:
+        written = export(conn, target, "gpkg", region)
+        row = conn.execute(_REGION_SUMMARY, {"region": region}).fetchone()
+    for table in OLD_TABLES:
+        where = _inside(f"processing.{table}", region)
+        query = f"select t.* from processing.{table} as t{where}"  # noqa: S608
+        written.append(_write(folder, f"{table}_{region}", "gpkg", "GPKG", query))
+    summary = json.dumps(row[0] if row else None, ensure_ascii=False)
+    # Zwei Namen für dieselbe Datei, wie auf dem alten Server.
+    for name in (f"summary_{region}", f"region_{region}"):
+        written.append(_replace(folder / f"{name}.geojson", summary))
+    return written
+
+
+def _inside(view: str, region: str) -> str:
+    """Bedingung für Objekte `t` der View in der Region, gesucht vom Gebiet aus über den Index."""
+    # Der Name ist geprüft: Regionen bestehen nur aus a-z, 0-9, - und _.
+    return (
+        " where t.id in (with part as materialized (select st_transform(geom, 4326) as geom"  # noqa: S608
+        f" from meta.region_part where region = '{region}')"
+        # `offset 0` hält die Suche je Teilfläche zusammen. Nur so nutzt PostgreSQL den Index auch
+        # bei Views aus mehreren Tabellen, sonst liest es sie für jede Teilfläche ganz.
+        " select o.id from part as p cross join lateral ("
+        f"select v.id from {view} as v where st_intersects(p.geom, v.geom) offset 0) as o)"
+    )
+
+
+def _replace(path: Path, content: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f".{path.name}.partial")
+    partial.write_text(content, encoding="utf-8")
+    partial.replace(path)
+    return path
+
+
+def _write(target: Path, layer: str, extension: str, driver: str, query: str) -> Path:
+    """Schreibt erst vollständig und ersetzt dann: keine halben Dateien."""
+    path = target / f"{layer}.{extension}"
+    partial = target / f".{layer}.partial.{extension}"
+    partial.unlink(missing_ok=True)
+    source = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
+    _run(["ogr2ogr", "-f", driver, str(partial), source, "-sql", query, "-nln", layer])
+    partial.replace(path)
+    return path
 
 
 def _run(command: list[str]) -> None:
     try:
-        subprocess.run(command, check=True)
+        # ogr2ogr liest mit einem Cursor. PostgreSQL soll dafür planen, dass alles gelesen wird.
+        options = f"{os.environ.get('PGOPTIONS', '')} -c cursor_tuple_fraction=1"
+        subprocess.run(command, check=True, env={**os.environ, "PGOPTIONS": options})
     except FileNotFoundError as error:
         raise ParkraumError(
             f"{command[0]} ist nicht installiert. Im Container ist es enthalten, siehe README."

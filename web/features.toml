@@ -1,0 +1,27 @@
+# pg_featureserv; DATABASE_URL kommt aus compose.yaml
+[Server]
+HttpHost = "0.0.0.0"
+HttpPort = 9000
+BasePath = "/api"
+CORSOrigins = "*"
+AssetsPath = "./assets"
+# Für `transform=`: Übersichten ohne die vollen Umrisse, die Startseite nutzt es
+TransformFunctions = ["ST_Centroid", "ST_PointOnSurface", "ST_Simplify"]
+ReadTimeoutSec = 5
+WriteTimeoutSec = 30
+
+[Database]
+# Nur die neue, dokumentierte Schnittstelle
+TableIncludes = ["api"]
+FunctionIncludes = ["api"]
+
+[Paging]
+LimitDefault = 20
+LimitMax = 10000
+
+[Metadata]
+Title = "Parkraum-Daten"
+Description = "Parken am Straßenrand und Parkplätze, berechnet aus OpenStreetMap. Daten: © OpenStreetMap-Mitwirkende, ODbL."
+
+[Website]
+BasemapUrl = "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png"

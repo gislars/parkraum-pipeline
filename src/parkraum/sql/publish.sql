@@ -8,6 +8,8 @@ delete from core.space as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
 delete from core.cutout as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
+delete from core.parking_area as t using cell as c
+where t.cell_x = c.x and t.cell_y = c.y;
 delete from core.parking_lot as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
 delete from core.parking_entrance as t using cell as c
@@ -23,6 +25,8 @@ where t.strip_id = s.id and s.is_output;
 delete from core.space as t using strip as s
 where t.strip_id = s.id and s.is_output;
 
+delete from core.parking_area as t using input_area as i
+where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output;
 delete from core.parking_lot as t using input_lot as i
 where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output;
 delete from core.parking_entrance as t using input_entrance as i
@@ -53,6 +57,7 @@ insert into
         restriction_conditional,
         offset_m,
         length_m,
+        gap_geom,
         geom
     )
 select
@@ -79,6 +84,11 @@ select
     k.restriction_conditional,
     k.offset_m,
     st_length(k.geom),
+    -- Ein durchgehender Strich, denn wenige Linien bestehen aus mehreren Stücken.
+    case
+        when k.status in ('no_parking', 'unknown')
+            then st_transform(st_linefrommultipoint(st_points(k.geom)), 4326)
+    end,
     st_transform(k.geom, 4326)
 from kerb_line as k
 inner join road as r on k.way_id = r.way_id
@@ -122,6 +132,8 @@ insert into
         access_type,
         is_staggered,
         offset_m,
+        lane_width_m,
+        label_geom,
         geom
     )
 select
@@ -161,11 +173,29 @@ select
     t.access_type,
     t.is_staggered,
     k.offset_m,
+    greatest(r.width_m - r.strips_m, 0),
+    st_transform(
+        st_translate(
+            label.middle,
+            p.label_offset_m * sin(label.outward),
+            p.label_offset_m * cos(label.outward)
+        ),
+        4326
+    ),
     st_transform(s.geom, 4326)
 from segment as s
+cross join param as p
 inner join strip as t on s.strip_id = t.id
 inner join kerb_line as k on t.kerb_line_id = k.id
 inner join road as r on k.way_id = r.way_id
+cross join
+    lateral (
+        select
+            st_lineinterpolatepoint(s.geom, 0.5) as middle,
+            -- weg von der Straße
+            st_azimuth(st_startpoint(s.geom), st_endpoint(s.geom))
+            + case k.side when 'left' then -pi() / 2 else pi() / 2 end as outward
+    ) as label
 where t.is_output;
 
 insert into
@@ -197,6 +227,8 @@ insert into
         cell_y,
         strip_id,
         reason,
+        kind,
+        name,
         geom
     )
 select
@@ -204,9 +236,13 @@ select
     t.cell_y,
     c.strip_id,
     c.reason,
+    c.kind,
+    r.name,
     st_transform(c.geom, 4326)
 from cutout as c
 inner join strip as t on c.strip_id = t.id
+inner join kerb_line as k on t.kerb_line_id = k.id
+inner join road as r on k.way_id = r.way_id
 where t.is_output;
 
 with object as (
@@ -320,6 +356,59 @@ cross join
     ) as near
 inner join road as r on near.way_id = r.way_id
 where r.is_output;
+
+insert into
+    core.parking_area (
+        id,
+        cell_x,
+        cell_y,
+        osm_type,
+        osm_id,
+        position,
+        orientation,
+        capacity_tagged,
+        fee,
+        fee_conditional,
+        access,
+        zone,
+        maxstay,
+        restriction,
+        restriction_conditional,
+        access_conditional,
+        maxstay_conditional,
+        disabled,
+        management,
+        restrictions,
+        restrictions_temporary,
+        access_type,
+        geom
+    )
+select
+    area_key,
+    cell_x,
+    cell_y,
+    osm_type,
+    osm_id,
+    position,
+    orientation,
+    capacity,
+    fee,
+    fee_conditional,
+    access,
+    zone,
+    maxstay,
+    restriction,
+    restriction_conditional,
+    access_conditional,
+    maxstay_conditional,
+    disabled,
+    management,
+    restrictions,
+    restrictions_temporary,
+    access_type,
+    st_transform(geom_local, 4326)
+from parking_area
+where is_output;
 
 insert into
     core.parking_lot (

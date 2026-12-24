@@ -1,6 +1,8 @@
 # Datenmodell
 
-Alle Geometrien in `api` sind EPSG:4326, Längen in Metern.
+Alle Geometrien in `api` sind EPSG:4326, Längen in Metern. Dieselben Namen gelten in der API und in den Kacheln
+von `make serve`. Das Schema `processing` ist nur für alte Anwendungen da
+([Migration](migration.md#alte-schnittstelle)).
 
 ## IDs
 IDs bleiben über alle Läufe gleich, solange das OSM-Objekt besteht:
@@ -11,6 +13,7 @@ IDs bleiben über alle Läufe gleich, solange das OSM-Objekt besteht:
 | Streifen | OSM-ID · 8 + Art: Way links 0, rechts 1; Fläche 2, zweite Reihe 3; Relation 4 und 5; Punkt 6 |
 | `segment.id` | Streifen · 1000 + Abschnitt in Zeichenrichtung |
 | `space.id` | `segment.id` · 10000 + laufende Nummer |
+| `parking_area.id` | OSM-ID · 4 + Art |
 | `parking_lot.id` | OSM-ID · 4 + Art: Way 0, Relation 1, Node 2 |
 | `parking_entrance.id` | OSM-ID des Nodes |
 
@@ -43,6 +46,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `restrictions_temporary` | Einschränkungen, die nur zu bestimmten Zeiten gelten, mit denselben Werten |
 | `access_type` | Für wen der Parkplatz gedacht ist, siehe unten |
 | `is_staggered` | In schmalen Straßen wird mal links, mal rechts geparkt; `capacity` ist schon halbiert ([ADR 0017](adr/0017-versetztes-parken.md)) |
+| `lane_width_m` | Freie Fahrgasse der Straße neben den Parkstreifen, aus derselben Breite wie `width_m` |
 | `disabled` | Behindertenparkplatz (`designated`, `private`) |
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | Regeln, unverändert aus OSM; hier stehen auch die Zeiten |
 
@@ -87,6 +91,18 @@ Ein Punkt je Stellplatz mit `segment_id`, den Angaben `way_id`, `side`, `positio
 Segments und `angle_deg` (Fahrzeugrichtung, 0 = Norden, im
 Uhrzeigersinn). Ihre Anzahl entspricht immer der Summe von `api.segment.capacity`.
 
+## api.parking_area
+Separat erfasste Parkflächen und einzelne Stellplätze an der Straße in ihrer Form aus OSM. Sie zeigen, wo die
+Fläche liegt; gezählt wird in `api.segment`. **Nicht zu dessen Kapazität addieren**, es sind dieselben Plätze.
+
+| Spalte | Bedeutung |
+|---|---|
+| `osm_type`, `osm_id` | OSM-Objekt (`N`, `W`, `R`) |
+| `capacity`, `capacity_source` | Summe der Segmente dieser Fläche; leer bei Punkten und wenn keine Straße in der Nähe liegt |
+| `position`, `orientation` | wie in `api.segment` |
+| `management`, `restrictions`, `restrictions_temporary`, `access_type` | Klassen wie in `api.segment` |
+| `disabled`, `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | wie in `api.segment` |
+
 ## api.parking_lot
 Parkplätze, Garagen, Parkhäuser und einzelne Stellplätze abseits der Straße, je OSM-Objekt eine Zeile
 ([ADR 0015](adr/0015-parkplaetze.md)). `geom` ist eine Fläche oder ein Punkt. Die Zahlen kommen zu
@@ -127,6 +143,68 @@ Vollständige Bordsteinlinie jeder Straßenseite, auch ohne Parken. `status`:
 | `capacity_tagged` | Kapazität der ganzen Seite laut OSM, sonst leer |
 | `way_id`, `side`, `highway`, `name`, `surface`, `operator_type`, `width_m`, `position`, `orientation` | wie in `api.segment` |
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional` | wie in `api.segment` |
+
+## api.cutout
+Flächen, die beim Berechnen aus den Parkstreifen ausgestanzt werden, zum Prüfen des Ergebnisses. Enthalten sind
+nur Flächen, die einen Streifen treffen.
+
+| Spalte | Bedeutung |
+|---|---|
+| `reason` | Grund, siehe unten |
+| `kind` | genauere Art bei `obstacle` und `stop`, zum Beispiel `tree` oder `bus`, sonst leer |
+| `streets` | Straßen, deren Parkstreifen die Fläche sperrt; leer, wenn sie keinen Namen haben. Andere Streifen dürfen hindurchlaufen, an Kreuzungen etwa die der querenden Straße |
+
+| Grund | Bedeutung |
+|---|---|
+| `junction` | Kreuzung oder Einmündung |
+| `driveway` | Zufahrt |
+| `crossing` | Querung oder Ampel |
+| `stop` | Haltestelle |
+| `obstacle` | Hindernis am Bordstein |
+| `parking_area` | separat erfasste Parkfläche, dort gilt sie statt des Streifens |
+
+## api.statistics
+Kennzahlen je Region und je Verwaltungsgebiet, das ganz in einer Region liegt
+([ADR 0020](adr/0020-statistik.md)). Stand ist der letzte Export oder Aufruf von `make statistics`. Gebiete
+überlappen sich, zum Beispiel Bezirk und Ortsteil: nur innerhalb einer Ebene summieren.
+
+**Eine Kapazität nie ohne `coverage_percent` weitergeben.** Wo wenig erfasst ist, ist auch die Zahl klein.
+
+| Spalte | Bedeutung |
+|---|---|
+| `relation_id` | OSM-Relation der Grenze, leer bei Regionen |
+| `name` | Name des Gebiets oder der Region |
+| `admin_level` | Verwaltungsebene laut OSM, in Berlin 9 für Bezirke und 10 für Ortsteile; leer bei Regionen |
+| `regions` | Regionen, in denen das Gebiet liegt |
+| `area_km2` | Fläche |
+| `kerb_km` | Länge aller Straßenseiten, ohne Fußgängerzonen ohne Parktags |
+| `kerb_recorded_km`, `coverage_percent` | davon in OSM mit Angaben zum Parken, als Länge und in Prozent |
+| `parking_km` | Länge der Parkstreifen |
+| `parking_km_without_capacity` | davon ohne berechenbare Kapazität, sie fehlen in `capacity` |
+| `capacity` | Stellplätze an der Straße |
+| `capacity_estimated` | davon aus der Länge geschätzt |
+| `capacity_public` | davon mit `access_type` `public` |
+| `capacity_free`, `capacity_paid`, `capacity_mixed`, `capacity_residents`, `capacity_management_unknown` | `capacity` nach `management`, zusammen immer gleich |
+| `capacity_restricted` | davon mit einer dauerhaften Einschränkung in `restrictions` |
+| `capacity_on_kerb` | davon ganz oder halb auf dem Gehweg (`on_kerb`, `half_on_kerb`) |
+| `capacity_position_lane`, `capacity_position_street_side`, `capacity_position_half_on_kerb`, `capacity_position_on_kerb`, `capacity_position_shoulder`, `capacity_position_other` | `capacity` nach `position`, zusammen immer gleich; `other` umfasst andere und fehlende Angaben |
+| `capacity_orientation_parallel`, `capacity_orientation_diagonal`, `capacity_orientation_perpendicular`, `capacity_orientation_unknown` | `capacity` nach `orientation`, zusammen immer gleich |
+| `lot_capacity`, `lot_capacity_public`, `lot_capacity_estimated` | Stellplätze abseits der Straße aus `api.parking_lot`, kommen zu `capacity` hinzu |
+| `open_cells` | Kacheln, die noch auf eine Berechnung warten oder gescheitert sind; über 0 ist die Zahl vorläufig |
+| `calculated_at` | Zeitpunkt der Berechnung |
+
+## api.street
+Verzeichnis der Straßen mit Namen, je Gebiet eine Zeile. Es entsteht zusammen mit `api.statistics` und ist
+genauso alt. Die ID ist die kleinste `way_id` der Straße in diesem Gebiet.
+
+| Spalte | Bedeutung |
+|---|---|
+| `name` | Name der Straße |
+| `place`, `regions` | kleinstes Gebiet aus `api.statistics`, in dem sie liegt, und dessen Regionen |
+
+`api.search_street(query)` sucht darin, höchstens 100 Treffer mit einem Punkt je Straße. Groß- und
+Kleinschreibung, Bindestriche und „Str.“ sind egal, ein Ort darf dabeistehen:
+`/api/functions/api.search_street/items.json?query=karl marx str britz`. Hausnummern gibt es nicht.
 
 ## api.region
 Angelegte Regionen mit `name`, `source` (Herkunft der Grenze) und `geom`. Objekte einer Region findet

@@ -23,6 +23,8 @@ cross join lateral (
 ) as local;
 
 create index on lot_shape using gist (geom);
+-- Für die einzelnen Stellplätze je Parkplatz.
+create index on lot_shape using gist (point) where kind = 'space';
 analyze lot_shape;
 
 create table lot as

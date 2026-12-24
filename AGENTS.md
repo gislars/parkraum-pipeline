@@ -9,7 +9,10 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
   Kacheln in temporären Tabellen. `000_input.sql` wählt die Rohdaten aus.
 - `src/parkraum/sql/checks/`: liefert eine Abfrage Zeilen, wird nicht veröffentlicht.
 - `src/parkraum/sql/publish.sql`: tauscht das Ergebnis der Kacheln in `core` aus.
-- `src/parkraum/sql/core.sql`: Ergebnistabellen, öffentliche Views `api`, Übergangs-Views `legacy`.
+- `src/parkraum/sql/core.sql`: Ergebnistabellen, öffentliche Views `api`, alte Schnittstelle `processing`.
+  Deren Namen, Spalten und Typen lesen fremde Anwendungen: nie ändern (ADR 0021).
+- `web/`: Webserver, Startseite und Einstellungen für Kacheln und API.
+- `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
 - `src/parkraum/sql/queue/`: welche Kacheln neu berechnet werden müssen.
 - `src/parkraum/parameters.toml`: alle fachlichen Zahlen.
 

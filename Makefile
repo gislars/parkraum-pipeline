@@ -7,15 +7,20 @@ PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup up down import region process update follow unfollow export status lint format unit test reference bench readme security check
+.PHONY: help setup reader up down import region process update follow unfollow export downloads serve unserve statistics status lint format unit test reference bench readme security check
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Einmalig: .env mit Zufallspasswort und Entwicklungsumgebung
 	@test -f .env || { umask 077; sed "s/^DB_PASSWORD=.*/DB_PASSWORD=$$(openssl rand -hex 24)/" .env.example > .env; }
+	@$(MAKE) --no-print-directory reader
 	uv sync --quiet
-	docker compose --profile tools build --quiet
+	docker compose --profile tools --profile web build --quiet
+
+reader: # Passwort der Leserolle ergänzen, falls .env älter ist
+	@grep -q "^READER_PASSWORD=." .env || { sed -i "/^READER_PASSWORD=/d" .env; echo "READER_PASSWORD=$$(openssl rand -hex 24)" >> .env; }
+	@mkdir -p output/downloads
 
 up: ## Datenbank starten
 	docker compose up -d --wait db
@@ -45,6 +50,19 @@ unfollow: ## Dauerhafte Aktualisierung beenden
 export: up ## GeoPackages nach output/ schreiben; eine Region mit ARGS="--region berlin"
 	$(PIPELINE) export $(ARGS)
 
+downloads: up ## Alle Regionen für den Webserver nach output/downloads schreiben
+	$(PIPELINE) downloads $(ARGS)
+
+serve: reader up ## Karte, Kacheln, API und Downloads auf http://localhost:8080
+	@$(PIPELINE) status > /dev/null # trägt das Passwort der Leserolle in die Datenbank ein
+	docker compose --profile web up -d --build --wait
+
+unserve: ## Webserver, Kacheln und API beenden
+	docker compose --profile web stop web tiles features
+
+statistics: up ## Kennzahlen je Region und Verwaltungsgebiet
+	$(PIPELINE) statistics
+
 status: up ## Läufe und Kennzahlen
 	$(PIPELINE) status
 
@@ -55,6 +73,7 @@ lint: ## Stil, Typen, SQL, Lua und Dockerfile prüfen
 	uv run sqlfluff lint src/parkraum/sql
 	docker run --rm -v "$(CURDIR):/data:ro" ghcr.io/lunarmodules/luacheck:v1.2.0 --no-cache src/parkraum/lua
 	docker run --rm -i hadolint/hadolint:v2.12.0-alpine hadolint --ignore DL3008 - < Dockerfile
+	docker run --rm -i hadolint/hadolint:v2.12.0-alpine < web/Dockerfile
 
 format: ## Python und SQL automatisch formatieren
 	uv run ruff check --fix .
@@ -84,7 +103,10 @@ security: ## Abhängigkeiten, Docker-Image, Workflows und Zugangsdaten prüfen
 
 	uvx zizmor==1.33.1 --offline --quiet .github
 	docker build --quiet --target runtime --tag parkraum-scan . > /dev/null
-	docker save parkraum-scan | docker run --rm -i -v parkraum-trivy:/root/.cache --entrypoint sh $(TRIVY) -c \
-		'cat > /tmp/image.tar && trivy image --input /tmp/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --quiet'
+	docker build --quiet --tag parkraum-web-scan web > /dev/null
+	for image in parkraum-scan parkraum-web-scan; do \
+		docker save $$image | docker run --rm -i -v parkraum-trivy:/root/.cache --entrypoint sh $(TRIVY) -c \
+		'cat > /tmp/image.tar && trivy image --input /tmp/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --quiet' \
+		|| exit 1; done
 
 check: lint test security readme ## Alles prüfen, vor jedem Commit

@@ -1,12 +1,14 @@
 """Verbindung zur Datenbank, Sperren und die mitgelieferten SQL-Dateien."""
 
 import hashlib
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import psycopg
+from psycopg import sql
 
 from parkraum.errors import ParkraumError
 
@@ -39,6 +41,9 @@ def setup(conn: Connection, *, renew_result: bool = False) -> None:
     with conn.transaction():
         conn.execute("select pg_advisory_xact_lock(%s)", (LOCK_SETUP,))
         execute(conn, SQL_DIR / "setup.sql")
+        if password := os.environ.get("READER_PASSWORD"):
+            # Anmeldung für Kartendienste, siehe compose.yaml.
+            conn.execute(sql.SQL("alter role parkraum_reader login password {}").format(password))
         path = SQL_DIR / "core.sql"
         missing = conn.execute("select to_regclass('core.segment')").fetchone() == (None,)
         if missing or renew_result:

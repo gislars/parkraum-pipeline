@@ -25,7 +25,7 @@ def test_conditions_of_street_and_area(osm, run):
         ("2 hours @ (Sa)",)
     ]
     assert query(
-        "select condition_class, parking_access_type from legacy.parking_segments order by side"
+        "select condition_class, parking_access_type from processing.parking_segments order by side"
     ) == [
         (["free", "loading", "disabled"], "public"),
         (["mixed", "time_limited", "no_stopping"], "public"),
@@ -38,7 +38,7 @@ def test_old_condition_class_has_no_unknown_and_no_duplicates(osm, run):
         parking__left__restriction__conditional="loading_only @ (Sa); no_parking @ (Su)",
     )  # fmt: skip
     query = run()
-    assert query("select condition_class from legacy.parking_segments") == [
+    assert query("select condition_class from processing.parking_segments where side = 'left'") == [
         (["loading", "no_parking"],)
     ]
 

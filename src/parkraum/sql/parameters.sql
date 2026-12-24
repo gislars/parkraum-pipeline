@@ -22,6 +22,8 @@ create table param (
     lot_medium_m2 double precision not null,
     lot_mapped_share double precision not null,
     lot_overlap_share double precision not null,
+    statistics_min_cover double precision not null,
+    label_offset_m double precision not null,
     context_m double precision not null,
     -- metrisches Koordinatensystem dieser Berechnung, je nach Lage der Kacheln
     srid integer not null

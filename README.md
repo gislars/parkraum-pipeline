@@ -19,6 +19,8 @@ make region ARGS="add neukoelln --bbox 13.41,52.47,13.46,52.495"
 make process
 make status
 make export
+make downloads
+make serve
 ```
 
 Die OSM-Datei legst du vorher in `data/` ab, zum Beispiel von
@@ -31,7 +33,33 @@ osmium extract -b 13.41,52.47,13.46,52.495 berlin-latest.osm.pbf -o data/neukoel
 
 Die Ergebnisse liegen als GeoPackage in `output/` und in der Datenbank im Schema `api`
 (`127.0.0.1:5440`, Nutzer und Datenbank `parkraum`, Passwort in `.env`).
-`make help` zeigt alle Befehle.
+Die Statistik je Region und Verwaltungsgebiet gibt es dort auch als Tabelle (`statistics.xlsx` und
+`statistics.csv`), `make statistics` zeigt sie im Terminal. `make help` zeigt alle Befehle.
+
+## Karte, API und Downloads
+
+`make serve` startet einen Webserver auf <http://localhost:8080>, `make unserve` beendet ihn:
+
+| Adresse | Inhalt |
+|---|---|
+| `/` | Demo der API: Karte mit Suche und Filtern, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf, Downloads |
+| `/regionen.html` | Alle Regionen auf einer Karte und als Tabelle, mit Datenstand und Downloads |
+| `/region.html?name=berlin` | Statistik einer Region: Kennzahlen, Bezirke und Stadtteile als Karte und Tabelle |
+| `/api/` | API nach OGC API Features mit Dokumentation (`/api/api.html`) und Kartenansicht |
+| `/tiles/` | Vektorkacheln mit Vorschau, zum Beispiel `/tiles/api.segment/{z}/{x}/{y}.pbf` |
+| `/export/` | Dateien je Region, geschrieben von `make downloads` |
+| `/processing.*`, `/index.json` | Alte Schnittstelle von vts.mapwebbing.eu ([ADR 0021](docs/adr/0021-webserver.md)) |
+
+Die API filtert nach Ausschnitt und Spalten:
+
+```bash
+curl "http://localhost:8080/api/collections/api.segment/items.json?bbox=13.42,52.47,13.44,52.49&management=free"
+```
+
+Neue Anwendungen nutzen `api`, was dort steht, beschreibt das [Datenmodell](docs/datenmodell.md).
+Bei vielen Regionen schreibt `make downloads ARGS="--jobs 2"` zwei davon gleichzeitig.
+Der Webserver ist nur auf dem eigenen Rechner erreichbar. Was für den Betrieb im Internet dazukommt, steht
+unter [Sicherheit](SECURITY.md).
 
 ## Regionen
 
@@ -52,7 +80,7 @@ Der nächste Lauf berechnet die neue Region. Eine einzelne exportiert
 ## Aktuell bleiben
 
 `make follow` startet einen Dienst, der regelmäßig OSM-Änderungen holt und nur die betroffenen
-Kacheln neu berechnet. `make unfollow` beendet ihn. Einmalig geht es mit `make update` und
+Kacheln neu berechnet. Einmal am Tag schreibt er auch die Downloads (`DOWNLOADS_EVERY` in `.env`). `make unfollow` beendet ihn. Einmalig geht es mit `make update` und
 `make process`.
 
 Die Änderungen kommen voreingestellt von openstreetmap.fr und enthalten nur Deutschland. Für andere

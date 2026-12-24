@@ -11,6 +11,7 @@ METERS_PER_DEGREE_LON, METERS_PER_DEGREE_LAT = 67_910, 111_278
 
 
 TIMESTAMP = "2026-01-01T12:00:00Z"
+MISSING_WAY = 999_999
 
 Objects = dict[tuple[str, int], ET.Element]
 
@@ -19,7 +20,7 @@ class OsmFile:
     def __init__(self) -> None:
         self._nodes: dict[tuple[float, float], tuple[int, dict[str, str]]] = {}
         self._ways: list[tuple[int, list[int], dict[str, str]]] = []
-        self._boundaries: dict[int, tuple[str, int]] = {}
+        self._boundaries: dict[int, tuple[list[int], dict[str, str]]] = {}
         self._ids = count(1)
 
     def node(self, point: tuple[float, float], **tags: str) -> int:
@@ -44,12 +45,17 @@ class OsmFile:
         self._ways.append((way_id, [self.node(point) for point in corners], tags))
         return way_id
 
-    def boundary(self, name: str, *points: tuple[float, float]) -> int:
-        """Verwaltungsgrenze als Relation mit einem geschlossenen Umriss."""
+    def boundary(
+        self, name: str, *points: tuple[float, float], missing: bool = False, **tags: str
+    ) -> int:
+        """Verwaltungsgrenze mit geschlossenem Umriss, bei `missing` fehlt ein weiterer Way."""
         outline = next(self._ids)
         self._ways.append((outline, [self.node(p) for p in (*points, points[0])], {}))
         relation_id = next(self._ids)
-        self._boundaries[relation_id] = (name, outline)
+        self._boundaries[relation_id] = (
+            [outline, *([MISSING_WAY] if missing else [])],
+            {"name": name, **tags},
+        )
         return relation_id
 
     def tag(self, way_id: int, **tags: str) -> None:
@@ -84,10 +90,11 @@ class OsmFile:
                 ET.SubElement(way, "nd", ref=str(ref))
             _add_tags(way, tags)
             found["way", way_id] = way
-        for relation_id, (name, outline) in self._boundaries.items():
+        for relation_id, (outlines, tags) in self._boundaries.items():
             relation = ET.Element("relation", id=str(relation_id), version="1", timestamp=TIMESTAMP)
-            ET.SubElement(relation, "member", type="way", ref=str(outline), role="outer")
-            _add_tags(relation, {"type": "boundary", "boundary": "administrative", "name": name})
+            for ref in outlines:
+                ET.SubElement(relation, "member", type="way", ref=str(ref), role="outer")
+            _add_tags(relation, {"type": "boundary", "boundary": "administrative", **tags})
             found["relation", relation_id] = relation
         return found
 

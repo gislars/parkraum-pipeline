@@ -1,7 +1,15 @@
 name: parkraum
 
+# Protokolle der Container begrenzen, sonst wachsen sie im Dauerbetrieb unbegrenzt.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   db:
+    logging: *logging
     image: postgis/postgis:17-3.5-alpine
     restart: unless-stopped
     shm_size: 512mb
@@ -22,6 +30,7 @@ services:
       retries: 20
 
   pipeline: &pipeline
+    logging: *logging
     build:
       context: .
       target: runtime
@@ -39,6 +48,9 @@ services:
       PGUSER: parkraum
       PGDATABASE: parkraum
       PGPASSWORD: ${DB_PASSWORD}
+      # Damit setzt die Pipeline das Passwort der Leserolle
+      READER_PASSWORD: ${READER_PASSWORD:-}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       REPLICATION_SERVER: ${REPLICATION_SERVER:-https://download.openstreetmap.fr/replication/europe/germany/minute}
     volumes:
       - ./data:/app/data:ro
@@ -50,7 +62,67 @@ services:
     profiles: [follow]
     restart: unless-stopped
     init: true
-    command: [follow, --interval, "${FOLLOW_INTERVAL:-300}", --jobs, "${FOLLOW_JOBS:-2}"]
+    command: [follow, --interval, "${FOLLOW_INTERVAL:-300}", --jobs, "${FOLLOW_JOBS:-2}",
+              --downloads-every, "${DOWNLOADS_EVERY:-24}"]
+
+  # Kacheln, API, Downloads und Startseite: make serve
+  tiles:
+    logging: *logging
+    image: pramsey/pg_tileserv:20250131@sha256:e390325edd16061a4486142f08c18ee12fa22f9c5ab72928c9b36e6f79ed84be
+    profiles: [web]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [--config, /config/tiles.toml]
+    environment: &reader
+      DATABASE_URL: postgresql://parkraum_reader:${READER_PASSWORD:-}@db/parkraum
+    volumes:
+      - ./web/tiles.toml:/config/tiles.toml:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  features:
+    logging: *logging
+    image: pramsey/pg_featureserv:20250917@sha256:2f1cf3adbf159b440098b7b4d5c75d9679baae5c79aed7560a84a15aecddf886
+    profiles: [web]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [--config, /config/features.toml]
+    environment: *reader
+    volumes:
+      - ./web/features.toml:/config/features.toml:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    logging: *logging
+    build: web
+    profiles: [web]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - 127.0.0.1:${WEB_PORT:-8080}:8080
+    volumes:
+      - ./output/downloads:/srv/downloads:ro
+    # Die Aufrufe lassen Kachelserver und API neue Layer, Funktionen und den Datenstand einlesen.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null http://127.0.0.1:8080/index.json
+          && wget -q -O /dev/null http://127.0.0.1:8080/api/collections.json
+          && wget -q -O /dev/null http://127.0.0.1:8080/api/functions.json
+      interval: 60s
+      start_period: 30s
+      start_interval: 1s
 
 volumes:
   db:

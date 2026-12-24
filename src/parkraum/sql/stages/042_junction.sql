@@ -20,8 +20,25 @@ having sum(arms) >= 3 and count(distinct way_id) >= 2;
 
 alter table junction add primary key (id);
 
--- Je Knoten und Straße die Fläche, die in den anderen Straßen frei bleiben muss.
+-- Je Knoten und Straße die Fläche, die in den anderen Straßen frei bleiben muss. Nur dort, wo
+-- eine der Straßen einen Parkstreifen hat, sonst gibt es nichts freizuhalten.
 create table junction_arm as
+with parking_way as (
+    select distinct k.way_id
+    from strip_kerb as sk
+    inner join kerb_line as k on sk.kerb_line_id = k.id
+),
+
+parking_junction as (
+    select distinct
+        j.id,
+        j.geom,
+        j.way_ids
+    from junction as j
+    cross join lateral unnest(j.way_ids) as arm (way_id)
+    inner join parking_way as w on arm.way_id = w.way_id
+)
+
 select
     j.id as junction_id,
     r.way_id,
@@ -36,7 +53,7 @@ select
         (keep.left_m + keep.right_m) / 2,
         'endcap=flat'
     ) as geom
-from junction as j
+from parking_junction as j
 cross join param as p
 cross join lateral unnest(j.way_ids) as arm (way_id)
 inner join road as r on arm.way_id = r.way_id

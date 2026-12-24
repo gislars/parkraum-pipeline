@@ -12,7 +12,7 @@ LEGACY_SEGMENT_COLUMNS = {
     "id", "osm_type", "osm_id", "side", "highway", "highway_name", "operator_type",
     "highway_width_proc", "surface", "position", "orientation", "capacity_osm",
     "source_capacity_osm", "capacity", "source:capacity", "offset", "length",
-    "length_per_capacity", "capacity_status", "geom",
+    "length_per_capacity", "capacity_status", "geom", "width", "highway_width_proc_effective",
     "parking_access_type",
     "condition_class",
 }  # fmt: skip
@@ -104,16 +104,16 @@ def test_changed_rules_and_tables_trigger_recalculation(conn, run, osm, command)
         assert query("select count(*) from api.segment") == [(2,)]
 
 
-def test_legacy_views_keep_their_names(run, osm):
+def test_old_views_keep_their_names(run, osm):
     osm.way((0, 0), (100, 0), parking__both="lane")
     query = run()
     columns = query(
         "select column_name from information_schema.columns"
-        " where table_schema = 'legacy' and table_name = 'parking_segments'"
+        " where table_schema = 'processing' and table_name = 'parking_segments'"
     )
     assert {row[0] for row in columns} == LEGACY_SEGMENT_COLUMNS
-    assert query("select count(*) from legacy.parking_spaces") == [(38,)]
-    assert query("select count(*) from legacy.parking_lanes") == [(2,)]
+    assert query("select count(*) from processing.parking_spaces") == [(38,)]
+    assert query("select count(*) from processing.parking_lanes") == [(2,)]
 
 
 def test_reader_sees_only_results(conn, run, osm):
@@ -129,8 +129,15 @@ def test_reader_sees_only_results(conn, run, osm):
 def test_other_import_rules_need_a_new_import(conn, run, osm, command, street):
     run()
     conn.execute("update meta.setting set value = 'alt' where key = 'style'")
-    for name in ("process", "update"):
-        code, output = command(name)
+    # Tabellen neuer Regeln fehlen in einem alten Bestand.
+    conn.execute("drop table osm.parking_lot")
+    for arguments in (
+        ["process"],
+        ["update"],
+        ["region", "add", "neu", "--bbox", "14,52,16,53"],
+        ["region", "remove", "test"],
+    ):
+        code, output = command(*arguments)
         assert (code, "passt nicht mehr zu dieser Version" in output) == (1, True)
     command("import", street)
     assert command("process")[0] == 0

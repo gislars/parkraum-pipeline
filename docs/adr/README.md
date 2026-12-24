@@ -22,3 +22,5 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 17. [Versetztes Parken zählt zur Hälfte](0017-versetztes-parken.md)
 18. [Fußgängerzonen ohne Parktags sind keine Datenlücke](0018-fussgaengerzonen.md)
 19. [Carsharing-Plätze zählen mit, Stationen nicht](0019-carsharing.md)
+20. [Statistik je Gebiet, berechnet auf Abruf](0020-statistik.md)
+21. [Ein Webserver für die alte und die neue Schnittstelle](0021-webserver.md)

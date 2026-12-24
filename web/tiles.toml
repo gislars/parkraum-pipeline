@@ -1,0 +1,11 @@
+# pg_tileserv; DATABASE_URL kommt aus compose.yaml
+HttpHost = "0.0.0.0"
+HttpPort = 7800
+BasePath = "/tiles"
+CORSOrigins = ["*"]
+# Sekunden, die Browser eine Kachel behalten dürfen
+CacheTTL = 600
+DbPoolMaxConns = 8
+DbTimeout = 30
+DefaultMinZoom = 8
+DefaultMaxZoom = 22

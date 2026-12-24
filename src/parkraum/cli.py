@@ -32,6 +32,15 @@ ServerOption = Annotated[
 ]
 NameArgument = Annotated[str, typer.Argument(help="Name der Region, z. B. luebeck")]
 
+DOWNLOADS = Path("output/downloads")
+DownloadsArgument = Annotated[Path, typer.Argument(help="Zielverzeichnis des Webservers")]
+DownloadsJobsOption = Annotated[
+    int, typer.Option("--jobs", min=1, help="So viele Regionen gleichzeitig schreiben.")
+]
+UrlOption = Annotated[
+    str, typer.Option(envvar="PUBLIC_URL", help="Adresse, unter der der Webserver erreichbar ist.")
+]
+
 PROGRESS_SECONDS = 10
 
 
@@ -75,14 +84,19 @@ def update(server: ServerOption = GERMANY) -> None:
 
 
 @app.command()
-def follow(
+def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     server: ServerOption = GERMANY,
     parameters: ParametersOption = DEFAULT_PARAMETERS,
     jobs: JobsOption = 1,
     interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 300,
+    downloads_every: Annotated[
+        float, typer.Option(min=0, help="Stunden zwischen zwei Downloads-Läufen, 0 = nie.")
+    ] = 0,
+    url: UrlOption = "http://localhost:8080",
 ) -> None:
     """Dauerhaft aktuell bleiben: Änderungen holen und berechnen, bis zum Abbruch."""
     values = load_parameters(parameters)
+    downloads_at = 0.0
     while True:
         started = time.monotonic()
         typer.echo(f"{datetime.now():%Y-%m-%d %H:%M:%S} Aktualisierung")
@@ -94,6 +108,9 @@ def follow(
                     # Neue Regionen auch dann rechnen, wenn der Server nicht erreichbar ist.
                     for failure in _process(conn, values, jobs).failures.values():
                         typer.echo(f"  Fehler: {failure}", err=True)
+                if downloads_every and time.time() >= downloads_at:
+                    _write_downloads(conn, values, DOWNLOADS, url, jobs)
+                    downloads_at = time.time() + downloads_every * 3600
         except ParkraumError as error:
             typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
         time.sleep(max(0, interval - (time.monotonic() - started)))
@@ -104,11 +121,43 @@ def export(
     target: Annotated[Path, typer.Argument(help="Zielverzeichnis")] = Path("output"),
     file_format: Annotated[str, typer.Option("--format", help="gpkg oder geojson")] = "gpkg",
     region: Annotated[str | None, typer.Option(help="Nur diese Region ausgeben.")] = None,
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
 ) -> None:
-    """Ergebnis als Dateien schreiben."""
+    """Ergebnis und Statistik als Dateien schreiben."""
+    values = load_parameters(parameters)
     with connect() as conn:
+        pipeline.refresh_statistics(conn, values)
         for path in tools.export(conn, target, file_format, region):
             typer.echo(f"  {path}")
+
+
+@app.command()
+def downloads(
+    target: DownloadsArgument = DOWNLOADS,
+    url: UrlOption = "http://localhost:8080",
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
+    jobs: DownloadsJobsOption = 1,
+) -> None:
+    """Alle Regionen zum Herunterladen schreiben, auch in der Form des alten Servers."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        _write_downloads(conn, values, target, url, jobs)
+
+
+@app.command()
+def statistics(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
+    """Kennzahlen je Region und Verwaltungsgebiet neu berechnen und zeigen."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        pipeline.refresh_statistics(conn, values)
+        rows = conn.execute(
+            "select name, coalesce('Ebene ' || admin_level, 'Region'), capacity,"
+            " coalesce(round(coverage_percent)::text, '–'), open_cells"
+            " from api.statistics order by length(admin_level) nulls first, admin_level, name"
+        ).fetchall()
+    for name, level, capacity, coverage, waiting in rows:
+        note = f", noch nicht aktuell ({waiting} Kacheln offen)" if waiting else ""
+        typer.echo(f"{name} ({level}): {capacity} Stellplätze, {coverage} % erfasst{note}")
 
 
 @app.command()
@@ -192,6 +241,14 @@ def region_search(text: Annotated[str, typer.Argument(help="Teil des Namens")]) 
         typer.echo(f"  {relation_id:>10}  {name} (Ebene {level})")
     if not found:
         typer.echo("Nichts gefunden.")
+
+
+def _write_downloads(
+    conn: Connection, parameters: Parameters, target: Path, url: str, jobs: int
+) -> None:
+    pipeline.refresh_statistics(conn, parameters)
+    written = tools.write_downloads(conn, target, url, jobs)
+    typer.echo(f"  {len(written)} Dateien in {target}")
 
 
 def _echo_regions(found: list[tuple[str, str, int, int, int]]) -> None:

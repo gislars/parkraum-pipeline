@@ -9,8 +9,12 @@ flowchart LR
     cell -->|SQL-Stufen und Prüfungen| core[(core)]
     toml[parameters.toml] --> core
     core --> api[(api)]
-    core --> legacy[(legacy)]
-    api --> export[GeoPackage / GeoJSON]
+    core --> processing[(processing)]
+    api --> export[GeoPackage / GeoJSON<br>Statistik als Excel / CSV]
+    api --> services[Kacheln und API]
+    processing --> services
+    services --> web[Webserver<br>Karte, API, Downloads]
+    export --> web
 ```
 
 | Schema | Inhalt | Stabil? |
@@ -18,7 +22,7 @@ flowchart LR
 | `osm` | OSM-Bestand: ausgewertete Rohdaten und die Zwischentabellen von osm2pgsql (`planet_osm_*`), EPSG:3857 | intern |
 | `core` | Veröffentlichtes Ergebnis, EPSG:4326 | intern |
 | `api` | Öffentliche Views (EPSG:4326) | ja |
-| `legacy` | Alte Tabellennamen für den Übergang | bis zur Ablösung |
+| `processing` | Alte Schnittstelle von vts.mapwebbing.eu, siehe [ADR 0021](adr/0021-webserver.md) | ja, bis alle Abnehmer `api` nutzen |
 | `meta` | Regionen, Warteschlange, Läufe und Laufzeiten | intern |
 
 Warum so gebaut wurde, steht in [ADR 0010](adr/0010-regionen.md).
@@ -46,7 +50,8 @@ solchen Streifens kommen beim Rechnen dazu und werden bei einer Änderung zusamm
 `parkraum update` spielt Änderungen in den Bestand ein, osm2pgsql meldet die betroffenen Kacheln.
 `parkraum process` arbeitet die wartenden Kacheln in `meta.cell` ab, `parkraum follow` macht beides
 fortlaufend. Änderungen kommen vor neuen Regionen, eine große neue Region hält sie also nicht auf.
-Mehrere Stapel laufen mit `--jobs` gleichzeitig.
+Mehrere Stapel laufen mit `--jobs` gleichzeitig. Bei `parkraum downloads` schreibt `--jobs` mehrere Regionen
+gleichzeitig, `follow` nutzt den Wert für beides.
 
 Vollständig neu gerechnet wird nach einem Import, mit `process --all` und automatisch in zwei Fällen:
 
@@ -55,8 +60,8 @@ Vollständig neu gerechnet wird nach einem Import, mit `process --all` und autom
 | Parameter oder SQL-Stufen | Das alte Ergebnis bleibt stehen und wird Stapel für Stapel ersetzt |
 | Tabellen oder Views (`core.sql`) | Das Ergebnis wird geleert und ist bis zum Ende der Berechnung unvollständig |
 
-Ändern sich die Regeln zum Einlesen (`src/parkraum/lua/`), passt der OSM-Bestand nicht mehr. `process` und
-`update` brechen dann ab und verlangen einen neuen Import. Regionen und das alte Ergebnis bleiben stehen.
+Ändern sich die Regeln zum Einlesen (`src/parkraum/lua/`), passt der OSM-Bestand nicht mehr. `process`,
+`update` und das Ändern von Regionen brechen dann ab und verlangen einen neuen Import. Regionen und das alte Ergebnis bleiben stehen.
 
 ## Stufen
 
@@ -66,14 +71,36 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
    Kacheln mit ihrem Umfeld
 2. `010_road`: Straßen mit gemessener oder angenommener Breite
 3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
-4. `030_junction`: Knoten mit mindestens drei Armen und die Flächen ihrer Straßen
-5. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
+4. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
+5. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
 6. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
 7. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
 8. `050_cutout`: gesperrte Flächen mit Grund
 9. `060_segment`: verbleibende Parkstreifen mit Kapazität
 10. `070_space`: ein Punkt je Stellplatz
 11. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+
+## Statistik
+
+`sql/statistics.sql` ist keine Stufe. Es läuft bei jedem Export und mit `parkraum statistics` über das ganze
+Ergebnis und füllt `api.statistics`, siehe [ADR 0020](adr/0020-statistik.md). Direkt danach
+schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
+
+## Webserver
+
+`make serve` startet drei Dienste. Erreichbar ist nur `web`, die anderen beiden stehen dahinter:
+
+| Dienst | Aufgabe |
+|---|---|
+| `web` | nginx: Startseite, Zwischenspeicher für Kacheln, Downloads, alte Adressen |
+| `tiles` | pg_tileserv: Vektorkacheln aus `api` und `processing` |
+| `features` | pg_featureserv: API nach OGC API Features, nur `api` |
+
+Kacheln bleiben 10 Minuten im Zwischenspeicher, neue Ergebnisse erscheinen also mit dieser Verzögerung.
+Fällt der Kacheldienst aus, liefert der Webserver die gespeicherten Kacheln weiter.
+
+Nach jedem Lauf schreibt `sql/stamp.sql` den Datenstand als Kommentar an die Views in `processing`. Er erscheint
+als `description` in `/processing.parking_segments.json`.
 
 ## Wenn etwas schiefgeht
 

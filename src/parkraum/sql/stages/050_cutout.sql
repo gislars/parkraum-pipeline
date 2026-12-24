@@ -4,6 +4,8 @@ create table cutout (
     strip_id bigint not null,
     reason text not null
     check (reason in ('crossing', 'driveway', 'junction', 'obstacle', 'parking_area', 'stop')),
+    -- genauere Art, nur bei Hindernissen und Haltestellen
+    kind text,
     geom geometry not null
 );
 
@@ -99,10 +101,11 @@ where
 
 -- Haltestellen, auch wenn der Way davor oder dahinter endet. Parkbuchten sind schon so
 -- eingezeichnet, wie dort geparkt werden kann.
-insert into cutout (strip_id, reason, geom)
+insert into cutout (strip_id, reason, kind, geom)
 select distinct
     s.id,
     'stop',
+    sp.kind,
     st_buffer(sp.geom, p.stop_clearance_m)
 from stop_place as sp
 cross join param as p
@@ -122,29 +125,33 @@ where
 with reached as (
     select
         kerb_line_id,
+        kind,
         geom
     from obstacle_place
     union
     select
         l.kerb_line_id,
+        op.kind,
         op.geom
     from obstacle_place as op
     inner join kerb_link as l on op.kerb_line_id = l.next_id
 )
 
-insert into cutout (strip_id, reason, geom)
+insert into cutout (strip_id, reason, kind, geom)
 select
     s.id,
     'obstacle',
+    r.kind,
     r.geom
 from reached as r
 inner join strip as s on r.kerb_line_id = s.kerb_line_id and st_intersects(s.geom, r.geom)
 where s.area_key is null;
 
-insert into cutout (strip_id, reason, geom)
+insert into cutout (strip_id, reason, kind, geom)
 select
     strip_id,
     'obstacle',
+    kind,
     geom
 from obstacle_place
 where strip_id is not null;

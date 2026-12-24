@@ -2,6 +2,15 @@
 create extension if not exists postgis;
 create schema if not exists meta;
 
+-- Leserolle für Kartendienste. Was sie lesen darf, steht in core.sql.
+do $$
+begin
+    if not exists (select 1 from pg_roles where rolname = 'parkraum_reader') then
+        create role parkraum_reader nologin;
+    end if;
+end
+$$;
+
 create table if not exists meta.setting (
     key text primary key,
     value text not null

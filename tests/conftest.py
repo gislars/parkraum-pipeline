@@ -17,5 +17,7 @@ def pytest_collection_modifyitems(items):
 @pytest.fixture
 def conn():
     with connect() as connection:
-        connection.execute("drop schema if exists osm, build, core, api, legacy, meta cascade")
+        connection.execute(
+            "drop schema if exists osm, build, core, api, legacy, processing, meta cascade"
+        )
         yield connection

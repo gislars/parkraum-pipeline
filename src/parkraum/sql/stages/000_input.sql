@@ -315,21 +315,43 @@ where
     )
 order by r.way_id;
 
--- Straßen, die mit den bisherigen eine Kreuzung bilden.
+-- Straßen, die mit den bisherigen eine Kreuzung bilden. `offset 0` gibt die Reihenfolge vor: von
+-- den bekannten Straßen über den Index. Sonst liest PostgreSQL hier den ganzen Bestand.
 insert into input_road
-select distinct on (r.way_id)
+with neighbor as materialized (
+    select n.way_id
+    from input_road as i
+    cross join
+        lateral (
+            select r.way_id from osm.road as r
+            where r.geom && i.geom
+            offset 0 -- noqa: AM09
+        ) as n
+    except
+    select way_id from input_road
+)
+
+select
     r.way_id,
     meta.cell_x(r.geom) as cell_x,
     meta.cell_y(r.geom) as cell_y,
     false as is_output,
     false as is_computed,
     r.geom
-from input_road as i
-inner join osm.road as r on st_intersects(r.geom, i.geom)
+from neighbor as n
+cross join
+    lateral (
+        select
+            o.way_id,
+            o.geom
+        from osm.road as o
+        where o.way_id = n.way_id
+        offset 0 -- noqa: AM09
+    ) as r
 where
-    not exists (
-        select 1 from input_road as known
-        where known.way_id = r.way_id
+    exists (
+        select 1 from input_road as i
+        where st_intersects(i.geom, r.geom)
     )
 order by r.way_id;
 

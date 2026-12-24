@@ -3,6 +3,7 @@ create table obstacle as
 select
     i.osm_type,
     i.osm_id,
+    i.kind,
     case when i.is_marked then p.obstacle_reach_m else p.facility_reach_m end as reach_m,
     case
         when st_dimension(i.geom) > 0 then p.obstacle_margin_m
@@ -78,6 +79,7 @@ located as (
     select distinct on (m.osm_type, m.osm_id, v.path)
         m.osm_type,
         m.osm_id,
+        m.kind,
         m.radius_m,
         m.member_id,
         v.path,
@@ -91,13 +93,15 @@ located as (
 select
     member_id as kerb_line_id,
     null::bigint as strip_id,
+    kind,
     st_buffer(st_convexhull(st_collect(geom order by path)), radius_m) as geom
 from located
-group by osm_type, osm_id, member_id, radius_m
+group by osm_type, osm_id, kind, member_id, radius_m
 union all
 select
     null,
     near.id,
+    o.kind,
     st_buffer(
         st_convexhull(st_collect(st_closestpoint(near.geom, v.geom) order by v.path)), o.radius_m
     )
@@ -115,4 +119,4 @@ cross join
     ) as near
 cross join lateral st_dumppoints(st_segmentize(o.geom, 0.5)) as v
 where st_intersects(a.geom_local, v.geom)
-group by o.osm_type, o.osm_id, near.id, o.radius_m;
+group by o.osm_type, o.osm_id, o.kind, near.id, o.radius_m;
