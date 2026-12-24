@@ -1,6 +1,7 @@
 version: 2
+# Neue Versionen erst nach einer Woche: Manipulierte fallen meist vorher auf.
 updates:
-  - {package-ecosystem: github-actions, directory: /, schedule: {interval: monthly}}
-  - {package-ecosystem: uv, directory: /, schedule: {interval: monthly}}
-  - {package-ecosystem: docker, directory: /, schedule: {interval: monthly}}
-  - {package-ecosystem: docker-compose, directory: /, schedule: {interval: monthly}}
+  - {package-ecosystem: github-actions, directory: /, schedule: {interval: monthly}, cooldown: {default-days: 7}}
+  - {package-ecosystem: uv, directory: /, schedule: {interval: monthly}, cooldown: {default-days: 7}}
+  - {package-ecosystem: docker, directory: /, schedule: {interval: monthly}, cooldown: {default-days: 7}}
+  - {package-ecosystem: docker-compose, directory: /, schedule: {interval: monthly}, cooldown: {default-days: 7}}

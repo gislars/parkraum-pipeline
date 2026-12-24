@@ -1,5 +1,6 @@
 -- Stellt alles neu in die Warteschlange, was die von osm2pgsql gemeldeten Kacheln
--- betrifft: auch benachbarte Straßen und Flächen, die in anderen Kacheln beginnen.
+-- betrifft: auch benachbarte Straßen und Flächen, die in anderen Kacheln beginnen, und
+-- Ways, mit denen sich diese Straßen einen Parkstreifen teilen.
 with changed as (
     delete from osm.expired returning x, y
 ),
@@ -12,17 +13,50 @@ box as (
     from changed
 ),
 
-unit as (
-    select r.geom
+nearby_road as (
+    select distinct r.way_id
     from box as b
     cross join param as p
     inner join osm.road as r on st_dwithin(r.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+),
+
+affected_road as (
+    select r.geom
+    from osm.road as r
+    where
+        r.way_id in (select n.way_id from nearby_road as n)
+        or r.way_id in (
+            select c.way_id
+            from meta.strip_chain((select array_agg(n.way_id) from nearby_road as n)) as c
+        )
+),
+
+unit as (
+    select r.geom
+    from affected_road as r
     union all
     select a.geom
     from box as b
     cross join param as p
     inner join osm.parking_area as a
         on st_dwithin(a.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+    union all
+    select l.geom
+    from box as b
+    cross join param as p
+    inner join osm.parking_lot as l
+        on st_dwithin(l.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+    union all
+    -- Parkplätze, deren Schätzung von den Parkstreifen dieser Straßen abhängt.
+    select l.geom
+    from affected_road as r
+    cross join param as p
+    inner join osm.parking_lot as l
+        on st_dwithin(l.geom, r.geom, meta.web_meters(p.context_m, r.geom))
+    union all
+    select e.geom
+    from box as b
+    inner join osm.parking_entrance as e on st_intersects(e.geom, b.geom)
 ),
 
 affected as (

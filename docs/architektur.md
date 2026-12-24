@@ -37,6 +37,10 @@ Nachbarn beeinflussen sich, zum Beispiel an Kreuzungen. Beim Rechnen kommen daru
 und bei einer Änderung wird alles im Umkreis von `context_m` neu berechnet. Der Wert in
 `parameters.toml` muss größer sein als alle anderen Reichweiten dort.
 
+Weiter wirken nur gleiche Parkstreifen über mehrere Ways, denn sie werden gemeinsam gezählt. Alle Ways eines
+solchen Streifens kommen beim Rechnen dazu und werden bei einer Änderung zusammen neu berechnet, siehe
+[ADR 0013](adr/0013-verbundene-streifen.md).
+
 ## Warteschlange
 
 `parkraum update` spielt Änderungen in den Bestand ein, osm2pgsql meldet die betroffenen Kacheln.
@@ -51,18 +55,25 @@ Vollständig neu gerechnet wird nach einem Import, mit `process --all` und autom
 | Parameter oder SQL-Stufen | Das alte Ergebnis bleibt stehen und wird Stapel für Stapel ersetzt |
 | Tabellen oder Views (`core.sql`) | Das Ergebnis wird geleert und ist bis zum Ende der Berechnung unvollständig |
 
+Ändern sich die Regeln zum Einlesen (`src/parkraum/lua/`), passt der OSM-Bestand nicht mehr. `process` und
+`update` brechen dann ab und verlangen einen neuen Import. Regionen und das alte Ergebnis bleiben stehen.
+
 ## Stufen
 
 Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zone.
 
-1. `000_input`: Straßen und Parkflächen der Kacheln mit ihrem Umfeld
+1. `000_input`: Straßen, Parkflächen, Parkplätze, Haltestellen, Hindernisse und Carsharing-Stationen der
+   Kacheln mit ihrem Umfeld
 2. `010_road`: Straßen mit gemessener oder angenommener Breite
 3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
 4. `030_junction`: Knoten mit mindestens drei Armen und die Flächen ihrer Straßen
-5. `040_strip`: Parkstreifen aus Straßenlinien und Parkflächen
-6. `050_cutout`: gesperrte Flächen mit Grund
-7. `060_segment`: verbleibende Parkstreifen mit Kapazität
-8. `070_space`: ein Punkt je Stellplatz
+5. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
+6. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
+7. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
+8. `050_cutout`: gesperrte Flächen mit Grund
+9. `060_segment`: verbleibende Parkstreifen mit Kapazität
+10. `070_space`: ein Punkt je Stellplatz
+11. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
 
 ## Wenn etwas schiefgeht
 

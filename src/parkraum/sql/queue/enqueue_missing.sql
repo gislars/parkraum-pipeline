@@ -17,5 +17,17 @@ from (
         meta.cell_y(a.geom)
     from meta.region_part as p
     inner join osm.parking_area as a on st_intersects(a.geom, p.geom)
+    union
+    select
+        meta.cell_x(l.geom),
+        meta.cell_y(l.geom)
+    from meta.region_part as p
+    inner join osm.parking_lot as l on st_intersects(l.geom, p.geom)
+    union
+    select
+        meta.cell_x(e.geom),
+        meta.cell_y(e.geom)
+    from meta.region_part as p
+    inner join osm.parking_entrance as e on st_intersects(e.geom, p.geom)
 ) as unit
 on conflict (x, y) do nothing;

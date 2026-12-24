@@ -8,11 +8,16 @@
 | Kreuzungen, Zufahrten, Querungen, Ampeln | übernommen, neu umgesetzt |
 | Vergleich mit der alten Pipeline je Straßenseite | erledigt, siehe unten |
 | Parkflächen an der Straße (`parking=separate`) | übernommen, neu umgesetzt |
-| Parkplätze, Garagen, Stellplätze als Punkt | offen |
-| Haltestellen (Bus, Tram) | offen |
-| Hindernisse, Rampen, Fahrradständer, Gehwegübergänge, Sperrflächen | offen |
-| Zusammenführen gleicher Streifen über mehrere Ways (#66) | offen |
-| `condition_class` und `parking_access_type` (#80, #86) | offen |
+| Parkplätze, Garagen, einzelne Stellplätze (#11, #71, #72) | übernommen, neu umgesetzt ([ADR 0015](adr/0015-parkplaetze.md)) |
+| Einzeln erfasste Stellplätze direkt an der Straße (#2) | neu ([ADR 0016](adr/0016-einzelne-stellplaetze.md)) |
+| Versetztes Parken in schmalen Straßen (#21) | neu ([ADR 0017](adr/0017-versetztes-parken.md)) |
+| Fußgängerzonen ohne Parktags (#101) | neu ([ADR 0018](adr/0018-fussgaengerzonen.md)) |
+| Carsharing (#98) | Plätze übernommen, Meldung für Stationen neu ([ADR 0019](adr/0019-carsharing.md)) |
+| Haltestellen (Bus, Tram) | übernommen, neu umgesetzt ([ADR 0011](adr/0011-haltestellen.md)) |
+| Hindernisse, Rampen, Fahrradständer, Sperrflächen | übernommen, neu umgesetzt ([ADR 0012](adr/0012-hindernisse.md)) |
+| Gehwegübergänge (`footway=crossing` ohne Querungsknoten) | offen |
+| Zusammenführen gleicher Streifen über mehrere Ways (#66) | übernommen, neu umgesetzt ([ADR 0013](adr/0013-verbundene-streifen.md)) |
+| `condition_class` und `parking_access_type` (#80, #86) | übernommen, neu umgesetzt ([ADR 0014](adr/0014-parkregeln.md)) |
 | Statistik je Verwaltungsgebiet | offen |
 | Regionen und laufende OSM-Aktualisierung | übernommen, neu umgesetzt ([ADR 0010](adr/0010-regionen.md)) |
 | Kartendienst (pg_tileserv, Cache) | offen |
@@ -29,24 +34,51 @@
 | Baustellen wie normale Straßen | kein Parken, aber Einmündungen bleiben frei (#9) | in der Baustelle ist Parken nicht möglich |
 | Einbahnstraßen und einseitiges Parken mit eigener Offset-Regel | eine Regel für alle | [ADR 0008](adr/0008-fahrgasse.md) |
 | Kreuzungsabstand auch bei Parkflächen, Kapazität aus der Fläche | nur Zufahrten und Querungen, Kapazität aus der Länge | [ADR 0009](adr/0009-parkflaechen.md) |
+| Haltestelle auf der Straßenlinie sperrt beide Seiten | nur die Seite des Bahnsteigs | [ADR 0011](adr/0011-haltestellen.md) |
+| Fahrradständer als Punkt: 2 m Lücke, mit `obstacle:parking` 1,6 m je Bügel als Radius | immer 1,6 m je Bügel als Breite | [ADR 0012](adr/0012-hindernisse.md) |
+| Gleiche Streifen je Straßenname zu einer Linie verschmolzen | ein Segment je Way, Fahrzeuge gemeinsam gezählt | [ADR 0013](adr/0013-verbundene-streifen.md) |
+| `condition_class` ohne `free`, wenn `access` fehlt | `free` bei jedem `fee=no` ohne Parkzone | Vergleich mit einem leeren Wert, Fehler der alten Pipeline |
+| `condition_class` ohne zeitweise Regeln | mit, in `api` als eigene Spalte | [ADR 0014](adr/0014-parkregeln.md) |
+| `access=private` gilt als Bewohnerparken | `private`, Bewohner nur mit `private=residents` | [ADR 0014](adr/0014-parkregeln.md) |
+| Parkplätze in `parking_poly`, 12,2 m² je Stellplatz für alle Arten | `api.parking_lot`, Fläche je Stellplatz nach Art, Größe und Etagen | [ADR 0015](adr/0015-parkplaetze.md) |
+| `parking:both:staggered` nicht beachtet, beide Seiten zählen voll | jede Seite zählt halb | [ADR 0017](adr/0017-versetztes-parken.md) |
+| Fußgängerzonen ohne Parktags als `data_missing` | eigener Status `not_expected` | [ADR 0018](adr/0018-fussgaengerzonen.md) |
 | Parkfläche mit eigener ID als `osm_id` | `way_id` der Straße, Fläche in `area_id` | einheitlich |
 | Extrakt je Region, danach alles neu importieren und rechnen | ein Bestand, gerechnet wird nur Geändertes | [ADR 0010](adr/0010-regionen.md) |
 | IDs bei jedem Lauf neu | IDs aus OSM-ID, Seite und Abschnitt | [Datenmodell](datenmodell.md#ids) |
 | überall EPSG:25833 | UTM-Zone der Kachel | Längen stimmen auch im Westen |
 | Service-Wege verlieren Kapazität und Regeln | werden wie Straßen behandelt | Fehler der alten Pipeline |
 
+## Issues des Ursprungsprojekts
+
+Nummern aus [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing/issues), dort wird
+nichts geändert. „Umgesetzt“ heißt: Die Regel gibt es. „Geprüft“ heißt: Die gemeldeten Orte stimmen auch
+mit Berliner Daten vom Dezember 2026.
+
+| Stand | Issues |
+|---|---|
+| Umgesetzt | #2, #9, #21, #30, #48, #64, #66, #70, #71, #72, #77, #80, #85, #86, #87, #89, #91, #92, #97, #98, #100, #101, #106 |
+| Geprüft | #43, #59, #62, #93 (dort gilt kein Parken; der berechnete Bordstein liegt 1 bis 2 m neben dem kartierten) |
+| Geprüft, Rest offen | #4 (Kreuzung stimmt, Parken in scharfen Kurven ohne Kreuzung ungeklärt), #32 (alle Flächen vorhanden; an 124 Flächen in Berlin, meist an Straßenecken, läuft der Streifen etwas um die Ecke) |
+| Umgesetzt, Ort bei Hannover nicht geprüft | #69 |
+| Teilweise | #5 (Wendekreise, Bahnübergänge offen), #11 (falsch als `parking=surface` erfasste Flächen zählen als Parkplatz), #40 (nur als Fläche), #61 (nur von der Straße) |
+| Offen: Statistik, Export und Karte | #28, #35, #41, #44, #50, #76, #81 |
+| Außerhalb der Berechnung | #14, #19, #105 |
+
 ## Übergangs-Views
 
 `legacy.parking_segments`, `parking_spaces` und `parking_lanes` behalten die alten Spaltennamen.
-Es fehlen: `highway_width_proc_effective`, `width`, `error_output`, `condition_class`,
-`parking_access_type`. `parking_segments` enthält nur Parkstreifen; Verbote stehen in
+Es fehlen: `highway_width_proc_effective`, `width`, `error_output`. `condition_class` ist leer, wenn die
+Gebühr nicht erfasst ist und keine Einschränkung gilt. `parking_segments` enthält nur Parkstreifen; Verbote stehen in
 `parking_lanes`. Wer das Schema fest einträgt, muss `processing` durch `legacy` ersetzen.
 
 ## Vergleich mit der alten Pipeline
 
 Nord-Neukölln, OSM-Stand August 2024, dieselbe Datei für beide. Alt ist `local_dev` mit den offenen
 Änderungen vom Dezember 2026. Korrigiert wurde nur ein Fehler darin, durch den die Breite der
-Parkstreifen auf der Fahrbahn immer 0 war.
+Parkstreifen auf der Fahrbahn immer 0 war. Die neuen Werte stammen aus der Zeit vor den
+Regeln für Haltestellen und Hindernisse, die in diesem Ausschnitt 160 und 486 Stellplätze kosten, und vor dem
+gemeinsamen Zählen über mehrere Ways, das 163 hinzufügt.
 
 | Parken an der Straßenlinie | Alt | Neu |
 |---|---|---|

@@ -9,17 +9,18 @@ from parkraum.database import (
     LOCK_RESULT,
     Connection,
     enqueue_all,
-    has_raw_data,
     lock,
+    require_raw_data,
     setting_changed,
     setup,
+    style_version,
 )
 from parkraum.errors import ParkraumError
 from parkraum.regions import enqueue_missing
 
 STYLE = Path(__file__).parent / "lua" / "style.lua"
 OSM2PGSQL_OPTIONS = ["--slim", "--output=flex", f"--style={STYLE}", "--middle-schema=osm"]
-EXPORT_LAYERS = ("segment", "space", "kerb_line")
+EXPORT_LAYERS = ("segment", "space", "kerb_line", "parking_lot", "parking_entrance")
 EXPORT_DRIVERS = {"gpkg": "GPKG", "geojson": "GeoJSON"}
 
 _UPDATE_RUNNING = "Es läuft bereits ein Import oder Update."
@@ -44,6 +45,7 @@ def import_osm(conn: Connection, source: Path) -> None:
             )
         with conn.transaction():
             conn.execute("truncate osm.expired")
+            setting_changed(conn, "style", style_version())
             enqueue_missing(conn)
             enqueue_all(conn)
 
@@ -51,8 +53,7 @@ def import_osm(conn: Connection, source: Path) -> None:
 def update(conn: Connection, server: str) -> None:
     """Holt neue Änderungen vom Server und spielt sie in den Bestand ein."""
     setup(conn)
-    if not has_raw_data(conn):
-        raise ParkraumError("Es sind noch keine Daten da. Zuerst `parkraum import` ausführen.")
+    require_raw_data(conn)
     replication = ["osm2pgsql-replication"]
     schema = ["--middle-schema", "osm"]
     with lock(conn, LOCK_RAW_DATA, _UPDATE_RUNNING):

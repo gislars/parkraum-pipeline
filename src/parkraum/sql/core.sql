@@ -44,6 +44,7 @@ create table core.segment (
     strip_id bigint not null,
     kerb_line_id bigint not null,
     area_id bigint,
+    node_id bigint,
     way_id bigint not null,
     side text not null,
     highway text not null,
@@ -65,6 +66,13 @@ create table core.segment (
     maxstay text,
     restriction text,
     restriction_conditional text,
+    access_conditional text,
+    maxstay_conditional text,
+    management text not null,
+    restrictions text[] not null,
+    restrictions_temporary text[] not null,
+    access_type text not null,
+    is_staggered boolean not null,
     offset_m double precision not null,
     geom geometry (linestring, 4326) not null
 );
@@ -85,6 +93,51 @@ create table core.space (
 create index on core.space (cell_x, cell_y);
 create index on core.space (strip_id);
 create index on core.space using gist (geom);
+
+create table core.parking_lot (
+    id bigint primary key,
+    cell_x integer not null,
+    cell_y integer not null,
+    osm_type text not null,
+    osm_id bigint not null,
+    kind text not null,
+    name text,
+    operator_type text,
+    levels integer,
+    area_m2 double precision not null,
+    capacity integer,
+    capacity_source text,
+    fee text,
+    fee_conditional text,
+    access text,
+    zone text,
+    maxstay text,
+    restriction text,
+    restriction_conditional text,
+    access_conditional text,
+    maxstay_conditional text,
+    disabled text,
+    management text not null,
+    restrictions text[] not null,
+    restrictions_temporary text[] not null,
+    access_type text not null,
+    geom geometry (geometry, 4326) not null
+);
+create index on core.parking_lot (cell_x, cell_y);
+create index on core.parking_lot using gist (geom);
+
+create table core.parking_entrance (
+    id bigint primary key,
+    cell_x integer not null,
+    cell_y integer not null,
+    kind text,
+    capacity_tagged integer,
+    access text,
+    access_type text not null,
+    geom geometry (point, 4326) not null
+);
+create index on core.parking_entrance (cell_x, cell_y);
+create index on core.parking_entrance using gist (geom);
 
 create table core.cutout (
     cell_x integer not null,
@@ -137,6 +190,7 @@ select
     id,
     kerb_line_id,
     area_id,
+    node_id,
     way_id,
     side,
     highway,
@@ -157,6 +211,13 @@ select
     maxstay,
     restriction,
     restriction_conditional,
+    access_conditional,
+    maxstay_conditional,
+    management,
+    restrictions,
+    restrictions_temporary,
+    access_type,
+    is_staggered,
     geom
 from core.segment;
 
@@ -172,6 +233,45 @@ select
     p.geom
 from core.space as p
 inner join core.segment as s on p.segment_id = s.id;
+
+create view api.parking_lot as
+select
+    id,
+    osm_type,
+    osm_id,
+    kind,
+    name,
+    operator_type,
+    levels,
+    area_m2,
+    capacity,
+    capacity_source,
+    fee,
+    fee_conditional,
+    access,
+    zone,
+    maxstay,
+    restriction,
+    restriction_conditional,
+    access_conditional,
+    maxstay_conditional,
+    disabled,
+    management,
+    restrictions,
+    restrictions_temporary,
+    access_type,
+    geom
+from core.parking_lot;
+
+create view api.parking_entrance as
+select
+    id,
+    kind,
+    capacity_tagged,
+    access,
+    access_type,
+    geom
+from core.parking_entrance;
 
 create view api.tag_issue as
 select
@@ -215,6 +315,15 @@ select
         when s.capacity = 0 then 'segment_too_small'
         else 'processed'
     end as capacity_status,
+    s.access_type as parking_access_type,
+    array_remove(array[nullif(s.management, 'unknown')], null)
+    || s.restrictions
+    || array(
+        select t.name
+        from unnest(s.restrictions_temporary) with ordinality as t (name, place)
+        where t.name != all(s.restrictions)
+        order by t.place
+    ) as condition_class,
     s.geom
 from core.segment as s;
 

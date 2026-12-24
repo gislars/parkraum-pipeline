@@ -3,7 +3,8 @@
 Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Orientierung
-- `src/parkraum/lua/`: OSM-Tags auswerten. `parking.lua` ist reine Logik, `style.lua` nur Anbindung.
+- `src/parkraum/lua/`: OSM-Tags auswerten. `parking.lua`, `conditions.lua` (Klassen der Parkregeln) und
+  `obstacles.lua` sind reine Logik, `style.lua` nur Anbindung.
 - `src/parkraum/sql/stages/`: Berechnung in nummerierten Stufen, laufen je Stapel
   Kacheln in temporären Tabellen. `000_input.sql` wählt die Rohdaten aus.
 - `src/parkraum/sql/checks/`: liefert eine Abfrage Zeilen, wird nicht veröffentlicht.
@@ -14,19 +15,26 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 
 ## Regeln
 - Fachliche Zahlen nie in SQL, Lua oder Python schreiben, sondern in `parameters.toml`.
-- Stufen lesen Rohdaten nur über `input_road` und `input_area`, nie den ganzen Bestand.
-- Wirkt eine Regel weiter als `context_m`, den Wert in `parameters.toml` erhöhen. Schrittweise
+- Stufen lesen Rohdaten nur über die `input_`-Tabellen, nie den ganzen Bestand.
+- Wirkt eine Regel weiter als `context_m`, den Wert in `parameters.toml` erhöhen. Ausnahme sind Streifen
+  über mehrere Ways, sie lädt `meta.strip_chain` ganz (ADR 0013). Schrittweise
   aktualisiert muss immer dasselbe herauskommen wie vollständig berechnet.
 - IDs müssen bei gleichen Daten gleich bleiben: kein `row_number()` über alle Zeilen.
 - Eine Änderung an `core.sql` leert beim nächsten Aufruf das Ergebnis und berechnet alles neu.
+- Eine Änderung in `src/parkraum/lua/` verlangt einen neuen Import.
 - Neue Ausstanzregel: ein `insert into cutout` mit eigenem `reason`, dazu ein Integrationstest.
 - Jede Regeländerung beginnt mit einem Test aus OSM-Tags in `tests/integration/`.
 - Spalten in `api` nur ergänzen. Umbenennen oder Entfernen braucht ein ADR.
 - Abweichungen von der alten Pipeline in `docs/migration.md` eintragen.
+- Was Nutzer der Daten oder Befehle bemerken, in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen, im selben
+  Commit. Dazu gehört, ob ein neuer Import nötig ist.
 - Bezeichner englisch, Kommentare und Dokumentation deutsch.
 - Keine OSM-Daten, Exporte oder Zugangsdaten einchecken.
 
 ## Prüfen
 - `make unit`: Sekunden, ohne Docker
 - `make test`: alle Tests gegen eine Wegwerf-Datenbank
-- `make check`: alles, was die CI prüft; muss vor jedem Commit grün sein
+- `make check`: alle Prüfungen; muss vor jedem Commit grün sein
+- `make bench`: Rechenzeit je Stufe, nach Änderungen am SQL
+- `make reference`: Sollwerte neu schreiben. Nur wenn die Änderung der Ergebnisse gewollt ist, nie um einen
+  Test grün zu bekommen

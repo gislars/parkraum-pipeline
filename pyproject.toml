@@ -33,7 +33,7 @@ packages = ["src/parkraum"]
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "S", "SIM", "PTH", "RUF", "PL", "D1"]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "PTH", "RUF", "PL", "D1", "C90", "PT", "ERA"]
 ignore = [
     "RUF001", "RUF002", "RUF003", # typografische Zeichen in deutschen Texten
     "S603", "S607",               # feste Programmaufrufe ohne Shell
@@ -49,7 +49,7 @@ mypy_path = "src"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers"
+addopts = "--strict-markers -rfEs"
 markers = ["integration: braucht PostGIS und osm2pgsql (läuft über `make test`)"]
 
 [tool.coverage.run]
@@ -57,7 +57,7 @@ source = ["parkraum"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 95
 show_missing = true
 
 [tool.sqlfluff.core]

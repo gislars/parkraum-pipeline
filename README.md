@@ -4,8 +4,9 @@ Berechnet aus [OpenStreetMap](https://www.openstreetmap.org)-Daten, wo in einer 
 Straßenrand geparkt werden kann: Parkstreifen, ihre Kapazität und einzelne Stellplätze.
 
 Neuentwicklung von [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing).
-**Stand: Aufbau.** Parken am Fahrbahnrand und separat erfasste Parkflächen funktionieren, Haltestellen
-und Hindernisse fehlen noch. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
+**Stand: Aufbau.** Parken am Fahrbahnrand und separat erfasste Parkflächen funktionieren,
+Parkplätze und Garagen abseits der Straße kommen in eigenen Tabellen dazu, ihre Kapazität ist meist
+geschätzt. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
 
 ## Loslegen
 
@@ -70,6 +71,7 @@ neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neue
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe
 - [Migration](docs/migration.md): Unterschiede zur alten Pipeline und offene Schritte
 - [Entscheidungen](docs/adr/README.md): warum etwas so gebaut ist
+- [Changelog](CHANGELOG.md): was sich geändert hat und ob ein neuer Import nötig ist
 - [Mitarbeiten](CONTRIBUTING.md) und [Sicherheit](SECURITY.md)
 
 ## Lizenz

@@ -110,7 +110,12 @@ def test_loading_zone_is_still_parking_space(parse):
 
 def test_separate_ignores_other_attributes(parse):
     sides, _ = parse(parking__left="separate", parking__left__capacity="9")
-    assert sides["left"] == {"side": "left", "status": "separate", "position": "separate"}
+    assert sides["left"] == {
+        "side": "left",
+        "status": "separate",
+        "position": "separate",
+        "is_staggered": False,
+    }
 
 
 @pytest.mark.parametrize(("text", "expected"), [("12", 12), ("viele", None), ("999999", None)])

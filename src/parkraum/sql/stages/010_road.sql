@@ -23,6 +23,7 @@ measured as (
         i.cell_x,
         i.cell_y,
         i.is_output,
+        i.is_computed,
         r.width_m is not null as is_width_tagged,
         coalesce(r.width_m, w.width_m, d.width_m)::double precision as carriageway_m,
         coalesce(s.left_m, 0) as strip_left_m,
@@ -40,6 +41,7 @@ select
     m.cell_x,
     m.cell_y,
     m.is_output,
+    m.is_computed,
     m.highway,
     m.under_construction,
     m.service,
@@ -49,6 +51,7 @@ select
     m.surface,
     m.highway = 'service' as is_service,
     m.is_width_tagged,
+    m.strip_left_m + m.strip_right_m as strips_m,
     m.carriageway_m as width_m,
     -- Die OSM-Linie liegt in der Mitte der freien Fahrgasse (ADR 0008).
     lane.half_m + m.strip_left_m as kerb_left_m,

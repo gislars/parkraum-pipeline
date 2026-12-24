@@ -125,9 +125,12 @@ def status() -> None:
             "select count(*), coalesce(sum(length_m), 0) / 1000, coalesce(sum(capacity), 0)"
             " from api.segment"
         ).fetchone()
+        lots = conn.execute(
+            "select count(*), coalesce(sum(capacity), 0) from api.parking_lot"
+        ).fetchone()
         coverage = conn.execute(
             "select coalesce(100.0 * sum(length_m) filter (where status != 'unknown')"
-            " / nullif(sum(length_m), 0), 0) from api.kerb_line"
+            " / nullif(sum(length_m), 0), 0) from api.kerb_line where status != 'not_expected'"
         ).fetchone()
     if not runs:
         typer.echo("Noch kein Lauf. Reihenfolge: import, region add, process")
@@ -139,6 +142,7 @@ def status() -> None:
         "{} Segmente, {:.1f} km, {} Stellplätze".format(*(totals or ()))
         + " · {:.1f} % der Straßenseiten erfasst".format(*(coverage or ()))
     )
+    typer.echo("{} Parkplätze und Garagen abseits der Straße, {} Stellplätze".format(*(lots or ())))
 
 
 @region_app.command("add")

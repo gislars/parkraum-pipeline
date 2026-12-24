@@ -5,7 +5,10 @@ select
     r.way_id * 2 + (s.side = 'right')::integer as id,
     r.way_id,
     s.side,
-    coalesce(ps.status, 'unknown') as status,
+    -- In Fußgängerzonen sind fehlende Angaben keine Datenlücke (ADR 0018).
+    coalesce(
+        ps.status, case when r.highway = 'pedestrian' then 'not_expected' else 'unknown' end
+    ) as status,
     ps.position,
     ps.orientation,
     ps.capacity as capacity_tagged,
@@ -16,6 +19,14 @@ select
     ps.maxstay,
     ps.restriction,
     ps.restriction_conditional,
+    ps.access_conditional,
+    ps.maxstay_conditional,
+    ps.disabled,
+    ps.management,
+    ps.restrictions,
+    ps.restrictions_temporary,
+    ps.access_type,
+    coalesce(ps.is_staggered, false) as is_staggered,
     s.offset_m,
     -- Beim Versetzen zerfallen Linien manchmal an Stützpunkten; wieder verbinden.
     st_linemerge(st_offsetcurve(r.geom, s.offset_m)) as geom

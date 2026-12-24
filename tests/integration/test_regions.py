@@ -39,7 +39,8 @@ def test_regions_are_added_and_removed_without_import(conn, town, command, tmp_p
     assert "Teststadt" in found
     assert "1 neue Kacheln" in command("region", "add", "stadt", "--relation", relation)[1]
     listing = command("region", "list")[1]
-    assert "Region stadt" in listing and "1 Kacheln warten" in listing
+    assert "Region stadt" in listing
+    assert "1 Kacheln warten" in listing
     assert "Lauf 2: 1 Kacheln" in command("process")[1]
     assert positions(conn) == 2
 

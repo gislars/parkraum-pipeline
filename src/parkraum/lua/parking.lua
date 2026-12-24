@@ -1,5 +1,6 @@
 -- Wertet das Tagging-Schema parking:<side>=* für beide Straßenseiten aus.
 -- Reine Logik ohne osm2pgsql, damit sie einzeln testbar bleibt.
+local conditions = require("conditions")
 local units = require("units")
 
 local parking = {}
@@ -16,6 +17,17 @@ local AREA_POSITIONS = {
     lane = true, street_side = true, on_kerb = true, half_on_kerb = true, shoulder = true,
 }
 
+-- Arten von Parkplätzen abseits der Straße, nach parking=* und building=*.
+local LOT_KINDS = {
+    surface = "surface", underground = "underground", rooftop = "rooftop",
+    ["multi-storey"] = "multi_storey",
+    garage = "garage", garages = "garage", garage_boxes = "garage",
+    carport = "carport", carports = "carport",
+}
+local LOT_BUILDINGS = {
+    garage = "garage", garages = "garage", carport = "carport", parking = "multi_storey",
+}
+
 local PROHIBITIONS = { no_parking = true, no_standing = true, no_stopping = true }
 
 -- Attribute, die unverändert übernommen werden: Spalte -> Tag-Endung
@@ -24,18 +36,23 @@ local PLAIN_ATTRIBUTES = {
     fee_conditional = "fee:conditional",
     access = "access",
     zone = "zone",
+    access_conditional = "access:conditional",
     maxstay = "maxstay",
+    maxstay_conditional = "maxstay:conditional",
+    disabled = "disabled",
     restriction = "restriction",
     restriction_conditional = "restriction:conditional",
 }
 
 local function side_reader(tags, side, issues)
-    -- Ein Tag der Seite geht vor; widerspricht parking:both, wird das gemeldet.
+    -- Ein Tag der Seite geht vor; widerspricht parking:both, wird das einmal gemeldet.
+    local reported = {}
     return function(suffix)
         local ending = suffix and (":" .. suffix) or ""
         local own = tags["parking:" .. side .. ending]
         local both = tags["parking:both" .. ending]
-        if own ~= nil and both ~= nil and own ~= both then
+        if own ~= nil and both ~= nil and own ~= both and not reported[ending] then
+            reported[ending] = true
             table.insert(issues, {
                 side = side,
                 code = "side_and_both",
@@ -80,10 +97,16 @@ end
 
 local function is_prohibited(position, read)
     return position == "no"
-        or read("access") == "no"
+        or (read("access") == "no" and not conditions.is_open_for_cars(read))
         or read("taxi") == "designated"
         or read("restriction:taxi") ~= nil
         or PROHIBITIONS[read("restriction")] == true
+end
+
+local function add_conditions(result, read, operator_type, is_off_street)
+    for column, value in pairs(conditions.classify(read, operator_type, is_off_street)) do
+        result[column] = value
+    end
 end
 
 local function parse_side(tags, side, issues)
@@ -104,6 +127,7 @@ local function parse_side(tags, side, issues)
     for column, suffix in pairs(PLAIN_ATTRIBUTES) do
         result[column] = read(suffix)
     end
+    add_conditions(result, read, read("operator:type") or tags["operator:type"])
 
     result.status = prohibited and "no_parking" or "parking"
     if position == nil or position == "no" then
@@ -125,14 +149,25 @@ function parking.parse(tags)
             table.insert(sides, result)
         end
     end
+    -- Zu eng für beide Seiten zugleich: Es wird mal links, mal rechts geparkt (ADR 0017).
+    local is_staggered = tags["parking:both:staggered"] == "yes" and #sides == #SIDES
+    for _, side in ipairs(sides) do
+        is_staggered = is_staggered and side.status == "parking"
+    end
+    for _, side in ipairs(sides) do
+        side.is_staggered = is_staggered
+    end
     return sides, issues
 end
 
---- Liefert die Attribute einer straßennahen Parkfläche, sonst nil.
-function parking.parse_area(tags)
+--- Liefert die Attribute einer Parkfläche oder eines Stellplatzes an der Straße, sonst nil.
+function parking.parse_area(tags, is_point)
     local position = tags.parking
-    if tags.amenity ~= "parking" or not AREA_POSITIONS[position] then
+    local is_space = tags.amenity == "parking_space"
+    if not (tags.amenity == "parking" or is_space) or not AREA_POSITIONS[position] then
         return nil, {}
+    elseif is_point and tags.natural == "tree" then
+        return nil, {}  -- Bäume tragen manchmal die Tags der Parkbucht, in der sie stehen.
     end
     local function read(name)
         return tags[name]
@@ -140,14 +175,72 @@ function parking.parse_area(tags)
     local result, issues = {
         position = position,
         location = tags.location,
-        disabled = tags.disabled,
         is_taxi_rank = tags.taxi == "designated",
+        is_space = is_space,
     }, {}
     for column, name in pairs(PLAIN_ATTRIBUTES) do
         result[column] = read(name)
     end
-    read_shape(result, position, read, issues)
+    add_conditions(result, read, tags["operator:type"])
+    if is_point and tags.orientation == nil then
+        -- Bei einem Punkt gilt dann die Ausrichtung des Parkstreifens.
+        result.capacity = units.to_count(tags.capacity)
+    else
+        read_shape(result, position, read, issues)
+    end
     return result, issues
+end
+
+local function lot_kind(tags)
+    local building = LOT_BUILDINGS[tags.building]
+    if tags.amenity == "parking_space" then
+        return not AREA_POSITIONS[tags.parking] and "space" or nil
+    elseif tags.amenity == "parking" then
+        if AREA_POSITIONS[tags.parking] then
+            return nil
+        end
+        return LOT_KINDS[tags.parking] or building or "surface"
+    end
+    return tags.amenity == nil and building or nil
+end
+
+--- Liefert einen Parkplatz, eine Garage oder einen Stellplatz abseits der Straße, sonst nil.
+function parking.parse_lot(tags)
+    local kind = lot_kind(tags)
+    if kind == nil then
+        return nil
+    end
+    local function read(name)
+        return tags[name]
+    end
+    local result = {
+        kind = kind,
+        name = tags.name,
+        operator_type = tags["operator:type"],
+        levels = units.to_count(tags["building:levels"]),
+        capacity = units.to_count(tags.capacity),
+    }
+    for column, name in pairs(PLAIN_ATTRIBUTES) do
+        result[column] = read(name)
+    end
+    add_conditions(result, read, tags["operator:type"], true)
+    return result
+end
+
+--- Liefert die Einfahrt einer Tiefgarage oder eines Parkhauses, sonst nil.
+function parking.parse_entrance(tags)
+    if tags.amenity ~= "parking_entrance" then
+        return nil
+    end
+    local function read(name)
+        return tags[name]
+    end
+    return {
+        kind = LOT_KINDS[tags.parking],
+        capacity = units.to_count(tags.capacity),
+        access = tags.access,
+        access_type = conditions.classify(read, tags["operator:type"], true).access_type,
+    }
 end
 
 return parking

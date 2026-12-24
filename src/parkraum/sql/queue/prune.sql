@@ -10,7 +10,19 @@ select
     meta.cell_x(a.geom),
     meta.cell_y(a.geom)
 from meta.region_part as p
-inner join osm.parking_area as a on st_intersects(a.geom, p.geom);
+inner join osm.parking_area as a on st_intersects(a.geom, p.geom)
+union
+select
+    meta.cell_x(l.geom),
+    meta.cell_y(l.geom)
+from meta.region_part as p
+inner join osm.parking_lot as l on st_intersects(l.geom, p.geom)
+union
+select
+    meta.cell_x(e.geom),
+    meta.cell_y(e.geom)
+from meta.region_part as p
+inner join osm.parking_entrance as e on st_intersects(e.geom, p.geom);
 
 create temporary table dropped as
 select
@@ -30,6 +42,10 @@ where t.cell_x = d.x and t.cell_y = d.y;
 delete from core.space as t using dropped as d
 where t.cell_x = d.x and t.cell_y = d.y;
 delete from core.cutout as t using dropped as d
+where t.cell_x = d.x and t.cell_y = d.y;
+delete from core.parking_lot as t using dropped as d
+where t.cell_x = d.x and t.cell_y = d.y;
+delete from core.parking_entrance as t using dropped as d
 where t.cell_x = d.x and t.cell_y = d.y;
 delete from core.tag_issue as t using dropped as d
 where t.cell_x = d.x and t.cell_y = d.y;

@@ -57,7 +57,7 @@ create table if not exists meta.run_stage (
 create or replace function meta.first_point(geom geometry) returns geometry
 language sql immutable parallel safe
 return coalesce(
-    st_startpoint(geom), st_startpoint(st_exteriorring(st_geometryn(geom, 1)))
+    st_startpoint(geom), st_startpoint(st_exteriorring(st_geometryn(geom, 1))), geom
 );
 
 create or replace function meta.cell_x(geom geometry) returns integer
@@ -82,3 +82,73 @@ create or replace function meta.web_meters(meters double precision, geom geometr
 returns double precision
 language sql immutable parallel safe
 return meters * cosh(greatest(abs(st_ymin(geom)), abs(st_ymax(geom))) / 6378137);
+
+-- Eine Nummer je OSM-Objekt, denn Nodes, Ways und Relationen zählen jeweils für sich.
+create or replace function meta.object_key(osm_type text, osm_id bigint) returns bigint
+language sql immutable parallel safe
+return osm_id * 4 + case osm_type when 'W' then 0 when 'R' then 1 else 2 end;
+
+-- Alle Ways, über die gleiche Parkstreifen von diesen Ways aus weiterlaufen (ADR 0013).
+-- Findet eher zu viel: Ob ein Streifen unterwegs unterbrochen ist, zeigt erst die Berechnung.
+create or replace function meta.strip_chain(start_ids bigint[]) returns table (way_id bigint)
+language plpgsql stable parallel safe
+as $$
+begin
+    return query
+    with recursive member as (
+        select
+            ps.way_id,
+            ps.side
+        from osm.parking_side as ps
+        where ps.way_id = any(start_ids) and ps.status = 'parking'
+        union
+        select
+            following.way_id,
+            following.side
+        from member as m
+        inner join osm.parking_side as own on m.way_id = own.way_id and m.side = own.side
+        inner join osm.road as r on m.way_id = r.way_id
+        cross join lateral (
+            values
+                (true, st_startpoint(r.geom), st_pointn(r.geom, 2)),
+                (false, st_endpoint(r.geom), st_pointn(r.geom, -2))
+        ) as o (is_start, geom, inner_geom)
+        inner join osm.road as n on o.geom && n.geom and r.way_id != n.way_id
+        cross join lateral (
+            values
+                (true, st_startpoint(n.geom), st_pointn(n.geom, 2)),
+                (false, st_endpoint(n.geom), st_pointn(n.geom, -2))
+        ) as f (is_start, geom, inner_geom)
+        inner join osm.parking_side as following
+            on
+                n.way_id = following.way_id
+                and (own.side = following.side) = (o.is_start != f.is_start)
+        where
+            o.geom = f.geom
+            -- Etwas großzügiger als kerb_link, das in anderen Koordinaten misst.
+            and cos(st_azimuth(o.geom, o.inner_geom) - st_azimuth(f.geom, f.inner_geom)) < -0.69
+            and following.status = 'parking'
+            -- Dieselben Bedingungen wie bei part_link in Stufe 060.
+            and own.capacity is null
+            and following.capacity is null
+            and own.orientation = following.orientation
+            and (
+                own.position, own.fee, own.fee_conditional, own.access,
+                own.access_conditional, own.zone, own.maxstay, own.maxstay_conditional,
+                own.restriction, own.restriction_conditional, own.disabled, own.management,
+                own.restrictions, own.restrictions_temporary, own.access_type,
+                own.is_staggered
+            ) is not distinct from (
+                following.position, following.fee, following.fee_conditional,
+                following.access, following.access_conditional, following.zone,
+                following.maxstay, following.maxstay_conditional, following.restriction,
+                following.restriction_conditional, following.disabled, following.management,
+                following.restrictions, following.restrictions_temporary,
+                following.access_type, following.is_staggered
+            )
+    )
+
+    select distinct m.way_id
+    from member as m;
+end
+$$;

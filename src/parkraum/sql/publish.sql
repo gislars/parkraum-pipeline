@@ -8,6 +8,10 @@ delete from core.space as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
 delete from core.cutout as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
+delete from core.parking_lot as t using cell as c
+where t.cell_x = c.x and t.cell_y = c.y;
+delete from core.parking_entrance as t using cell as c
+where t.cell_x = c.x and t.cell_y = c.y;
 delete from core.tag_issue as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
 
@@ -15,9 +19,14 @@ where t.cell_x = c.x and t.cell_y = c.y;
 delete from core.kerb_line as t using input_road as i
 where t.way_id = i.way_id and i.is_output;
 delete from core.segment as t using strip as s
-where t.strip_id = s.id;
+where t.strip_id = s.id and s.is_output;
 delete from core.space as t using strip as s
-where t.strip_id = s.id;
+where t.strip_id = s.id and s.is_output;
+
+delete from core.parking_lot as t using input_lot as i
+where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output;
+delete from core.parking_entrance as t using input_entrance as i
+where t.id = i.node_id;
 
 insert into
     core.kerb_line (
@@ -83,6 +92,7 @@ insert into
         strip_id,
         kerb_line_id,
         area_id,
+        node_id,
         way_id,
         side,
         highway,
@@ -104,6 +114,13 @@ insert into
         maxstay,
         restriction,
         restriction_conditional,
+        access_conditional,
+        maxstay_conditional,
+        management,
+        restrictions,
+        restrictions_temporary,
+        access_type,
+        is_staggered,
         offset_m,
         geom
     )
@@ -114,6 +131,7 @@ select
     s.strip_id,
     t.kerb_line_id,
     t.area_id,
+    t.node_id,
     k.way_id,
     k.side,
     r.highway,
@@ -135,12 +153,20 @@ select
     t.maxstay,
     t.restriction,
     t.restriction_conditional,
+    t.access_conditional,
+    t.maxstay_conditional,
+    t.management,
+    t.restrictions,
+    t.restrictions_temporary,
+    t.access_type,
+    t.is_staggered,
     k.offset_m,
     st_transform(s.geom, 4326)
 from segment as s
 inner join strip as t on s.strip_id = t.id
 inner join kerb_line as k on t.kerb_line_id = k.id
-inner join road as r on k.way_id = r.way_id;
+inner join road as r on k.way_id = r.way_id
+where t.is_output;
 
 insert into
     core.space (
@@ -162,7 +188,8 @@ select
     st_transform(p.geom, 4326)
 from space as p
 inner join segment as s on p.segment_id = s.id
-inner join strip as t on s.strip_id = t.id;
+inner join strip as t on s.strip_id = t.id
+where t.is_output;
 
 insert into
     core.cutout (
@@ -179,18 +206,21 @@ select
     c.reason,
     st_transform(c.geom, 4326)
 from cutout as c
-inner join strip as t on c.strip_id = t.id;
+inner join strip as t on c.strip_id = t.id
+where t.is_output;
 
 with object as (
     select
-        way_id as osm_key,
+        'W' as osm_type,
+        way_id as osm_id,
         cell_x,
         cell_y
     from input_road
     where is_output
     union
     select
-        area_id,
+        osm_type,
+        osm_id,
         cell_x,
         cell_y
     from input_area
@@ -217,13 +247,13 @@ select
     i.detail
 from object as o
 inner join osm.tag_issue as i
-    on abs(o.osm_key) = i.osm_id and i.osm_type = case when o.osm_key < 0 then 'R' else 'W' end
+    on o.osm_type = i.osm_type and o.osm_id = i.osm_id
 union all
 select
     a.cell_x,
     a.cell_y,
-    case when a.area_id < 0 then 'R' else 'W' end,
-    abs(a.area_id),
+    a.osm_type,
+    a.osm_id,
     null,
     'area_without_road',
     'keine Straße in der Nähe der Parkfläche'
@@ -232,8 +262,149 @@ where
     a.is_output
     and not exists (
         select 1 from area_anchor as n
-        where n.area_id = a.area_id
-    );
+        where n.area_key = a.area_key
+    )
+union all
+select
+    r.cell_x,
+    r.cell_y,
+    'N',
+    s.node_id,
+    null,
+    'stop_without_side',
+    'Haltestelle auf der Straßenlinie, kein Bahnsteig in der Nähe'
+from stop_place as s
+inner join road as r on s.way_id = r.way_id
+where s.is_output and s.kind != 'tram' and coalesce(s.turn, 0) = 0
+union all
+select
+    r.cell_x,
+    r.cell_y,
+    'W',
+    r.way_id,
+    null,
+    'lane_too_narrow',
+    'beidseitiges Parken lässt laut width nur '
+    || replace(greatest(r.width_m - r.strips_m, 0)::numeric(4, 1)::text, '.', ',')
+    || ' m Fahrgasse frei'
+from road as r
+cross join param as p
+where
+    r.is_output
+    and r.is_width_tagged
+    and r.strips_m > 0
+    and r.width_m - r.strips_m < p.min_lane_m
+    and (
+        select count(*) from kerb_line as k
+        where k.way_id = r.way_id and k.status = 'parking' and not k.is_staggered
+    ) = 2
+union all
+select
+    r.cell_x,
+    r.cell_y,
+    s.osm_type,
+    s.osm_id,
+    null,
+    'car_sharing_without_space',
+    'Carsharing-Station am Parkstreifen, kein Carsharing-Platz in der Nähe erfasst'
+from input_car_sharing as s
+cross join param as p
+cross join lateral st_transform(s.geom, p.srid) as local (geom)
+cross join
+    lateral (
+        select k.way_id
+        from kerb_line as k
+        where k.status = 'parking' and st_dwithin(k.geom, local.geom, p.point_reach_m)
+        order by st_distance(k.geom, local.geom), k.id
+        limit 1
+    ) as near
+inner join road as r on near.way_id = r.way_id
+where r.is_output;
+
+insert into
+    core.parking_lot (
+        id,
+        cell_x,
+        cell_y,
+        osm_type,
+        osm_id,
+        kind,
+        name,
+        operator_type,
+        levels,
+        area_m2,
+        capacity,
+        capacity_source,
+        fee,
+        fee_conditional,
+        access,
+        zone,
+        maxstay,
+        restriction,
+        restriction_conditional,
+        access_conditional,
+        maxstay_conditional,
+        disabled,
+        management,
+        restrictions,
+        restrictions_temporary,
+        access_type,
+        geom
+    )
+select
+    meta.object_key(l.osm_type, l.osm_id),
+    i.cell_x,
+    i.cell_y,
+    l.osm_type,
+    l.osm_id,
+    l.kind,
+    l.name,
+    l.operator_type,
+    l.levels,
+    c.area_m2,
+    c.capacity,
+    c.capacity_source,
+    l.fee,
+    l.fee_conditional,
+    l.access,
+    l.zone,
+    l.maxstay,
+    l.restriction,
+    l.restriction_conditional,
+    l.access_conditional,
+    l.maxstay_conditional,
+    l.disabled,
+    l.management,
+    l.restrictions,
+    l.restrictions_temporary,
+    l.access_type,
+    st_transform(l.geom, 4326)
+from lot as c
+inner join input_lot as i on c.osm_type = i.osm_type and c.osm_id = i.osm_id
+inner join osm.parking_lot as l on c.osm_type = l.osm_type and c.osm_id = l.osm_id;
+
+insert into
+    core.parking_entrance (
+        id,
+        cell_x,
+        cell_y,
+        kind,
+        capacity_tagged,
+        access,
+        access_type,
+        geom
+    )
+select
+    e.node_id,
+    i.cell_x,
+    i.cell_y,
+    e.kind,
+    e.capacity,
+    e.access,
+    e.access_type,
+    st_transform(e.geom, 4326)
+from input_entrance as i
+inner join osm.parking_entrance as e on i.node_id = e.node_id;
 
 update meta.cell as m
 set queued_at = null, processed_at = clock_timestamp(), error = null

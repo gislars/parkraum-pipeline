@@ -13,6 +13,8 @@ LEGACY_SEGMENT_COLUMNS = {
     "highway_width_proc", "surface", "position", "orientation", "capacity_osm",
     "source_capacity_osm", "capacity", "source:capacity", "offset", "length",
     "length_per_capacity", "capacity_status", "geom",
+    "parking_access_type",
+    "condition_class",
 }  # fmt: skip
 
 
@@ -122,3 +124,13 @@ def test_reader_sees_only_results(conn, run, osm):
     for statement in ("select 1 from core.segment", "insert into meta.run default values"):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute(statement)
+
+
+def test_other_import_rules_need_a_new_import(conn, run, osm, command, street):
+    run()
+    conn.execute("update meta.setting set value = 'alt' where key = 'style'")
+    for name in ("process", "update"):
+        code, output = command(name)
+        assert (code, "passt nicht mehr zu dieser Version" in output) == (1, True)
+    command("import", street)
+    assert command("process")[0] == 0

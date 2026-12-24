@@ -18,8 +18,8 @@ from parkraum.database import (
     connect,
     enqueue_all,
     execute,
-    has_raw_data,
     lock,
+    require_raw_data,
     setting_changed,
     setup,
 )
@@ -69,8 +69,7 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
     setup(conn, renew_result=True)
     busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
     with lock(conn, LOCK_RESULT, busy, shared=True):
-        if not has_raw_data(conn):
-            raise ParkraumError("Es sind noch keine Daten da. Zuerst `parkraum import` ausführen.")
+        require_raw_data(conn)
         if conn.execute("select 1 from meta.region limit 1").fetchone() is None:
             raise ParkraumError(
                 "Noch keine Region. Zum Beispiel: parkraum region add berlin --relation 62422"
@@ -240,11 +239,20 @@ def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> Non
             "insert into param_crossing values (%s, %s)", parameters.crossing_radii.items()
         )
         cursor.executemany(
+            "insert into param_obstacle values (%s, %s)", parameters.obstacle_radii.items()
+        )
+        cursor.executemany(
             "insert into param_strip_width values (%s, %s)", parameters.strip_widths.items()
         )
         cursor.executemany(
             "insert into param_carriageway_share values (%s, %s)",
             parameters.carriageway_shares.items(),
+        )
+        cursor.executemany(
+            "insert into param_lot_space values (%s, %s)", parameters.lot_spaces.items()
+        )
+        cursor.executemany(
+            "insert into param_disabled_space values (%s, %s)", parameters.disabled_spaces.items()
         )
 
 

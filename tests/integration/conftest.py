@@ -1,4 +1,3 @@
-import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -7,24 +6,7 @@ import pytest
 
 from parkraum import cli, pipeline, regions, tools
 from parkraum.config import load_parameters
-from parkraum.database import connect
 from tests.integration.osm import OsmFile
-
-
-def pytest_collection_modifyitems(items):
-    # Die Tests löschen Schemas. Ohne die Freigabe aus compose.test.yaml laufen sie nie.
-    for item in items:
-        if "integration" in item.path.parts:
-            item.add_marker(pytest.mark.integration)
-            if os.environ.get("PARKRAUM_TEST_DB") != "1":
-                item.add_marker(pytest.mark.skip(reason="nur über `make test`"))
-
-
-@pytest.fixture
-def conn():
-    with connect() as connection:
-        connection.execute("drop schema if exists osm, build, core, api, legacy, meta cascade")
-        yield connection
 
 
 @pytest.fixture

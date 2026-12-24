@@ -1,0 +1,90 @@
+{
+  "Segmente, Meter, Stellplätze je Ausrichtung und Quelle": {
+    "Fläche, diagonal, estimated": [35, 1340, 403],
+    "Fläche, diagonal, tag": [36, 786, 247],
+    "Fläche, parallel, estimated": [158, 5526, 1009],
+    "Fläche, parallel, tag": [180, 1749, 290],
+    "Fläche, perpendicular, estimated": [192, 3935, 1541],
+    "Fläche, perpendicular, tag": [236, 3717, 1405],
+    "Punkt, parallel, tag": [21, 134, 22],
+    "Straße, diagonal, estimated": [192, 8942, 2728],
+    "Straße, diagonal, tag": [2, 37, 11],
+    "Straße, parallel, estimated": [2888, 92962, 16994],
+    "Straße, parallel, tag": [7, 69, 10],
+    "Straße, perpendicular, estimated": [131, 4044, 1592],
+    "Straße, perpendicular, tag": [22, 426, 126]
+  },
+  "Bordsteine, Meter je Status": {
+    "no_parking": [1726, 57484],
+    "not_expected": [4, 632],
+    "parking": [1615, 131800],
+    "separate": [279, 26973],
+    "unknown": [55, 2548]
+  },
+  "Ausstanzungen je Grund": {
+    "crossing": [1446],
+    "driveway": [1428],
+    "junction": [1150],
+    "obstacle": [811],
+    "parking_area": [131],
+    "stop": [54]
+  },
+  "Auffällige Tags je Code": {
+    "area_without_road": [3],
+    "lane_too_narrow": [2],
+    "orientation_assumed": [5]
+  },
+  "Stellplätze je Bewirtschaftung": {
+    "free": [22026],
+    "mixed": [3967],
+    "paid": [4],
+    "unknown": [381]
+  },
+  "Stellplätze je Zugang": {
+    "other": [21],
+    "private": [63],
+    "public": [26294]
+  },
+  "Stellplätze je Einschränkung": {
+    "dauerhaft, access_restriction": [63],
+    "dauerhaft, car_sharing": [12],
+    "dauerhaft, charging": [82],
+    "dauerhaft, disabled": [36],
+    "dauerhaft, disabled_private": [71],
+    "dauerhaft, loading": [140],
+    "dauerhaft, time_limited": [11],
+    "dauerhaft, vehicle_restriction": [193],
+    "zeitweise, disabled": [35],
+    "zeitweise, disabled_private": [2],
+    "zeitweise, loading": [303],
+    "zeitweise, no_parking": [324],
+    "zeitweise, no_stopping": [535],
+    "zeitweise, time_limited": [422],
+    "zeitweise, vehicle_restriction": [8]
+  },
+  "Abseits der Straße, Objekte und Stellplätze je Art und Quelle": {
+    "carport, estimated": [5, 15],
+    "carport, tag": [17, 131],
+    "garage, estimated": [133, 893],
+    "garage, tag": [143, 1003],
+    "multi_storey, estimated": [3, 70],
+    "multi_storey, tag": [3, 1326],
+    "rooftop, estimated": [1, 41],
+    "rooftop, tag": [2, 83],
+    "surface, estimated": [208, 3817],
+    "surface, ohne": [1, 0],
+    "surface, tag": [293, 2672],
+    "underground, estimated": [15, 479],
+    "underground, tag": [1, 75]
+  },
+  "Einfahrten je Art": {
+    "garage": [1],
+    "multi_storey": [6],
+    "ohne": [3],
+    "surface": [2],
+    "underground": [151]
+  },
+  "Summe": {
+    "Segmente, Meter, Stellplätze": [4100, 123667, 26378]
+  }
+}

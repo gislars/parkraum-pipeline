@@ -135,3 +135,33 @@ def test_area_at_ring_road(osm, run, x, y):
     query = run()
     assert query(SEGMENTS) == [("right", near(60), 11, "estimated")]
     assert query("select st_issimple(geom) from core.segment") == [(True,)]
+
+
+@pytest.mark.parametrize("is_reversed", [False, True])
+@pytest.mark.parametrize("widths", [("6", "14"), ("14", "6")])
+def test_different_road_widths_do_not_lengthen_the_area(osm, run, widths, is_reversed):
+    """Springt der Bordstein am Übergang zweier Ways, zählt der Versatz nicht als Parklänge."""
+    osm.way((0, 0), (50, 0), width=widths[0], parking__right="separate")
+    points = [(50, 0), (100, 0)]
+    side = "left" if is_reversed else "right"
+    osm.way(
+        *(reversed(points) if is_reversed else points),
+        width=widths[1],
+        **{f"parking__{side}": "separate"},
+    )
+    osm.area(25, -8, 48, 2)
+    query = run()
+    assert query("select length_m, st_npoints(st_simplify(geom, 1e-6)) from api.segment") == [
+        (pytest.approx(48, abs=0.1), 2)
+    ]
+
+
+@pytest.mark.parametrize("x", [40, 60])
+def test_crossing_divides_area_beside_both_ways(osm, run, x):
+    osm.way((0, 0), (40, 0), (50, 0), width="6", parking__right="separate")
+    osm.way((50, 0), (60, 0), (100, 0), width="14", parking__right="separate")
+    osm.area(25, -8, 48, 2)
+    osm.node((x, 0), highway="crossing", crossing="zebra")
+    assert run()("select sum(length_m), count(*) from api.segment") == [
+        (pytest.approx(39, abs=0.1), 2)
+    ]

@@ -1,10 +1,13 @@
 .DEFAULT_GOAL := help
 COMPOSE_TEST := docker compose -f compose.test.yaml
+REFERENCE = $(COMPOSE_TEST) build --quiet tests && $(COMPOSE_TEST) run --rm --user $(UID):$(GID) -v "$(CURDIR)/tests/reference:/app/tests/reference" tests
+# Per Prüfsumme festgelegt: 2026 waren Trivy-Veröffentlichungen zeitweise manipuliert.
+TRIVY := ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup up down import region process update follow unfollow export status lint format unit test security check
+.PHONY: help setup up down import region process update follow unfollow export status lint format unit test reference bench readme security check
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -65,8 +68,23 @@ test: ## Alle Tests mit Abdeckung in Containern
 	$(COMPOSE_TEST) build --quiet tests
 	$(COMPOSE_TEST) run --rm tests; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
 
-security: ## Abhängigkeiten auf Lücken, Arbeitsverzeichnis auf Zugangsdaten prüfen
+reference: ## Sollwerte neu schreiben, wenn sich Ergebnisse absichtlich ändern
+	$(REFERENCE) python -m tests.reference.neukoelln tests/reference/neukoelln.json; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+	git diff --stat -- tests/reference
+
+bench: ## Rechenzeit je Stufe mit den Richtwerten vergleichen
+	$(REFERENCE) python -m tests.reference.bench $(ARGS); status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+
+readme: ## Die Schritte aus dem README in einer Kopie ausführen
+	tests/readme.sh
+
+security: ## Abhängigkeiten, Docker-Image, Workflows und Zugangsdaten prüfen
 	uv export --quiet --frozen --no-emit-project --format requirements-txt | uvx pip-audit --disable-pip --require-hashes -r /dev/stdin
 	git ls-files -co --exclude-standard -z | xargs -0 tar cf - | docker run --rm -i --entrypoint sh zricethezav/gitleaks:v8.21.2 -c 'mkdir /tmp/s && tar xf - -C /tmp/s && gitleaks detect --no-git --redact -s /tmp/s'
 
-check: lint test security ## Alles, was auch die CI prüft
+	uvx zizmor==1.33.1 --offline --quiet .github
+	docker build --quiet --target runtime --tag parkraum-scan . > /dev/null
+	docker save parkraum-scan | docker run --rm -i -v parkraum-trivy:/root/.cache --entrypoint sh $(TRIVY) -c \
+		'cat > /tmp/image.tar && trivy image --input /tmp/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --quiet'
+
+check: lint test security readme ## Alles prüfen, vor jedem Commit

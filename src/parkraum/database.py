@@ -66,6 +66,26 @@ def setting_changed(conn: Connection, key: str, value: str) -> bool:
     return row is not None
 
 
+def style_version() -> str:
+    """Kennung der Lua-Regeln, mit denen ein Bestand eingelesen wird."""
+    digest = hashlib.sha256()
+    for path in sorted((Path(__file__).parent / "lua").glob("*.lua")):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def require_raw_data(conn: Connection) -> None:
+    """Bricht ab, wenn der OSM-Bestand fehlt oder mit anderen Regeln eingelesen wurde."""
+    if not has_raw_data(conn):
+        raise ParkraumError("Es sind noch keine Daten da. Zuerst `parkraum import` ausführen.")
+    row = conn.execute("select value from meta.setting where key = 'style'").fetchone()
+    if row != (style_version(),):
+        raise ParkraumError(
+            "Der OSM-Bestand passt nicht mehr zu dieser Version."
+            " Bitte `parkraum import` erneut ausführen, Regionen bleiben erhalten."
+        )
+
+
 def has_raw_data(conn: Connection) -> bool:
     """Ob schon eine OSM-Datei importiert wurde."""
     return conn.execute("select to_regclass('osm.expired')").fetchone() != (None,)
