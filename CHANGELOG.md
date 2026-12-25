@@ -48,6 +48,8 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
 - **Quelle, Lizenz und Datenstand** in allen exportierten Dateien, dazu ein [Methodikbericht](docs/methodik.md).
 
 ### Geändert
+- Kacheldienst und API werden selbst gebaut, ohne die bekannten Lücken der fertigen Images. Adressen und Antworten
+  bleiben gleich ([ADR 0031](docs/adr/0031-dienste-selbst-bauen.md)).
 - PostgreSQL 19 und PostGIS 3.7 statt 17 und 3.5, die Ergebnisse bleiben gleich.
 - Das Schema `legacy` heißt wieder `processing` und enthält alle Layer des alten Kartenservers
   ([Unterschiede](docs/migration.md#alte-schnittstelle)).
@@ -57,6 +59,7 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
 - Der Bordstein richtet sich nach der Mitte der freien Fahrgasse ([ADR 0008](docs/adr/0008-fahrgasse.md)).
 
 ### Behoben
+- Der Kacheldienst stürzt nicht mehr ab, wenn gleichzeitig Kacheln und Ebenenlisten abgerufen werden.
 - Fußgängerzonen ohne Parktags gelten nicht mehr als Datenlücke ([ADR 0018](docs/adr/0018-fussgaengerzonen.md)).
 - Straßenseiten mit `access=no`, die für Pkw, Behinderte oder Carsharing freigegeben sind, galten als Parkverbot. In
   Berlin kommen dadurch 12 km Parkstreifen hinzu.

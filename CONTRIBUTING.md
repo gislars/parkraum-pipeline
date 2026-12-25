@@ -18,7 +18,7 @@
 | Ergebnisse in einem echten Stadtteil | Sollwerte in `tests/reference/neukoelln.json` |
 | Doku | Links, Spalten, Stufen, Befehle und Namen müssen zum Code passen |
 | Anleitung | `make readme` führt die Schritte unter „Loslegen“ aus |
-| Abhängigkeiten, Docker-Image, Workflows, Zugangsdaten | pip-audit, Trivy, zizmor, gitleaks |
+| Abhängigkeiten, Docker-Images, Workflows, Zugangsdaten | pip-audit, Trivy, zizmor, gitleaks |
 | Ergebnisdaten | SQL-Prüfungen vor jedem Veröffentlichen |
 
 Die Prozentzahl misst nur Python. Für SQL verlangt `tests/integration/test_rules.py` zu jeder
@@ -46,6 +46,20 @@ Einen einzelnen Test startet `make test ARGS="-k test_kerb_position"`.
 
 Weicht das Ergebnis von den Sollwerten ab, nennt der Test jede geänderte Kennzahl. Ist das gewollt,
 schreibt `make reference` die neuen Werte. Sie gehören in denselben Commit wie die Regel.
+
+## Kacheldienst und API aktualisieren
+
+Meldet `make security` eine Lücke in `web/tileserv` oder `web/featureserv`, genügt oft eine neuere Go-Version im
+`Dockerfile`. Für eine Bibliothek schreiben diese Befehle neue Versionen nach `go.mod` und `go.sum`:
+
+```bash
+docker build --target build --tag dienst-build web/featureserv
+docker run --rm -v "$PWD/web/featureserv:/out" dienst-build sh -c \
+    'go get golang.org/x/text@latest && go mod tidy && cat go.mod > /out/go.mod && cat go.sum > /out/go.sum'
+```
+
+Nicht alles auf einmal mit `go get -u` erhöhen: ANTLR muss bleiben, wie es ist
+([ADR 0031](docs/adr/0031-dienste-selbst-bauen.md)). Danach `make check` ausführen, `make readme` prüft die Antworten.
 
 ## Version veröffentlichen
 

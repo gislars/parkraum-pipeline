@@ -50,6 +50,11 @@ for path in / /rechenbeispiel.svg /karte.html /app.mjs /common.mjs /regionen.htm
     head=$(curl -fsS -m 30 -D - -o /dev/null "http://localhost:$WEB_PORT$path") || { echo "Scheitert: $path"; exit 1; }
     test "$(grep -ci '^access-control-allow-origin: \*' <<< "$head")" = 1 || { echo "CORS falsch: $path"; exit 1; }
 done
+# Listen und Filter hängen an den Bibliotheken der selbst gebauten API (ADR 0031).
+features="http://localhost:$WEB_PORT/api/collections/api.segment/items.json"
+curl -fsS "$features?limit=1" | grep -q '"restrictions":\[' || { echo "Die API liefert Listen in falscher Form"; exit 1; }
+curl -fsS "$features?limit=1&filter=length_m%20%3E%2010" | grep -q '"type":"Feature"' || { echo "CQL-Filter scheitert"; exit 1; }
+curl -fsS "http://localhost:$WEB_PORT/api/api.json" | grep -q '"openapi":"3' || { echo "Beschreibung der API fehlt"; exit 1; }
 # Gespeicherte Kacheln gelten, bis sich ihre Daten ändern. Neue Kennzahlen betreffen nur deren Kacheln.
 tile_url() { echo "http://localhost:$WEB_PORT/tiles/$1/$tile"; }
 tile_status() { curl -sS -o /dev/null -w '%{http_code}' -H "If-None-Match: $2" "$(tile_url "$1")"; }

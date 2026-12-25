@@ -106,6 +106,8 @@ Downloads-Lauf kommt der heutige Stand aus `sql/history_present.sql` dazu. Die W
 | `tiles` | pg_tileserv: Vektorkacheln aus `api` und `processing` |
 | `features` | pg_featureserv: API nach OGC API Features, nur `api` |
 
+Die beiden letzten baut das Projekt selbst ([ADR 0031](adr/0031-dienste-selbst-bauen.md)).
+
 Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen
 vergleicht `changed_tiles.sql` alte und neue Zeilen. Kartenkacheln mit Unterschieden bekommen in
 `output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder Anfrage liest.
