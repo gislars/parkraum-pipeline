@@ -2,12 +2,13 @@
 
 import sys
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from parkraum import health as monitoring
 from parkraum import pipeline, regions, tools
 from parkraum.config import DEFAULT_PARAMETERS, Parameters, load_parameters
 from parkraum.database import Connection, connect
@@ -42,6 +43,7 @@ UrlOption = Annotated[
 ]
 
 PROGRESS_SECONDS = 10
+RETRY_SECONDS = 3600  # nach einem Fehler, sonst fehlten beim täglichen Takt die Daten eines Tages
 
 
 @app.command("import")
@@ -98,7 +100,7 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     values = load_parameters(parameters)
     downloads_at = 0.0
     while True:
-        started = time.monotonic()
+        started, started_at, error = time.monotonic(), datetime.now(UTC), None
         typer.echo(f"{datetime.now():%Y-%m-%d %H:%M:%S} Aktualisierung")
         try:
             with connect() as conn:
@@ -112,9 +114,28 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
                     _write_downloads(conn, values, DOWNLOADS, url, jobs)
                     # Ab Beginn gezählt, sonst fiele bei gleichem Takt jeder zweite Lauf aus.
                     downloads_at = started + downloads_every * 3600
-        except ParkraumError as error:
+        except ParkraumError as failure:
+            error = str(failure)
             typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
-        time.sleep(max(0, interval - (time.monotonic() - started)))
+        monitoring.record_round(started_at, error)
+        pause = min(interval, RETRY_SECONDS) if error else interval
+        time.sleep(max(0, pause - (time.monotonic() - started)))
+
+
+@app.command()
+def health() -> None:
+    """Einmal prüfen, ob Daten, Webserver und Festplatte in Ordnung sind."""
+    findings = monitoring.check(monitoring.Settings.from_environment())
+    for finding in findings:
+        typer.echo(str(finding))
+    if any(finding.level is monitoring.Level.PROBLEM for finding in findings):
+        raise typer.Exit(1)
+
+
+@app.command()
+def monitor() -> None:
+    """Dauerhaft prüfen und das Ergebnis an HEALTHCHECK_URL melden, bis zum Abbruch."""
+    monitoring.watch(monitoring.Settings.from_environment())
 
 
 @app.command()

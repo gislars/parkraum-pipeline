@@ -91,6 +91,25 @@ importiert hat, setzt `REPLICATION_SERVER` in `.env` auf die Adresse für dieses
 `https://download.geofabrik.de/europe/germany/berlin/updates`. Sonst sammeln sich fremde Daten an. Die
 importierte Datei darf höchstens etwa drei Monate alt sein, ältere Änderungen gibt es dort nicht mehr.
 
+Scheitert ein Durchgang, folgt nach einer Stunde der nächste Versuch.
+
+## Überwachen
+
+`make health` prüft einmal, ob Daten und Downloads aktuell sind, Webserver, API und Kacheln antworten und die
+Festplatte Platz hat. Erwartet werden also `make follow` und `make serve`. `make monitor` startet einen Dienst, der
+das alle 5 Minuten tut, `make unmonitor` beendet ihn.
+
+Damit jemand davon erfährt, auch wenn der ganze Server ausfällt, meldet er sich bei einem externen Dienst:
+
+1. Bei [healthchecks.io](https://healthchecks.io) oder einer eigenen Installation davon einen Check anlegen, mit
+   5 Minuten Takt (Period) und 20 Minuten Spielraum (Grace), und dort den Weg für den Alarm einrichten, etwa E-Mail.
+2. Die Adresse als `HEALTHCHECK_URL` in `.env` eintragen und `make monitor` ausführen.
+3. Zur Probe `make unmonitor`: Nach spätestens 25 Minuten muss der Alarm ankommen. Danach `make monitor`.
+
+Nach einem Fehler kommt der Alarm nach drei gescheiterten Prüfungen in Folge. Hinweise, etwa auf gescheiterte Kacheln,
+lösen keinen aus. Ist die Website öffentlich, gehört eine Prüfung ihrer Adresse und ihres Zertifikats von außen dazu
+([ADR 0026](docs/adr/0026-monitoring.md)).
+
 ## Annahmen ändern
 
 Fahrzeugmaße, Straßenbreiten und Abstände stehen in

@@ -61,6 +61,12 @@ segments=$(tile_version api.segment) statistics=$(tile_version api.statistics)
 make statistics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
 test "$(tile_version api.segment)" = "$segments" || { echo "Unveränderte Kacheln werden verworfen"; exit 1; }
 test "$(tile_version api.statistics)" != "$statistics" || { echo "Nach neuen Kennzahlen kommen alte Kacheln"; exit 1; }
+# Die Prüfung erreicht Webserver, API und Kacheldienst. Ohne make follow fehlt nur ein Durchgang.
+health=$(make health 2>&1 < /dev/null) && { echo "Fehlender Durchgang fällt nicht auf"; exit 1; }
+for name in Startseite API Kachel Downloads Warteschlange; do
+    grep -q "^ok  *$name:" <<< "$health" || { echo "Prüfung falsch: $name"; echo "$health"; exit 1; }
+done
+grep -q "^PROBLEM  *Aktualisierung:" <<< "$health" || { echo "$health"; exit 1; }
 # Fremde Tabellen dürfen nicht erreichbar sein.
 for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial /export/.tile-version/; do
     if curl -fsS -o /dev/null "http://localhost:$WEB_PORT$path" 2> /dev/null; then echo "Offen: $path"; exit 1; fi

@@ -77,6 +77,9 @@ Wegen des Wechsels auf PostgreSQL 19 müssen die Regionen dabei einmalig neu ang
   Schreibweise und mit Ort. Die Karte sucht damit nach Straßen. Ihre Adresse enthält jetzt auch Auswahl, Filter
   und Ebenen und lässt sich so weitergeben. Beim nächsten `process` wird einmalig alles neu berechnet, ein neuer
   Import ist nicht nötig.
+- `make health` prüft, ob Daten, Downloads, Webserver und Festplatte in Ordnung sind. `make monitor` tut das dauerhaft
+  und meldet es an die Adresse in `HEALTHCHECK_URL`, damit auch der Ausfall des ganzen Servers auffällt. Ein neuer
+  Import ist nicht nötig ([ADR 0026](docs/adr/0026-monitoring.md)).
 - `make downloads` schreibt alle Regionen für den Webserver, `make follow` erledigt das bei jedem Lauf.
 - `api.parking_area` enthält separat erfasste Parkflächen an der Straße in ihrer Form aus OSM, `api.segment` die
   neue Spalte `lane_width_m`.
@@ -121,6 +124,8 @@ Wegen des Wechsels auf PostgreSQL 19 müssen die Regionen dabei einmalig neu ang
   eingelesen wurde, statt falsch zu rechnen.
 
 ### Behoben
+- Scheitert `make follow`, etwa weil Geofabrik nicht antwortet, folgt der nächste Versuch nach einer Stunde statt erst am
+  nächsten Tag. `make follow` baut außerdem das Image neu, bisher lief nach einer Aktualisierung die alte Version weiter.
 - Fußgängerzonen ohne Parktags gelten nicht mehr als Datenlücke. `status` in `api.kerb_line` ist dort
   `not_expected`, und die Erfassungsquote lässt sie aus. Ohne Breitenangabe sind sie 5 m statt 11 m breit
   ([ADR 0018](docs/adr/0018-fussgaengerzonen.md)).

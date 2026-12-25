@@ -120,3 +120,7 @@ berechnet, sobald sich dort etwas ändert, oder mit `parkraum process --retry`.
 
 Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
 einen Import während einer Berechnung.
+
+`parkraum follow` hält jeden Durchgang in `meta.follow` fest und versucht es nach einem Fehler nach einer Stunde erneut.
+`parkraum health` prüft den Zustand (`health.py`), `parkraum monitor` tut das dauerhaft und meldet ihn nach außen
+([ADR 0026](adr/0026-monitoring.md)).

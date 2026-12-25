@@ -8,7 +8,7 @@ PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup reader up down import region process update follow unfollow export downloads serve unserve statistics status lint format unit test reference bench readme security check
+.PHONY: help setup reader up down import region process update follow unfollow health monitor unmonitor export downloads serve unserve statistics status lint format unit test reference bench readme security check
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -43,10 +43,19 @@ update: up ## OSM-Änderungen einmal holen und einspielen
 	$(PIPELINE) update $(ARGS)
 
 follow: up ## Im Hintergrund dauerhaft aktuell bleiben
-	docker compose up -d follow
+	docker compose up -d --build follow
 
 unfollow: ## Dauerhafte Aktualisierung beenden
 	docker compose stop follow
+
+health: ## Einmal prüfen, ob Daten, Webserver und Festplatte in Ordnung sind
+	@docker compose run --rm --no-deps pipeline health
+
+monitor: ## Im Hintergrund dauerhaft prüfen und an HEALTHCHECK_URL melden
+	docker compose up -d --build monitor
+
+unmonitor: ## Überwachung beenden
+	docker compose stop monitor
 
 export: up ## GeoPackages nach output/ schreiben; eine Region mit ARGS="--region berlin"
 	$(PIPELINE) export $(ARGS)

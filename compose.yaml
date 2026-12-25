@@ -56,6 +56,13 @@ services:
       TILE_VERSION_DIR: /app/output/downloads
       TILE_CATALOG_URL: http://tiles:7800/tiles/index.json
       REPLICATION_SERVER: ${REPLICATION_SERVER:-https://download.geofabrik.de/europe/germany/updates}
+      # Für `parkraum health` und den Dienst monitor
+      PGCONNECT_TIMEOUT: 10
+      FOLLOW_INTERVAL: ${FOLLOW_INTERVAL:-86400}
+      DOWNLOADS_EVERY: ${DOWNLOADS_EVERY:-24}
+      WEB_URL: http://web:8080
+      TILES_URL: http://tiles:7800
+      HEALTHCHECK_URL: ${HEALTHCHECK_URL:-}
     volumes:
       - ./data:/app/data:ro
       - ./output:/app/output
@@ -68,6 +75,17 @@ services:
     init: true
     command: [follow, --interval, "${FOLLOW_INTERVAL:-86400}", --jobs, "${FOLLOW_JOBS:-2}",
               --downloads-every, "${DOWNLOADS_EVERY:-24}"]
+
+  # Überwachung mit Meldung nach außen: make monitor
+  monitor:
+    <<: *pipeline
+    profiles: [monitor]
+    restart: unless-stopped
+    init: true
+    mem_limit: 256m
+    # Muss gerade dann laufen und melden, wenn die Datenbank fehlt.
+    depends_on: []
+    command: [monitor]
 
   # Kacheln, API, Downloads und Startseite: make serve
   tiles:

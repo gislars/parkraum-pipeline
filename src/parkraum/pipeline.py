@@ -31,6 +31,7 @@ KEEP_RUNS = "90 days"
 STATISTICS = "statistics.sql"
 STREETS = "street.sql"
 STAMP = "stamp.sql"
+FOLLOW = "follow.sql"
 
 Cells = list[tuple[int, int]]
 Tile = tuple[int, int, int]  # Zoom, x, y
@@ -296,7 +297,7 @@ def _fingerprint(parameters: Parameters) -> str:
     """Ändert sich eine Regel oder ein Parameter, muss alles neu berechnet werden."""
     digest = hashlib.sha256(json.dumps(asdict(parameters), sort_keys=True).encode())
     paths = set(SQL_DIR.rglob("*.sql")) - {
-        SQL_DIR / name for name in ("core.sql", STATISTICS, STAMP)
+        SQL_DIR / name for name in ("core.sql", STATISTICS, STAMP, FOLLOW)
     }
     for path in sorted(paths):
         digest.update(path.read_bytes())

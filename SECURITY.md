@@ -20,5 +20,7 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
 - `PUBLIC_URL` in `.env` auf die öffentliche Adresse setzen. Sie steht in `exports.json`.
 - Weitere Dienste mit einem eigenen Login betreiben, der Mitglied von `parkraum_reader` ist, nie mit dem Nutzer
   `parkraum`.
+- `HEALTHCHECK_URL` wie ein Passwort behandeln: Wer sie kennt, kann „alles in Ordnung“ melden. Der externe Dienst
+  erfährt kurze Befunde wie „Downloads: 31 h alt“, aber keine Fehlermeldungen.
 - Die Kartenansicht der API lädt OpenLayers von openlayers.org, die Karten laden den Hintergrund von basemap.de.
   Beide Anbieter sehen dadurch die IP-Adressen der Besucher.
