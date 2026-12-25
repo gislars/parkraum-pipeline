@@ -15,6 +15,8 @@ ohne Swap.
   den Server und blackbox_exporter für Antwortzeiten und Zertifikat.
 - **Container ohne Zugriff auf Docker:** Der Prüfdienst liest ihren Verbrauch aus `/sys` des Servers (`system.py`) und
   fragt ihre Namen im Docker-Netz ab.
+- **Updates per Skript:** `monitoring/server.sh` zählt sie auf dem Server als normaler Nutzer und schreibt das Ergebnis
+  nach `output/`. Aus einem Container ginge das nur mit Zugriff auf `/run`, wo auch der Docker-Socket liegt.
 - **Ein Weg für Alarme:** Der Prüfdienst fragt Prometheus nach Alarmen und meldet sie wie alles andere nach außen. Ein
   Alertmanager entfällt.
 - **Grafana ohne Anmeldung,** nur zum Ansehen und nur auf `127.0.0.1`. Zugriff von außen per SSH-Tunnel. So gibt es kein

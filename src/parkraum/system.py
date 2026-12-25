@@ -1,15 +1,18 @@
-"""Verbrauch der Container und des Netzwerks, direkt aus /sys des Servers (ADR 0029).
+"""Verbrauch der Container und des Netzwerks aus /sys, dazu ausstehende Updates (ADR 0029).
 
 So braucht es keinen weiteren Dienst und keinen Zugriff auf Docker, der so viel darf wie root.
 """
 
 import re
 import socket
+import time
 from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 
 SYS = Path("/host/sys")  # so eingehängt in compose.yaml
+STATUS = Path("output/server.txt")  # schreibt monitoring/server.sh
+STATUS_MAX_HOURS = 24  # ältere Angaben gelten nicht mehr
 OWN_NAME = "monitor"
 SHORT_ID = 12  # unter der gekürzten Nummer kennt das Docker-Netz jeden Container
 
@@ -53,6 +56,18 @@ def network(sys: Path = SYS) -> dict[str, list[Sample]]:
                 value = float((device / f"statistics/{direction}_bytes").read_text())
                 samples.append(({"device": device.name, "direction": direction}, value))
     return {"parkraum_network_bytes_total": samples}
+
+
+def updates(status: Path = STATUS) -> dict[str, list[Sample]]:
+    """Ausstehende Updates und ob der Server einen Neustart braucht. Leer ohne aktuelle Angaben."""
+    pending: list[Sample] = []
+    reboot: list[Sample] = []
+    with suppress(OSError, ValueError, KeyError):
+        if time.time() - status.stat().st_mtime < STATUS_MAX_HOURS * 3600:
+            values = _table(status)
+            pending = [({"kind": kind}, values[kind]) for kind in ("updates", "security")]
+            reboot = [({}, values["reboot"])]
+    return {"parkraum_server_updates": pending, "parkraum_server_reboot_required": reboot}
 
 
 @lru_cache(maxsize=1000)
