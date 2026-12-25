@@ -94,7 +94,7 @@ function showSummary(region) {
   $('coverage').className = enough ? 'muted' : 'warning'
   $('coverage').textContent = enough
     ? `${recorded} der Straßenseiten sind erfasst.`
-    : `Erst ${recorded} der Straßenseiten sind erfasst. Tatsächlich gibt es mehr Stellplätze, alle Zahlen gelten nur für den erfassten Teil.`
+    : `Nur ${recorded} der Straßenseiten sind erfasst. Alle Zahlen gelten für diesen Teil, insgesamt gibt es mehr Stellplätze.`
   showTiles('tiles', [
     [
       `Stellplätze am Straßenrand${enough ? '' : ', bisher erfasst'}`,
@@ -300,7 +300,7 @@ async function start() {
     region.open_cells ? 'Noch nicht vollständig berechnet, Zahlen vorläufig. ' : '',
     element('a', { href: mapLink(region.place), textContent: 'Auf der Karte ansehen' }),
     ' · ',
-    element('a', { href: './#berechnung', textContent: 'So wird gerechnet' }),
+    element('a', { href: './#berechnung', textContent: 'Berechnung' }),
   )
   $('content').hidden = false
   showSummary(region)

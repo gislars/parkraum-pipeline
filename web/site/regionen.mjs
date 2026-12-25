@@ -56,7 +56,7 @@ try {
   const { regions } = await loadRegions()
   const osm = regions.find((region) => region.osm_timestamp)?.osm_timestamp
   $('summary').textContent = regions.length
-    ? `Wähle eine Region, um ihre Zahlen zu sehen.${osm ? ` Stand: ${new Date(osm).toLocaleDateString('de-DE')}.` : ''}`
+    ? `Ein Klick auf eine Region öffnet ihre Statistik.${osm ? ` Stand: ${new Date(osm).toLocaleDateString('de-DE')}.` : ''}`
     : 'Noch keine Region angelegt.'
   showTable($('head'), $('rows'), COLUMNS, regions, row)
   // Ohne Karte bleibt die Tabelle.

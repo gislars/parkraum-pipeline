@@ -409,7 +409,7 @@ function showNumbers() {
     $('total').textContent = number(place.capacity)
     $('note').textContent =
       place.is_comparable === false
-        ? `Bisher erfasst. Tatsächlich gibt es mehr: Erst ${coverage(place.coverage_percent)} der Straßenseiten sind in OpenStreetMap eingetragen.`
+        ? `Nur ${coverage(place.coverage_percent)} der Straßenseiten sind erfasst, insgesamt gibt es mehr Stellplätze.`
         : `Am Straßenrand, ${coverage(place.coverage_percent)} der Straßenseiten sind erfasst.`
   } else {
     $('total').textContent = sums ? number(shown.reduce((sum, key) => sum + sums[key], 0)) : '–'

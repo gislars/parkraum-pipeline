@@ -9,7 +9,7 @@
     location.replace(`karte.html${location.search}${location.hash}`)
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parkraum – Wie viel Platz ist am Straßenrand fürs Parken da?</title>
+<title>Parkraum – Parkplätze am Straßenrand</title>
 <meta name="description" content="Offene Daten zum Parken am Straßenrand, berechnet aus OpenStreetMap.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -18,39 +18,30 @@
 <main>
   <header>
     <nav aria-label="Seiten"><a href="./" aria-current="page">Parkraum</a> <a href="regionen.html">Regionen</a> <a href="karte.html">Karte</a></nav>
-    <h1>Wie viel Platz ist am Straßenrand fürs Parken da?</h1>
-    <p>Parkraum berechnet aus OpenStreetMap, wo am Straßenrand geparkt werden kann und wie viele Autos dort Platz haben. Offene Daten für alle, die Straßen neu aufteilen wollen.</p>
+    <h1>Parkplätze am Straßenrand</h1>
+    <p>Parkraum berechnet aus OpenStreetMap, wo am Straßenrand geparkt werden kann und wie viele Autos dort Platz haben. Die Daten sind frei nutzbar, zum Beispiel für Diskussionen über die Aufteilung von Straßen.</p>
     <p class="actions"><a class="button" href="regionen.html">Region auswählen</a> <a class="button plain" href="karte.html">Karte öffnen</a></p>
   </header>
   <section id="berechnung">
-    <h2>So wird gerechnet</h2>
-    <p>Wir messen, wo am Straßenrand geparkt werden darf, ziehen alles ab, was frei bleiben muss, und zählen, wie viele Autos auf den Rest passen.</p>
+    <h2>Berechnung</h2>
     <ol>
-      <li><b>Nachsehen, wo geparkt wird.</b> In OpenStreetMap steht für viele Straßenseiten, ob und wie dort geparkt wird.</li>
-      <li><b>Abziehen, was frei bleiben muss:</b> Kreuzungen, Zufahrten, Zebrastreifen, Ampeln, Haltestellen und eingetragene Hindernisse.</li>
-      <li><b>Autos zählen.</b> Ein längs geparktes Auto braucht mit Abstand 5,2 m Bordstein, ein quer geparktes 2,5 m. Steht in OpenStreetMap schon eine Anzahl, gilt diese.</li>
-      <li><b>Regeln zuordnen:</b> kostenlos, mit Parkschein oder nur für Bewohner.</li>
-      <li><b>Zusammenzählen</b> für jede Region, jeden Bezirk und jeden Stadtteil.</li>
+      <li>In OpenStreetMap ist für viele Straßenseiten eingetragen, ob und wie dort geparkt wird.</li>
+      <li>Davon werden zum Beispiel Kreuzungen, Zufahrten, Zebrastreifen, Haltestellen und eingetragene Hindernisse abgezogen.</li>
+      <li>Auf dem Rest wird gezählt, wie viele Autos hineinpassen. Für ein längs geparktes Auto werden 5,2 m Bordstein gerechnet, für ein quer geparktes 2,5 m. Ist in OpenStreetMap eine Anzahl eingetragen, wird sie übernommen.</li>
+      <li>Zum Schluss werden die Stellplätze je Region, Bezirk und Stadtteil zusammengezählt.</li>
     </ol>
     <figure>
       <div class="scroll" tabindex="0" role="group" aria-label="Rechenbeispiel als Bild">
         <img src="rechenbeispiel.svg" width="920" height="300" loading="lazy" alt="Straßenseite von 100 m: Zwei Querstraßen, eine Zufahrt und ein Baum bleiben frei. Auf den drei Abschnitten dazwischen stehen 5, 5 und 3 Autos.">
       </div>
-      <figcaption>Ein Beispiel: Von 100 m Straßenseite bleiben 72 m zum Parken. Darauf passen 13 Autos, ohne die Abzüge wären es 19.</figcaption>
+      <figcaption>Beispiel: Von 100 m Straßenseite bleiben 72 m übrig. Dort passen 13 Autos hin, ohne die Abzüge wären es 19.</figcaption>
     </figure>
-    <p><a href="https://github.com/gislars/parkraum-pipeline/blob/main/docs/methodik.md">Alle Maße und Regeln im Einzelnen</a></p>
-  </section>
-  <section>
-    <h2>Gut zu wissen</h2>
-    <ul class="points">
-      <li><b>Gezählt wird der Platz,</b> nicht ob er gerade frei ist.</li>
-      <li><b>Die meisten Zahlen sind berechnet:</b> aus der Länge der Parkstreifen, nicht vor Ort gezählt.</li>
-      <li><b>Vielerorts fehlen noch Daten.</b> Dort gibt es mehr Stellplätze als angezeigt. Freiwillige tragen sie in OpenStreetMap ein, <a href="https://wiki.openstreetmap.org/wiki/DE:Key:parking:both">du kannst mitmachen</a>.</li>
-    </ul>
+    <p>Ob ein Stellplatz gerade frei ist, geht aus den Daten nicht hervor. In vielen Städten ist das Parken erst zum Teil eingetragen, dort sind die Zahlen zu niedrig. Eintragen kann es jeder, eine <a href="https://wiki.openstreetmap.org/wiki/DE:Key:parking:both">Anleitung</a> steht im OpenStreetMap-Wiki.</p>
+    <p><a href="https://github.com/gislars/parkraum-pipeline/blob/main/docs/methodik.md">Ausführliche Beschreibung der Berechnung</a></p>
   </section>
   <section id="daten">
     <h2>Daten nutzen</h2>
-    <p>Dateien zum Herunterladen stehen auf der Seite jeder <a href="regionen.html">Region</a>. Für eigene Anwendungen gibt es eine <a href="api/api.html">API</a>, auch für QGIS, und <a href="tiles/">Vektorkacheln</a>. Bitte nenne als Quelle „© OpenStreetMap-Mitwirkende, ODbL“.</p>
+    <p>Dateien zum Herunterladen stehen auf der Seite jeder <a href="regionen.html">Region</a>. Für eigene Anwendungen gibt es eine <a href="api/api.html">API</a>, auch für QGIS, und <a href="tiles/">Vektorkacheln</a>. Als Quelle bitte „© OpenStreetMap-Mitwirkende, ODbL“ angeben.</p>
   </section>
   <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a></footer>
 </main>

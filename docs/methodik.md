@@ -1,17 +1,17 @@
-# Methodik: So entstehen die Parkraumdaten
+# Methodik
 
 Dieser Bericht erklärt, wie aus OpenStreetMap-Daten Stellplätze werden, welche Annahmen darin stecken und wie
 genau das Ergebnis ist. Er richtet sich an alle, die mit den Daten arbeiten. Programmierkenntnisse sind nicht nötig.
 
-## Das Wichtigste in Kürze
+## Zusammenfassung
 
-- **Grundlage ist OpenStreetMap (OSM).** Gezählt wird nur, was Freiwillige dort zum Parken eingetragen haben. Wo
-  nichts eingetragen ist, fehlen auch Stellplätze im Ergebnis.
-- **Die Zahl der Stellplätze ist meist berechnet, nicht vor Ort gezählt.** Vom Parkstreifen werden alle Stellen
-  abgezogen, an denen nicht geparkt werden kann. Auf dem Rest wird gezählt, wie viele Fahrzeuge hineinpassen.
-- **Ist in OSM eine Anzahl eingetragen, gilt diese.**
-- **Gezählt wird Platz, nicht Belegung.** Ob ein Stellplatz gerade frei ist, sagen die Daten nicht.
-- **Straßenrand und Parkplätze abseits der Straße sind getrennt.** Die Zahlen am Straßenrand sind deutlich genauer.
+- Grundlage ist OpenStreetMap (OSM). Gezählt wird, was Freiwillige dort zum Parken eingetragen haben. Wo nichts
+  eingetragen ist, fehlen auch Stellplätze im Ergebnis.
+- Die Zahl der Stellplätze ist meist berechnet. Vom Parkstreifen werden alle Stellen abgezogen, an denen nicht geparkt
+  werden kann. Auf dem Rest wird gezählt, wie viele Fahrzeuge hineinpassen.
+- Ist in OSM eine Anzahl eingetragen, wird sie übernommen.
+- Ob ein Stellplatz gerade frei ist, geht aus den Daten nicht hervor.
+- Parkplätze abseits der Straße werden getrennt ausgewiesen. Die Zahlen am Straßenrand sind deutlich genauer.
 
 ## Überblick
 
@@ -44,7 +44,7 @@ Fahrbahn geparkt wird. Dazwischen liegen eine Grundstückszufahrt und ein Baum, 
 Die 72 m bestehen aus drei Abschnitten von 27,5 m, 26,5 m und 18 m. Darauf passen 5, 5 und 3 Fahrzeuge, zusammen
 **13 Stellplätze**. Ohne die Abzüge wären es 19.
 
-## Schritt für Schritt
+## Die Schritte im Einzelnen
 
 ### 1. Angaben aus OpenStreetMap lesen
 
@@ -248,7 +248,7 @@ Beide Vergleiche gelten für frühere Fassungen der Berechnung nach demselben Gr
 | Parkhäuser, Berlin | berechnete Zahl 13 % zu niedrig |
 | Tiefgaragen, Berlin | berechnete Zahl 25 % zu niedrig, nur 19 Vergleichsfälle |
 
-Zur Einordnung, Berlin im Dezember 2026: Für 98 % der Straßenseiten liegen Angaben zum Parken vor. Abseits der Straße
+In Berlin liegen im Dezember 2026 für 98 % der Straßenseiten Angaben zum Parken vor. Abseits der Straße
 sind 85 % der Stellplätze berechnet und nur 15 % öffentlich zugänglich.
 
 ### Was die Zahl zu hoch oder zu niedrig macht
@@ -265,17 +265,16 @@ Bordstein etwas daneben, und an Einmündungen ändert sich die freigehaltene Lä
 
 ## Hinweise zum Verwenden
 
-- **Erfassung mit angeben:** Eine Stellplatzzahl nie ohne `coverage_percent` weitergeben. Wo wenig erfasst ist, ist auch
-  die Zahl klein.
-- **Nicht doppelt zählen:** `api.parking_area` zeigt nur die Form von Parkflächen, ihre Stellplätze stecken schon in
-  `api.segment`.
-- **Straße und Parkplätze getrennt nennen:** Die Zahlen aus `api.parking_lot` sind meist berechnet und oft privat. Vor dem
-  Summieren nach `capacity_source` und `access_type` filtern.
-- **Uneingeschränkte Stellplätze:** Wer nur diese sucht, filtert nach leeren `restrictions` und, je nach Frage,
+- Eine Stellplatzzahl nur zusammen mit `coverage_percent` weitergeben. Wo wenig erfasst ist, ist auch die Zahl klein.
+- `api.parking_area` zeigt nur die Form von Parkflächen. Ihre Stellplätze stecken schon in `api.segment` und dürfen nicht
+  noch einmal gezählt werden.
+- Stellplätze am Straßenrand und auf Parkplätzen getrennt nennen. Die Zahlen aus `api.parking_lot` sind meist berechnet
+  und oft privat. Vor dem Summieren nach `capacity_source` und `access_type` filtern.
+- Wer nur Stellplätze ohne Einschränkung sucht, filtert nach leeren `restrictions` und, je nach Frage,
   `restrictions_temporary`.
-- **Datenstand nennen:** OSM ändert sich laufend. Der Stand steht in jeder exportierten Datei oder in der beiliegenden
+- OSM ändert sich laufend, deshalb den Datenstand nennen. Er steht in jeder exportierten Datei oder in der beiliegenden
   `QUELLE.txt`.
-- **Quelle nennen:** „© OpenStreetMap-Mitwirkende, ODbL“.
+- Als Quelle „© OpenStreetMap-Mitwirkende, ODbL“ angeben.
 
 Fehler lassen sich am besten direkt in [OpenStreetMap](https://www.openstreetmap.org) beheben, sie verschwinden dann mit der
 nächsten Aktualisierung. Auffällige Einträge sammelt `api.tag_issue`.
