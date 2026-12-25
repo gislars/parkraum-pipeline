@@ -39,7 +39,7 @@ done
 buffers=$(for name in amenity_parking_points amenity_parking_poly driveways highways kerb_intersections \
     obstacle pedestrian_crossings pt_bus pt_tram ramps; do printf ',processing.buffer_%s' "$name"; done)
 tile=15/17606/10752.pbf
-for path in / /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /region.mjs /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
+for path in / /karte.html /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /region.mjs /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
     "/processing.parking_segments,processing.parking_segments_label/$tile" "/processing.parking_poly/$tile" \
     "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" /tiles/ \
     /api/api.html "/api/collections/api.segment/items.json?limit=1" \

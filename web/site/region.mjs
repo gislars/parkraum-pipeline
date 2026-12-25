@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, coverage, details, element, fileLinks, getJson, items, loadRegions,
+  $, GERMAN, MANAGEMENT, NONE, attribution, background, boundsOf, coverage, coverageCell, details, element, fileLinks, getJson, items, loadRegions,
   number, share, showTable,
 } from './common.mjs'
 
@@ -18,99 +18,64 @@ const BLUES = ['#cfe1f5', '#9cc3ea', '#5f9bd6', '#2a69ad', '#0c3a70']
 const METRICS = {
   coverage_percent: { label: 'Anteil erfasst', unit: ' %', digits: 1, steps: [25, 50, 75, 90] },
   per_kerb_km: { label: 'Stellplätze je km erfasster Straßenseite', unit: '', steps: [60, 80, 100, 120] },
-  density: { label: 'Stellplätze je km² Gebietsfläche', unit: '', steps: [500, 1000, 2000, 3000] },
   free_percent: { label: 'Anteil kostenlos, soweit bekannt', unit: ' %', steps: [25, 50, 75, 90] },
-  unknown_percent: { label: 'Anteil ohne eindeutige Bewirtschaftung', unit: ' %', steps: [5, 10, 20, 40] },
   on_kerb_percent: { label: 'Anteil ganz oder halb auf dem Gehweg', unit: ' %', steps: [5, 10, 20, 40] },
 }
 const COLUMNS = [
   { key: 'label', title: 'Gebiet' },
   { key: 'coverage_percent', title: 'erfasst', numeric: true },
   { key: 'capacity', title: 'Stellplätze', numeric: true },
-  { key: 'per_kerb_km', title: 'je km Straßenseite**', numeric: true },
-  { key: 'density', title: 'je km²', numeric: true },
-  { key: 'free_percent', title: 'kostenlos*', numeric: true },
-  { key: 'unknown_percent', title: 'Bewirtschaftung unklar', numeric: true },
-  { key: 'on_kerb_percent', title: 'ganz oder halb auf dem Gehweg', numeric: true },
-  { key: 'lot_capacity', title: 'abseits der Straße', numeric: true },
+  { key: 'per_kerb_km', title: 'je km erfasster Straßenseite', numeric: true },
+  { key: 'on_kerb_percent', title: 'auf dem Gehweg', numeric: true },
 ]
-const mapLink = (id) => `./?gebiet=${encodeURIComponent(id)}`
+const mapLink = (id) => `karte.html?gebiet=${encodeURIComponent(id)}`
 // Den Anteil erfasster Straßenseiten zeigt die Karte immer, alles andere nur bei genug Daten.
 const hides = (key) => key !== 'coverage_percent'
 const missing = (value) => value === undefined || Number.isNaN(value)
 const show = (value, unit = '', digits = 0) => (missing(value) ? '–' : `${number(value, digits)}${unit}`)
 
-const withShares = (row) => ({
+const withShares = (row) => ({ ...withCoverage(row), ...(row.is_comparable === false ? {} : shares(row)) })
+const withCoverage = (row) => ({
   ...row,
   label: row.label ?? row.name,
   coverage_percent: row.coverage_percent ?? undefined,
+})
+/** Nur bei genug Daten, sonst lüden die Werte zu falschen Vergleichen ein. */
+const shares = (row) => ({
   // Anders als die Fläche zählt die Straßenseite weder Wald noch Wasser mit.
   per_kerb_km: row.kerb_recorded_km ? row.capacity / row.kerb_recorded_km : undefined,
-  density: row.capacity / row.area_km2,
   // Plätze mit unklarer Bewirtschaftung würden den Anteil verfälschen.
   free_percent: (100 * row.capacity_rule_free) / (row.capacity - row.capacity_rule_unknown),
-  unknown_percent: (100 * row.capacity_rule_unknown) / row.capacity,
   on_kerb_percent: (100 * row.capacity_on_kerb) / row.capacity,
 })
 
-const KERB = [
-  ['Parken am Straßenrand', 'kerb_parking_km', '#0b5cad'],
-  ['Parken auf eigenen Flächen', 'kerb_separate_km', '#7fb2e5'],
-  ['kein Parken', 'kerb_no_parking_km', '#c2410c'],
-  ['nicht erfasst', 'kerb_unknown_km', NONE],
-]
 const SPECIAL = [
   ['Behindertenparkplätze', 'capacity_disabled'],
   ['Ladezonen', 'capacity_loading'],
   ['Laden von Elektroautos', 'capacity_charging'],
   ['Carsharing', 'capacity_car_sharing'],
-  ['nur zeitweise Ladezone', 'capacity_loading_temporary'],
-  ['insgesamt nur zeitweise eingeschränkt', 'capacity_restricted_temporary'],
 ]
 
 /** Balken mit Anteilen und Legende. */
-function showShares(id, values, unit = '') {
+function showShares(id, values) {
   const total = values.reduce((sum, { value }) => sum + value, 0)
-  const parts = values.map((part) => ({ ...part, share: total ? (100 * part.value) / total : 0 }))
+  const parts = values.map((part) => ({ ...part, share: total ? (100 * part.value) / total : 0, percent: share(part.value, total) }))
   $(id).replaceChildren(
-    ...parts.filter(({ value }) => value).map(({ label, color, share }) => {
-      const part = element('i', { title: `${label}: ${number(share, 1)} %` })
+    ...parts.filter(({ value }) => value).map(({ label, color, share, percent }) => {
+      const part = element('i', { title: `${label}: ${percent}` })
       part.style.cssText = `flex-grow: ${share}; background: ${color}`
       return part
     }),
   )
   $(`${id}-legend`).replaceChildren(
-    ...parts.map(({ label, color, value, share }) =>
-      element('li', {}, swatch(color), `${label} `, element('b', { textContent: number(value, unit ? 1 : 0) + unit }), ` (${number(share, 1)} %)`),
+    ...parts.map(({ label, color, value, percent }) =>
+      element('li', {}, swatch(color), `${label} `, element('b', { textContent: percent }), ` (${number(value)})`),
     ),
   )
 }
 
-function showSummary(region) {
-  const tiles = [
-    [
-      'Stellplätze am Straßenrand',
-      number(region.capacity),
-      region.capacity &&
-        `${share(region.capacity_estimated, region.capacity)} aus der Länge geschätzt, ${share(region.capacity_public, region.capacity)} öffentlich zugänglich`,
-    ],
-    ['der Straßenseiten erfasst', coverage(region.coverage_percent)],
-    ['Stellplätze je km erfasster Straßenseite', show(region.per_kerb_km)],
-    ['Stellplätze je km² Gebietsfläche', show(region.density)],
-    ['ganz oder halb auf dem Gehweg', number(region.capacity_on_kerb)],
-    [
-      'Fläche der Stellplätze am Straßenrand',
-      `${number(region.capacity_area_m2 / 1e4)} ha`,
-      `geschätzt, ${number(region.capacity_area_m2 / 1e4 / region.area_km2, 1)} % des Gebiets`,
-    ],
-    [
-      'Stellplätze abseits der Straße',
-      number(region.lot_capacity),
-      region.lot_capacity &&
-        `${share(region.lot_capacity_estimated, region.lot_capacity)} geschätzt, ${share(region.lot_capacity_public, region.lot_capacity)} als öffentlich ausgewiesen`,
-    ],
-  ]
-  $('tiles').replaceChildren(
+function showTiles(id, tiles) {
+  $(id).replaceChildren(
     ...tiles.map(([name, value, note]) =>
       element(
         'div',
@@ -120,14 +85,38 @@ function showSummary(region) {
       ),
     ),
   )
+}
+
+function showSummary(region) {
+  const recorded = coverage(region.coverage_percent)
+  const enough = region.is_comparable !== false
+  $('coverage').className = enough ? 'muted' : 'warning'
+  $('coverage').textContent = enough
+    ? `${recorded} der Straßenseiten sind erfasst.`
+    : `Erst ${recorded} der Straßenseiten sind erfasst. Tatsächlich gibt es mehr Stellplätze, alle Zahlen gelten nur für den erfassten Teil.`
+  showTiles('tiles', [
+    [
+      `Stellplätze am Straßenrand${enough ? '' : ', bisher erfasst'}`,
+      number(region.capacity),
+      region.capacity && `${share(region.capacity_estimated, region.capacity)} geschätzt`,
+    ],
+    ['Platzbedarf dieser Stellplätze', `${number(region.capacity_area_m2 / 1e4)} ha`, 'geschätzt'],
+    [
+      'davon ganz oder halb auf dem Gehweg',
+      share(region.capacity_on_kerb, region.capacity),
+      region.capacity && `${number(region.capacity_on_kerb)} Stellplätze, ohne Falschparker`,
+    ],
+  ])
   showShares(
     'management',
     Object.entries(MANAGEMENT.values).map(([key, [label, color]]) => ({ label, color, value: region[MANAGEMENT.columns[key]] })),
   )
-  showShares('kerb', KERB.map(([label, key, color]) => ({ label, color, value: region[key] })), ' km')
   $('special').replaceChildren(
     ...SPECIAL.map(([label, key]) => element('li', {}, `${label} `, element('b', { textContent: number(region[key]) }))),
   )
+  $('lots').textContent = region.lot_capacity
+    ? `Dazu kommen ${number(region.lot_capacity)} Stellplätze abseits der Straße, etwa auf Parkplätzen und in Garagen. ${share(region.lot_capacity_estimated, region.lot_capacity)} davon sind geschätzt.`
+    : ''
 }
 
 const swatch = (color) => {
@@ -136,25 +125,17 @@ const swatch = (color) => {
   return node
 }
 
-function row(area) {
+function row(area, derived) {
   const cell = (key, unit) => element('td', { className: 'number', textContent: show(area[key], unit) })
-  const meter = element('td', { className: 'number meter', textContent: coverage(area.coverage_percent) })
-  meter.style.setProperty('--share', `${area.coverage_percent ?? 0}%`)
   const name = element('td', {}, element('a', { href: mapLink(area.id), textContent: area.name, title: 'Auf der Karte zeigen' }))
   if (area.open_cells) name.append(element('small', { textContent: 'Zahlen vorläufig' }))
-  if (area.is_comparable === false) name.append(element('small', { textContent: 'zu wenig erfasst für Vergleiche' }))
   return element(
     'tr',
     {},
     name,
-    meter,
+    coverageCell(area.coverage_percent),
     cell('capacity'),
-    cell('per_kerb_km'),
-    cell('density'),
-    cell('free_percent', ' %'),
-    cell('unknown_percent', ' %'),
-    cell('on_kerb_percent', ' %'),
-    cell('lot_capacity'),
+    ...(derived ? [cell('per_kerb_km'), cell('on_kerb_percent', ' %')] : []),
   )
 }
 
@@ -198,6 +179,12 @@ async function loadShapes(areas) {
     })
 }
 
+/** Tabelle und Kennzahlen bleiben stehen, wenn nur die Karte scheitert. */
+function mapFailed(error) {
+  console.error(error)
+  $('map-note').hidden = false
+}
+
 function showAreas(levels, region) {
   for (const [level, areas] of levels) $('level').add(new Option(`${LEVELS[level] ?? `Ebene ${level}`} (${areas.length})`, level))
   for (const [key, { label }] of Object.entries(METRICS)) $('metric').add(new Option(label, key))
@@ -224,23 +211,29 @@ function showAreas(levels, region) {
   const loaded = new Promise((resolve) => map.once('style.load', resolve))
 
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false })
-  map.on('mousemove', 'area', ({ features, lngLat }) => {
+  function areaDetails(area, ...more) {
     const key = $('metric').value
     const { label, unit, digits } = METRICS[key]
-    const { name, is_comparable: comparable, coverage_percent: recorded, [key]: value } = features[0].properties
+    const { name, is_comparable: comparable, coverage_percent: recorded, [key]: value } = area
     const rows = [[label, show(value, unit, digits)]]
     if (hides(key)) rows.push(['erfasst', `${coverage(recorded)}${comparable ? '' : ', zu wenig für Vergleiche'}`])
+    return details(name, rows, ...more)
+  }
+  // Angetippt bleibt das Fenster offen, auf dem Handy gibt es kein Darüberfahren.
+  const chosen = new maplibregl.Popup()
+  map.on('mousemove', 'area', ({ features, lngLat }) => {
     map.getCanvas().style.cursor = 'pointer'
-    popup
-      .setLngLat(lngLat)
-      .setDOMContent(details(name, rows))
-      .addTo(map)
+    if (!chosen.isOpen()) popup.setLngLat(lngLat).setDOMContent(areaDetails(features[0].properties)).addTo(map)
   })
   map.on('mouseleave', 'area', () => {
     map.getCanvas().style.cursor = ''
     popup.remove()
   })
-  map.on('click', 'area', ({ features }) => location.assign(mapLink(features[0].properties.id)))
+  map.on('click', 'area', ({ features, lngLat }) => {
+    popup.remove()
+    const link = element('a', { href: mapLink(features[0].properties.id), textContent: 'Auf der Karte ansehen' })
+    chosen.setLngLat(lngLat).setDOMContent(areaDetails(features[0].properties, link)).addTo(map)
+  })
 
   async function paint() {
     const key = $('metric').value
@@ -265,49 +258,62 @@ function showAreas(levels, region) {
 
   async function choose() {
     const level = $('level').value
-    showTable($('head'), $('rows'), COLUMNS, levels.get(level), row)
+    chosen.remove()
+    // Ohne ein Gebiet mit genug Daten gibt es außer der Erfassung nichts zu vergleichen.
+    const derived = levels.get(level).some((area) => area.is_comparable !== false)
+    $('metrics').hidden = !derived
+    if (!derived && hides($('metric').value)) {
+      $('metric').value = 'coverage_percent'
+      paint()
+    }
+    showTable($('head'), $('rows'), derived ? COLUMNS : COLUMNS.slice(0, 3), levels.get(level), (area) => row(area, derived))
     const features = await loadShapes(levels.get(level))
     await loaded
     // Inzwischen kann eine andere Ebene gewählt sein.
     if ($('level').value === level) map.getSource('area').setData({ type: 'FeatureCollection', features })
   }
   $('metric').addEventListener('change', paint)
-  $('level').addEventListener('change', () => choose().catch(console.error))
+  $('level').addEventListener('change', () => choose().catch(mapFailed))
   paint()
   return choose()
 }
 
 async function start() {
   const wanted = new URLSearchParams(location.search).get('name')
-  const { regions, statistics } = await loadRegions()
+  const { regions, statistics } = await loadRegions({ areas: true })
   const found = regions.find(({ name }) => name === wanted)
   if (!found) {
-    $('summary').textContent = 'Diese Region gibt es nicht. Oben unter „Alle Regionen“ stehen alle vorhandenen.'
+    $('summary').textContent = 'Diese Region gibt es nicht. Oben unter „Regionen“ stehen alle vorhandenen.'
     return
   }
-  document.title = `${found.label} – Parkraum-Daten`
+  document.title = `${found.label} – Parkraum`
   $('title').textContent = `Parken in ${found.label}`
   if (found.calculated_at === undefined) {
     $('summary').textContent = 'Für diese Region gibt es noch keine Zahlen.'
     return
   }
   const region = withShares(found)
-  const date = new Date(region.calculated_at).toLocaleDateString('de-DE')
   const osmDate = region.osm_timestamp && new Date(region.osm_timestamp).toLocaleDateString('de-DE')
   $('summary').replaceChildren(
-    `Berechnet am ${date}${osmDate ? ` aus OSM-Daten vom ${osmDate}` : ''}${region.open_cells ? ', noch nicht vollständig, Zahlen vorläufig' : ''}. `,
+    osmDate ? `Stand: ${osmDate}. ` : '',
+    region.open_cells ? 'Noch nicht vollständig berechnet, Zahlen vorläufig. ' : '',
     element('a', { href: mapLink(region.place), textContent: 'Auf der Karte ansehen' }),
   )
   $('content').hidden = false
   showSummary(region)
   if (region.hasFiles) $('files').replaceChildren(fileLinks(region.name))
   else $('files').textContent = 'Noch keine Dateien vorhanden.'
-  $('api').href = `${items('statistics')}?id=${encodeURIComponent(region.place)}`
   const levels = groupAreas(statistics.map(withShares), { ...region, id: region.place })
-  if (levels.size) await showAreas(levels, region)
+  if (levels.size) {
+    try {
+      await showAreas(levels, region)
+    } catch (error) {
+      mapFailed(error)
+    }
+  }
 }
 
 start().catch((error) => {
   console.error(error)
-  $('summary').textContent = `Die API unter ${base}api/ antwortet gerade nicht.`
+  $('summary').textContent = 'Die Zahlen lassen sich gerade nicht laden. Bitte später noch einmal versuchen.'
 })

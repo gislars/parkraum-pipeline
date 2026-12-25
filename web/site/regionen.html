@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Regionen – Parkraum-Daten</title>
+<title>Regionen – Parkraum</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
@@ -11,7 +11,7 @@
 <body class="overview">
 <main>
   <header>
-    <nav><a href="./">Karte</a> <b>Alle Regionen</b></nav>
+    <nav aria-label="Seiten"><a href="./">Parkraum</a> <a href="regionen.html" aria-current="page">Regionen</a> <a href="karte.html">Karte</a></nav>
     <h1>Regionen</h1>
     <p id="summary" aria-live="polite">Wird geladen …</p>
   </header>
@@ -22,8 +22,8 @@
       <tbody id="rows"></tbody>
     </table>
   </div>
-  <p class="muted">Stellplätze am Straßenrand, meist aus der Länge der Parkstreifen geschätzt. Ist wenig erfasst, ist auch die Zahl zu klein: Regionen nur zusammen mit dem Anteil „erfasst“ vergleichen.</p>
-  <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a></footer>
+  <p class="muted">„Erfasst“ heißt: Für so viele Straßenseiten steht in OpenStreetMap, ob dort geparkt wird. Wo wenig erfasst ist, gibt es mehr Stellplätze als angezeigt. Solche Regionen nicht miteinander vergleichen.</p>
+  <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a> · <a href="./#daten">Daten nutzen</a></footer>
 </main>
 <script type="module" src="regionen.mjs"></script>
 </body>
