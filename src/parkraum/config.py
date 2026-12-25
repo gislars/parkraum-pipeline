@@ -11,11 +11,47 @@ from parkraum.errors import ParkraumError
 DEFAULT_PARAMETERS = Path(str(files("parkraum") / "parameters.toml"))
 
 GENERAL_KEYS = (
-    "srid",
     "min_segment_m",
     "junction_clearance_m",
     "junction_reach_m",
     "min_driveway_radius_m",
+    "area_reach_m",
+    "point_reach_m",
+    "double_row_depth",
+    "stop_clearance_m",
+    "stop_reach_m",
+    "platform_kerb_m",
+    "obstacle_reach_m",
+    "facility_reach_m",
+    "obstacle_margin_m",
+    "stand_width_m",
+    "stand_capacity",
+    "max_stands",
+    "min_lane_m",
+    "car_sharing_reach_m",
+    "charging_reach_m",
+    "charging_capacity",
+    "charging_max_capacity",
+    "lot_road_m",
+    "lot_small_m2",
+    "lot_medium_m2",
+    "lot_mapped_share",
+    "lot_overlap_share",
+    "statistics_min_cover",
+    "statistics_min_coverage",
+    "label_offset_m",
+    "context_m",
+)
+ORIENTATIONS = ("parallel", "diagonal", "perpendicular")
+LOT_KINDS = (
+    "surface_small",
+    "surface_medium",
+    "surface_large",
+    "rooftop",
+    "multi_storey",
+    "underground",
+    "garage",
+    "carport",
 )
 VEHICLE_KEYS = ("spacing_m", "footprint_m", "angle_deg")
 
@@ -28,6 +64,11 @@ class Parameters:
     road_widths: dict[str, float]
     vehicles: dict[str, tuple[float, ...]]
     crossing_radii: dict[str, float]
+    obstacle_radii: dict[str, float]
+    strip_widths: dict[str, float]
+    carriageway_shares: dict[str, float]
+    lot_spaces: dict[str, float]
+    disabled_spaces: dict[str, float]
 
 
 def load_parameters(path: Path = DEFAULT_PARAMETERS) -> Parameters:
@@ -39,22 +80,37 @@ def load_parameters(path: Path = DEFAULT_PARAMETERS) -> Parameters:
     except tomllib.TOMLDecodeError as error:
         raise ParkraumError(f"Parameterdatei {path} ist kein gültiges TOML: {error}") from error
 
-    widths = _table(data, "road_width_m")
-    if "default" not in widths:
-        raise ParkraumError("Parameter fehlt: road_width_m.default")
+    widths = _named_numbers(data, "road_width_m")
+    obstacle_radii = _named_numbers(data, "obstacle_radius_m")
+    for section, values in (("road_width_m", widths), ("obstacle_radius_m", obstacle_radii)):
+        if "default" not in values:
+            raise ParkraumError(f"Parameter fehlt: {section}.default")
     vehicles = {
         name: _numbers(_table(_table(data, "vehicle"), name), VEHICLE_KEYS, f"vehicle.{name}")
         for name in _table(data, "vehicle")
     }
-    radii = _table(data, "crossing_radius_m")
     return Parameters(
         general=_numbers(_table(data, "general"), GENERAL_KEYS, "general"),
-        road_widths=dict(zip(widths, _numbers(widths, tuple(widths), "road_width_m"), strict=True)),
+        road_widths=widths,
         vehicles=vehicles,
-        crossing_radii=dict(
-            zip(radii, _numbers(radii, tuple(radii), "crossing_radius_m"), strict=True)
-        ),
+        crossing_radii=_named_numbers(data, "crossing_radius_m"),
+        obstacle_radii=obstacle_radii,
+        strip_widths=_named_numbers(data, "strip_width_m"),
+        carriageway_shares=_named_numbers(data, "carriageway_share"),
+        lot_spaces=_required_numbers(data, "lot_space_m2", LOT_KINDS),
+        disabled_spaces=_required_numbers(data, "disabled_space_m", ORIENTATIONS),
     )
+
+
+def _named_numbers(data: dict[str, Any], section: str) -> dict[str, float]:
+    table = _table(data, section)
+    return dict(zip(table, _numbers(table, tuple(table), section), strict=True))
+
+
+def _required_numbers(
+    data: dict[str, Any], section: str, keys: tuple[str, ...]
+) -> dict[str, float]:
+    return dict(zip(keys, _numbers(_table(data, section), keys, section), strict=True))
 
 
 def _table(data: dict[str, Any], name: str) -> dict[str, Any]:

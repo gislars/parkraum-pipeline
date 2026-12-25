@@ -1,0 +1,457 @@
+-- Alle Parkstreifen vor dem Ausstanzen: entlang der Straßenlinie oder aus einer
+-- separat erfassten Parkfläche. Ab hier werden beide gleich behandelt (ADR 0009).
+create table parking_area as
+select
+    i.area_key,
+    a.osm_type,
+    a.osm_id,
+    a.osm_type = 'N' as is_point,
+    i.cell_x,
+    i.cell_y,
+    i.is_output,
+    a.position,
+    a.location,
+    a.orientation,
+    a.capacity,
+    a.restrictions || a.restrictions_temporary
+    && array['disabled', 'disabled_private'] as is_for_disabled,
+    a.disabled,
+    a.fee,
+    a.fee_conditional,
+    a.access,
+    a.zone,
+    a.maxstay,
+    a.restriction,
+    a.restriction_conditional,
+    a.access_conditional,
+    a.maxstay_conditional,
+    a.management,
+    a.restrictions,
+    a.restrictions_temporary,
+    a.access_type,
+    -- Private Flächen und Taxistände belegen Platz, zählen aber nicht als Parkraum.
+    a.access is distinct from 'private' and not a.is_taxi_rank as is_counted,
+    st_transform(a.geom, p.srid) as geom_local
+from input_area as i
+inner join osm.parking_area as a on i.osm_type = a.osm_type and i.osm_id = a.osm_id
+cross join param as p;
+
+alter table parking_area add primary key (area_key);
+create index on parking_area using gist (geom_local);
+analyze parking_area;
+
+-- An welchem Bordstein es hinter dem Ende eines Ways geradeaus weitergeht.
+create table kerb_link as
+with way_end as (
+    select
+        r.way_id,
+        e.is_start,
+        e.geom,
+        e.inward
+    from road as r
+    cross join lateral (
+        values
+            (true, st_startpoint(r.geom), st_azimuth(st_pointn(r.geom, 1), st_pointn(r.geom, 2))),
+            (false, st_endpoint(r.geom), st_azimuth(st_pointn(r.geom, -1), st_pointn(r.geom, -2)))
+    ) as e (is_start, geom, inward)
+)
+
+select distinct on (own.id, o.is_start)
+    own.id as kerb_line_id,
+    o.is_start as leaves_at_start,
+    following.id as next_id,
+    f.is_start as enters_at_start
+from way_end as o
+inner join way_end as f on o.geom = f.geom and o.way_id != f.way_id
+inner join kerb_line as own on o.way_id = own.way_id
+inner join kerb_line as following
+    on
+        f.way_id = following.way_id
+        -- Treffen zwei Anfänge oder zwei Enden zusammen, tauschen links und rechts.
+        and (own.side = following.side) = (o.is_start != f.is_start)
+where cos(o.inward - f.inward) < -0.7
+order by own.id, o.is_start, cos(o.inward - f.inward), following.id;
+
+create index on kerb_link (kerb_line_id);
+analyze kerb_link;
+
+-- Wo sich zwei Bordsteine gegenseitig fortsetzen. An einer Gabelung ist das nur der
+-- geradeste Ast.
+create table kerb_through as
+select
+    l.kerb_line_id,
+    l.leaves_at_start,
+    l.next_id,
+    l.enters_at_start
+from kerb_link as l
+inner join kerb_link as back
+    on
+        l.next_id = back.kerb_line_id
+        and l.enters_at_start = back.leaves_at_start
+        and l.kerb_line_id = back.next_id
+        and l.leaves_at_start = back.enters_at_start;
+
+create index on kerb_through (kerb_line_id);
+analyze kerb_through;
+
+-- Nächster Bordstein je Fläche. Auf dem Mittelstreifen zusätzlich der gegenüber,
+-- falls dort zwei Reihen liegen.
+create table area_anchor as
+select
+    a.area_key,
+    1 as row_no,
+    near.id as kerb_line_id
+from parking_area as a
+cross join param as p
+cross join lateral (
+    select k.id
+    from kerb_line as k
+    where
+        st_dwithin(
+            k.geom, a.geom_local, case when a.is_point then p.point_reach_m else p.area_reach_m end
+        )
+    order by st_distance(k.geom, st_centroid(a.geom_local)), k.id
+    limit 1
+) as near;
+
+insert into area_anchor (area_key, row_no, kerb_line_id)
+select
+    a.area_key,
+    2,
+    opposite.id
+from area_anchor as n
+inner join parking_area as a on n.area_key = a.area_key
+inner join kerb_line as own on n.kerb_line_id = own.id
+cross join param as p
+cross join lateral st_centroid(a.geom_local) as center (geom)
+cross join
+    lateral (
+        select k.id
+        from kerb_line as k
+        where
+            st_dwithin(k.geom, a.geom_local, p.area_reach_m)
+            and cos(
+                st_azimuth(center.geom, st_closestpoint(k.geom, center.geom))
+                - st_azimuth(center.geom, st_closestpoint(own.geom, center.geom))
+            ) < -0.7
+        order by st_distance(k.geom, center.geom), k.id
+        limit 1
+    ) as opposite
+where a.location = 'median' and not a.is_point;
+
+-- Abschnitt des Bordsteins neben jeder Fläche. Reicht sie über das Ende eines Ways
+-- hinaus, geht es am anschließenden Way weiter.
+create table area_kerb as
+with recursive chain as (
+    select
+        area_key,
+        row_no,
+        kerb_line_id,
+        0 as place,
+        d.step,
+        d.step = -1 as leaves_at_start,
+        0::double precision as gap
+    from area_anchor
+    cross join (values (1), (-1)) as d (step)
+    where
+        area_key in (
+            select a.area_key from parking_area as a
+            where not a.is_point
+        )
+    union all
+    select
+        c.area_key,
+        c.row_no,
+        l.next_id,
+        c.place + c.step,
+        c.step,
+        not l.enters_at_start,
+        -- So weit liegt die Fläche vom entferntesten Übergang auf dem Weg weg.
+        greatest(
+            c.gap,
+            st_distance(
+                a.geom_local,
+                case when c.leaves_at_start then st_startpoint(r.geom) else st_endpoint(r.geom) end
+            )
+        )
+    from chain as c
+    inner join kerb_link as l
+        on c.kerb_line_id = l.kerb_line_id and c.leaves_at_start = l.leaves_at_start
+    inner join kerb_line as k on l.next_id = k.id
+    inner join kerb_line as own on c.kerb_line_id = own.id
+    inner join road as r on own.way_id = r.way_id
+    inner join parking_area as a on c.area_key = a.area_key
+    cross join param as p
+    where st_dwithin(k.geom, a.geom_local, p.area_reach_m) and abs(c.place) < 10
+),
+
+-- An einem Ring führen beide Richtungen zum selben Bordstein. Es zählt die, deren
+-- Übergang näher an der Fläche liegt.
+member as (
+    select distinct on (c.area_key, c.row_no, c.kerb_line_id)
+        c.area_key,
+        c.row_no,
+        c.kerb_line_id,
+        c.place,
+        c.leaves_at_start = (c.step = 1) as is_reversed,
+        r.geom as road_geom,
+        longest.geom
+    from chain as c
+    inner join kerb_line as k on c.kerb_line_id = k.id
+    inner join road as r on k.way_id = r.way_id
+    cross join
+        lateral (
+            select d.geom
+            from st_dump(k.geom) as d
+            order by st_length(d.geom) desc, d.path
+            limit 1
+        ) as longest
+    where c.place != 0 or c.step = 1
+    order by c.area_key, c.row_no, c.kerb_line_id, c.gap, abs(c.place), c.place
+),
+
+-- Jeder Punkt der Fläche zählt nur für den nächsten Way. Sonst lägen an Knicken
+-- Abschnitte doppelt.
+located as (
+    select distinct on (m.area_key, m.row_no, v.path)
+        m.*,
+        st_linelocatepoint(m.geom, v.geom) as fraction
+    from member as m
+    inner join parking_area as a on m.area_key = a.area_key
+    cross join lateral st_dumppoints(st_segmentize(a.geom_local, 0.5)) as v
+    order by m.area_key, m.row_no, v.path, st_distance(m.road_geom, v.geom), abs(m.place), m.place
+)
+
+select
+    area_key,
+    row_no,
+    kerb_line_id,
+    place,
+    case
+        when is_reversed then st_reverse(st_linesubstring(geom, min(fraction), max(fraction)))
+        else st_linesubstring(geom, min(fraction), max(fraction))
+    end as geom
+from located
+group by area_key, row_no, kerb_line_id, place, is_reversed, geom
+having (max(fraction) - min(fraction)) * st_length(geom) > 0.05;
+
+-- Eine zweite Reihe gibt es nur, wenn der Mittelstreifen tief genug dafür ist.
+delete from area_kerb as ak
+using parking_area as a, param as p, param_strip_width as w
+where
+    ak.row_no = 2
+    and ak.area_key = a.area_key
+    and w.orientation = coalesce(a.orientation, 'parallel')
+    and st_area(a.geom_local) < p.double_row_depth * w.width_m * (
+        select sum(st_length(first_row.geom))
+        from area_kerb as first_row
+        where first_row.area_key = ak.area_key and first_row.row_no = 1
+    );
+
+-- Ein Punkt belegt so viel Bordstein, wie seine Fahrzeuge brauchen. Ohne eigene Angabe
+-- stehen sie wie im Parkstreifen, in dem er liegt (ADR 0016).
+create table point_place as
+select
+    a.area_key,
+    n.kerb_line_id,
+    shape.orientation,
+    longest.geom as kerb_geom,
+    st_length(longest.geom) as kerb_m,
+    st_linelocatepoint(longest.geom, a.geom_local) * st_length(longest.geom) as at_m,
+    least(
+        greatest(coalesce(a.capacity, 1), 1)
+        * case when a.is_for_disabled then d.length_m else v.spacing_m end,
+        st_length(longest.geom)
+    ) as length_m
+from parking_area as a
+inner join area_anchor as n on a.area_key = n.area_key
+inner join kerb_line as k on n.kerb_line_id = k.id
+cross join
+    lateral (select coalesce(a.orientation, k.orientation, 'parallel') as orientation) as shape
+inner join param_vehicle as v on shape.orientation = v.orientation
+inner join param_disabled_space as d on shape.orientation = d.orientation
+cross join
+    lateral (
+        select part.geom
+        from st_dump(k.geom) as part
+        order by st_distance(part.geom, a.geom_local), part.path
+        limit 1
+    ) as longest
+where
+    a.is_point
+    -- Neben einer eingezeichneten Parkfläche ist derselbe Platz gemeint.
+    and not exists (
+        select 1 from area_kerb as ak
+        where
+            ak.kerb_line_id = n.kerb_line_id
+            and st_dwithin(ak.geom, st_closestpoint(longest.geom, a.geom_local), 0.05)
+    );
+
+insert into area_kerb (area_key, row_no, kerb_line_id, place, geom)
+select
+    pp.area_key,
+    1,
+    pp.kerb_line_id,
+    0,
+    st_linesubstring(
+        pp.kerb_geom, f.from_m / pp.kerb_m, least((f.from_m + pp.length_m) / pp.kerb_m, 1)
+    )
+from point_place as pp
+-- Am Ende des Ways rückt der Platz so weit herein, dass er ganz darauf liegt.
+cross join
+    lateral (
+        select greatest(least(pp.at_m - pp.length_m / 2, pp.kerb_m - pp.length_m), 0) as from_m
+    ) as f;
+
+create index on area_kerb (area_key);
+analyze area_kerb;
+
+create table strip as
+with piece as (
+    select
+        ak.area_key,
+        ak.row_no,
+        ak.place,
+        ak.geom,
+        shifted.geom as line,
+        st_linelocatepoint(shifted.geom, st_startpoint(ak.geom)) as start_at,
+        st_linelocatepoint(shifted.geom, st_endpoint(ak.geom)) as end_at
+    from area_kerb as ak
+    inner join area_anchor as n on ak.area_key = n.area_key and ak.row_no = n.row_no
+    inner join kerb_line as own on n.kerb_line_id = own.id
+    inner join kerb_line as k on ak.kerb_line_id = k.id
+    inner join road as r on k.way_id = r.way_id
+    -- Liegt der Bordstein am nächsten Way anders, bleibt der Streifen trotzdem im selben
+    -- Abstand zur Straße. Sonst zählte der seitliche Sprung als Parklänge.
+    left join lateral (
+        select d.geom
+        from
+            st_dump(
+                st_linemerge(st_offsetcurve(r.geom, sign(k.offset_m) * abs(own.offset_m)))
+            ) as d
+        where abs(abs(k.offset_m) - abs(own.offset_m)) > 0.01
+        order by st_length(d.geom) desc, d.path
+        limit 1
+    ) as shifted on true
+),
+
+line as (
+    select
+        area_key,
+        row_no,
+        st_makeline(
+            case
+                when line is null then geom
+                when start_at <= end_at then st_linesubstring(line, start_at, end_at)
+                else st_reverse(st_linesubstring(line, end_at, start_at))
+            end
+            order by place
+        ) as geom
+    from piece
+    group by area_key, row_no
+),
+
+source as (
+    select
+        -- Dauerhaft gleiche Nummern: Way links 0, rechts 1, Fläche 2 und 3 je Reihe,
+        -- Relation 4 und 5, Punkt 6.
+        r.way_id * 8 + (k.side = 'right')::integer as id,
+        r.way_id * 8 + (k.side = 'right')::integer as capacity_group,
+        r.cell_x,
+        r.cell_y,
+        r.is_output,
+        k.id as kerb_line_id,
+        null::bigint as area_key,
+        null::bigint as area_id,
+        null::bigint as node_id,
+        1 as row_no,
+        k.position,
+        k.orientation,
+        -- Bei versetztem Parken ist die Kapazität so erfasst, als stünden beide Seiten voll.
+        case
+            when k.is_staggered then (k.capacity_tagged + (k.side = 'left')::integer) / 2
+            else k.capacity_tagged
+        end as capacity_tagged,
+        k.fee,
+        k.fee_conditional,
+        k.access,
+        k.zone,
+        k.maxstay,
+        k.restriction,
+        k.restriction_conditional,
+        k.access_conditional,
+        k.maxstay_conditional,
+        k.disabled,
+        k.management,
+        k.restrictions,
+        k.restrictions_temporary,
+        k.access_type,
+        k.is_staggered,
+        k.geom
+    from kerb_line as k
+    inner join road as r on k.way_id = r.way_id
+    where k.status = 'parking' and r.is_computed
+    union all
+    select
+        code.base + n.row_no - 1,
+        -- Eine erfasste Kapazität gilt für beide Reihen einer Fläche zusammen.
+        code.base,
+        a.cell_x,
+        a.cell_y,
+        a.is_output,
+        n.kerb_line_id,
+        a.area_key,
+        case a.osm_type when 'W' then a.osm_id when 'R' then -a.osm_id end,
+        case when a.is_point then a.osm_id end,
+        n.row_no,
+        a.position,
+        coalesce(pp.orientation, a.orientation),
+        a.capacity,
+        a.fee,
+        a.fee_conditional,
+        a.access,
+        a.zone,
+        a.maxstay,
+        a.restriction,
+        a.restriction_conditional,
+        a.access_conditional,
+        a.maxstay_conditional,
+        a.disabled,
+        a.management,
+        a.restrictions,
+        a.restrictions_temporary,
+        a.access_type,
+        false,
+        l.geom
+    from line as l
+    inner join area_anchor as n on l.area_key = n.area_key and l.row_no = n.row_no
+    inner join parking_area as a on l.area_key = a.area_key
+    cross join
+        lateral (
+            select a.area_key * 2 + 2 as base
+        ) as code
+    left join point_place as pp on l.area_key = pp.area_key
+    where a.is_counted and a.is_output
+)
+
+select * from source;
+
+alter table strip add primary key (id);
+analyze strip;
+
+-- Bordsteine, an denen ein Streifen liegt.
+create table strip_kerb as
+select
+    s.id as strip_id,
+    s.kerb_line_id
+from strip as s
+where s.area_key is null
+union
+select
+    s.id,
+    ak.kerb_line_id
+from strip as s
+inner join area_kerb as ak on s.area_key = ak.area_key and s.row_no = ak.row_no;
+
+create index on strip_kerb (kerb_line_id);
+analyze strip_kerb;

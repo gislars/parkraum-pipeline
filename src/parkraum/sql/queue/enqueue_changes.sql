@@ -1,0 +1,99 @@
+-- Stellt alles neu in die Warteschlange, was die von osm2pgsql gemeldeten Kacheln
+-- betrifft: auch benachbarte Straßen und Flächen, die in anderen Kacheln beginnen, und
+-- Ways, mit denen sich diese Straßen einen Parkstreifen teilen.
+with changed as (
+    delete from osm.expired returning x, y
+),
+
+box as (
+    select distinct
+        x,
+        y,
+        st_tileenvelope(15, x, y) as geom
+    from changed
+),
+
+nearby_road as (
+    select distinct r.way_id
+    from box as b
+    cross join param as p
+    inner join osm.road as r on st_dwithin(r.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+),
+
+affected_road as (
+    select r.geom
+    from osm.road as r
+    where
+        r.way_id in (select n.way_id from nearby_road as n)
+        or r.way_id in (
+            select c.way_id
+            from meta.strip_chain((select array_agg(n.way_id) from nearby_road as n)) as c
+        )
+),
+
+unit as (
+    select r.geom
+    from affected_road as r
+    union all
+    select a.geom
+    from box as b
+    cross join param as p
+    inner join osm.parking_area as a
+        on st_dwithin(a.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+    union all
+    select l.geom
+    from box as b
+    cross join param as p
+    inner join osm.parking_lot as l
+        on st_dwithin(l.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+    union all
+    -- Parkplätze, deren Schätzung von den Parkstreifen dieser Straßen abhängt.
+    select l.geom
+    from affected_road as r
+    cross join param as p
+    inner join osm.parking_lot as l
+        on st_dwithin(l.geom, r.geom, meta.web_meters(p.context_m, r.geom))
+    union all
+    select e.geom
+    from box as b
+    inner join osm.parking_entrance as e on st_intersects(e.geom, b.geom)
+),
+
+affected as (
+    select
+        meta.cell_x(u.geom) as x,
+        meta.cell_y(u.geom) as y,
+        bool_or(
+            exists (
+                select 1 from meta.region_part as p
+                where st_intersects(p.geom, u.geom)
+            )
+        ) as is_wanted
+    from unit as u
+    group by meta.cell_x(u.geom), meta.cell_y(u.geom)
+    union all
+    -- Auch die Kachel selbst, falls dort etwas gelöscht wurde.
+    select
+        x,
+        y,
+        false
+    from box
+)
+
+insert into meta.cell (x, y, priority, queued_at)
+select
+    a.x,
+    a.y,
+    0,
+    clock_timestamp()
+from affected as a
+where
+    a.is_wanted
+    or exists (
+        select 1 from meta.cell as c
+        where c.x = a.x and c.y = a.y
+    )
+group by a.x, a.y
+order by a.x, a.y
+on conflict (x, y) do update
+    set priority = 0, queued_at = excluded.queued_at, error = null;

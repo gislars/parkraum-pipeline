@@ -1,18 +1,27 @@
 .DEFAULT_GOAL := help
 COMPOSE_TEST := docker compose -f compose.test.yaml
+PYTEST := pytest -p no:cacheprovider -n auto --maxprocesses 8 --dist loadgroup
+REFERENCE = $(COMPOSE_TEST) build --quiet tests && $(COMPOSE_TEST) run --rm --user $(UID):$(GID) -v "$(CURDIR)/tests/reference:/app/tests/reference" tests
+# Per Prüfsumme festgelegt: 2026 waren Trivy-Veröffentlichungen zeitweise manipuliert.
+TRIVY := ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup up down import process export status lint format unit test security check
+.PHONY: help setup reader up down import region process update follow unfollow export downloads serve unserve statistics status lint format unit test reference bench readme security check
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Einmalig: .env mit Zufallspasswort und Entwicklungsumgebung
 	@test -f .env || { umask 077; sed "s/^DB_PASSWORD=.*/DB_PASSWORD=$$(openssl rand -hex 24)/" .env.example > .env; }
+	@$(MAKE) --no-print-directory reader
 	uv sync --quiet
-	docker compose --profile tools build --quiet
+	docker compose --profile tools --profile web build --quiet
+
+reader: # Passwort der Leserolle ergänzen, falls .env älter ist
+	@grep -q "^READER_PASSWORD=." .env || { sed -i "/^READER_PASSWORD=/d" .env; echo "READER_PASSWORD=$$(openssl rand -hex 24)" >> .env; }
+	@mkdir -p output/downloads
 
 up: ## Datenbank starten
 	docker compose up -d --wait db
@@ -24,11 +33,36 @@ import: up ## OSM-Datei laden: make import FILE=data/berlin.osm.pbf
 	@test -n "$(FILE)" || { echo "Bitte Datei angeben: make import FILE=data/berlin.osm.pbf"; exit 2; }
 	$(PIPELINE) import $(FILE)
 
-process: up ## Berechnen, prüfen und veröffentlichen
-	$(PIPELINE) process
+region: up ## Regionen verwalten: make region ARGS="add berlin --relation 62422"
+	$(PIPELINE) region $(or $(ARGS),list)
 
-export: up ## GeoPackages nach output/ schreiben
-	$(PIPELINE) export
+process: up ## Neues und Geändertes berechnen; alles mit ARGS=--all
+	$(PIPELINE) process $(ARGS)
+
+update: up ## OSM-Änderungen einmal holen und einspielen
+	$(PIPELINE) update $(ARGS)
+
+follow: up ## Im Hintergrund dauerhaft aktuell bleiben
+	docker compose up -d follow
+
+unfollow: ## Dauerhafte Aktualisierung beenden
+	docker compose stop follow
+
+export: up ## GeoPackages nach output/ schreiben; eine Region mit ARGS="--region berlin"
+	$(PIPELINE) export $(ARGS)
+
+downloads: up ## Alle Regionen für den Webserver nach output/downloads schreiben
+	$(PIPELINE) downloads $(ARGS)
+
+serve: reader up ## Karte, Kacheln, API und Downloads auf http://localhost:8080
+	@$(PIPELINE) status > /dev/null # trägt das Passwort der Leserolle in die Datenbank ein
+	docker compose --profile web up -d --build --wait
+
+unserve: ## Webserver, Kacheln und API beenden
+	docker compose --profile web stop web tiles features
+
+statistics: up ## Kennzahlen je Region und Verwaltungsgebiet
+	$(PIPELINE) statistics
 
 status: up ## Läufe und Kennzahlen
 	$(PIPELINE) status
@@ -40,6 +74,7 @@ lint: ## Stil, Typen, SQL, Lua und Dockerfile prüfen
 	uv run sqlfluff lint src/parkraum/sql
 	docker run --rm -v "$(CURDIR):/data:ro" ghcr.io/lunarmodules/luacheck:v1.2.0 --no-cache src/parkraum/lua
 	docker run --rm -i hadolint/hadolint:v2.12.0-alpine hadolint --ignore DL3008 - < Dockerfile
+	docker run --rm -i hadolint/hadolint:v2.12.0-alpine < web/Dockerfile
 
 format: ## Python und SQL automatisch formatieren
 	uv run ruff check --fix .
@@ -49,12 +84,30 @@ format: ## Python und SQL automatisch formatieren
 unit: ## Schnelle Tests ohne Datenbank
 	uv run pytest -m "not integration"
 
-test: ## Alle Tests mit Abdeckung in Containern
-	$(COMPOSE_TEST) build --quiet tests
-	$(COMPOSE_TEST) run --rm tests; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+test: ## Alle Tests mit Abdeckung in Containern; einzelne mit ARGS="-k name"
+	$(COMPOSE_TEST) up --detach --quiet-pull db & $(COMPOSE_TEST) build --quiet tests && wait
+	$(COMPOSE_TEST) run --rm tests $(PYTEST) $(or $(ARGS),--cov --cov-report=term-missing:skip-covered); status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
 
-security: ## Abhängigkeiten auf Lücken, Arbeitsverzeichnis auf Zugangsdaten prüfen
+reference: ## Sollwerte neu schreiben, wenn sich Ergebnisse absichtlich ändern
+	$(REFERENCE) python -m tests.reference.neukoelln tests/reference/neukoelln.json; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+	git diff --stat -- tests/reference
+
+bench: ## Rechenzeit je Stufe mit den Richtwerten vergleichen
+	$(REFERENCE) python -m tests.reference.bench $(ARGS); status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+
+readme: ## Die Schritte aus dem README in einer Kopie ausführen
+	tests/readme.sh
+
+security: ## Abhängigkeiten, Docker-Image, Workflows und Zugangsdaten prüfen
 	uv export --quiet --frozen --no-emit-project --format requirements-txt | uvx pip-audit --disable-pip --require-hashes -r /dev/stdin
 	git ls-files -co --exclude-standard -z | xargs -0 tar cf - | docker run --rm -i --entrypoint sh zricethezav/gitleaks:v8.21.2 -c 'mkdir /tmp/s && tar xf - -C /tmp/s && gitleaks detect --no-git --redact -s /tmp/s'
 
-check: lint test security ## Alles, was auch die CI prüft
+	uvx zizmor==1.33.1 --offline --quiet .github
+	docker build --quiet --target runtime --tag parkraum-scan . > /dev/null
+	docker build --quiet --tag parkraum-web-scan web > /dev/null
+	for image in parkraum-scan parkraum-web-scan; do \
+		docker save $$image | docker run --rm -i -v parkraum-trivy:/root/.cache --entrypoint sh $(TRIVY) -c \
+		'cat > /tmp/image.tar && trivy image --input /tmp/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --quiet' \
+		|| exit 1; done
+
+check: lint test security readme ## Alles prüfen, vor jedem Commit

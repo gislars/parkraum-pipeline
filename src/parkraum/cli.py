@@ -1,13 +1,16 @@
 """Kommandozeile der Parkraum-Pipeline."""
 
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from parkraum import pipeline, tools
-from parkraum.config import DEFAULT_PARAMETERS, load_parameters
+from parkraum import pipeline, regions, tools
+from parkraum.config import DEFAULT_PARAMETERS, Parameters, load_parameters
+from parkraum.database import Connection, connect
 from parkraum.errors import ParkraumError
 
 app = typer.Typer(
@@ -15,73 +18,277 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+region_app = typer.Typer(help="Regionen verwalten.", no_args_is_help=True)
+app.add_typer(region_app, name="region")
 
 ParametersOption = Annotated[
     Path, typer.Option("--parameters", help="Eigene Parameterdatei statt der mitgelieferten.")
 ]
+JobsOption = Annotated[int, typer.Option(min=1, help="So viele Kachelstapel gleichzeitig rechnen.")]
+# Tägliche Änderungen, auf Deutschland beschränkt (ADR 0024).
+GERMANY = "https://download.geofabrik.de/europe/germany/updates"
+ServerOption = Annotated[
+    str, typer.Option(envvar="REPLICATION_SERVER", help="Quelle der OSM-Änderungen.")
+]
+NameArgument = Annotated[str, typer.Argument(help="Name der Region, z. B. luebeck")]
+
+DOWNLOADS = Path("output/downloads")
+DownloadsArgument = Annotated[Path, typer.Argument(help="Zielverzeichnis des Webservers")]
+DownloadsJobsOption = Annotated[
+    int, typer.Option("--jobs", min=1, help="So viele Regionen gleichzeitig schreiben.")
+]
+UrlOption = Annotated[
+    str, typer.Option(envvar="PUBLIC_URL", help="Adresse, unter der der Webserver erreichbar ist.")
+]
+
+PROGRESS_SECONDS = 10
 
 
 @app.command("import")
 def import_command(
     source: Annotated[Path, typer.Argument(help="OSM-Datei, z. B. data/berlin.osm.pbf")],
 ) -> None:
-    """Rohdaten aus einer OSM-Datei laden (ersetzt vorhandene Rohdaten)."""
-    with pipeline.connect() as conn:
+    """OSM-Bestand aus einer Datei laden (ersetzt den vorhandenen)."""
+    with connect() as conn:
         tools.import_osm(conn, source)
-    typer.echo("Import fertig. Weiter mit: parkraum process")
+        has_regions = bool(regions.listing(conn))
+    typer.echo(
+        "Import fertig. Weiter mit: parkraum " + ("process" if has_regions else "region add")
+    )
 
 
 @app.command()
-def process(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
-    """Parkstreifen, Segmente und Stellplätze berechnen und veröffentlichen."""
+def process(
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
+    jobs: JobsOption = 1,
+    everything: Annotated[bool, typer.Option("--all", help="Alles neu berechnen.")] = False,
+    retry: Annotated[bool, typer.Option(help="Auch gescheiterte Kacheln erneut.")] = False,
+) -> None:
+    """Berechnen, was neu ist oder sich geändert hat, und veröffentlichen."""
     values = load_parameters(parameters)
-    with pipeline.connect() as conn:
-        run_id = pipeline.process(
-            conn, values, lambda stage, seconds: typer.echo(f"  {stage:<14} {seconds:8.1f} s")
+    with connect() as conn:
+        result = _process(conn, values, jobs, everything=everything, retry=retry)
+    if result.failures:
+        raise ParkraumError(
+            f"{len(result.failures)} Kacheln sind gescheitert, dort bleibt das alte Ergebnis:\n  "
+            + "\n  ".join(list(result.failures.values())[:5])
         )
-    typer.echo(f"Lauf {run_id} geprüft und veröffentlicht. Überblick: parkraum status")
+
+
+@app.command()
+def update(server: ServerOption = GERMANY) -> None:
+    """Neue OSM-Änderungen holen und einspielen, noch ohne Berechnung."""
+    with connect() as conn:
+        tools.update(conn, server)
+    typer.echo("OSM-Bestand ist aktuell. Weiter mit: parkraum process")
+
+
+@app.command()
+def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
+    server: ServerOption = GERMANY,
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
+    jobs: JobsOption = 1,
+    interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 21600,
+    downloads_every: Annotated[
+        float, typer.Option(min=0, help="Stunden zwischen zwei Downloads-Läufen, 0 = nie.")
+    ] = 0,
+    url: UrlOption = "http://localhost:8080",
+) -> None:
+    """Dauerhaft aktuell bleiben: Änderungen holen und berechnen, bis zum Abbruch."""
+    values = load_parameters(parameters)
+    downloads_at = 0.0
+    while True:
+        started = time.monotonic()
+        typer.echo(f"{datetime.now():%Y-%m-%d %H:%M:%S} Aktualisierung")
+        try:
+            with connect() as conn:
+                try:
+                    tools.update(conn, server)
+                finally:
+                    # Neue Regionen auch dann rechnen, wenn der Server nicht erreichbar ist.
+                    for failure in _process(conn, values, jobs).failures.values():
+                        typer.echo(f"  Fehler: {failure}", err=True)
+                if downloads_every and started >= downloads_at:
+                    _write_downloads(conn, values, DOWNLOADS, url, jobs)
+                    # Ab Beginn gezählt, sonst fiele bei gleichem Takt jeder zweite Lauf aus.
+                    downloads_at = started + downloads_every * 3600
+        except ParkraumError as error:
+            typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
+        time.sleep(max(0, interval - (time.monotonic() - started)))
 
 
 @app.command()
 def export(
     target: Annotated[Path, typer.Argument(help="Zielverzeichnis")] = Path("output"),
     file_format: Annotated[str, typer.Option("--format", help="gpkg oder geojson")] = "gpkg",
+    region: Annotated[str | None, typer.Option(help="Nur diese Region ausgeben.")] = None,
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
 ) -> None:
-    """Ergebnis als Dateien schreiben."""
-    with pipeline.connect() as conn:
-        for path in tools.export(conn, target, file_format):
+    """Ergebnis und Statistik als Dateien schreiben."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        pipeline.refresh_statistics(conn, values)
+        for path in tools.export(conn, target, file_format, region):
             typer.echo(f"  {path}")
 
 
 @app.command()
+def downloads(
+    target: DownloadsArgument = DOWNLOADS,
+    url: UrlOption = "http://localhost:8080",
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
+    jobs: DownloadsJobsOption = 1,
+) -> None:
+    """Alle Regionen zum Herunterladen schreiben, auch in der Form des alten Servers."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        _write_downloads(conn, values, target, url, jobs)
+
+
+@app.command()
+def statistics(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
+    """Kennzahlen je Region und Verwaltungsgebiet neu berechnen und zeigen."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        pipeline.refresh_statistics(conn, values)
+        rows = conn.execute(
+            "select name, coalesce('Ebene ' || admin_level, 'Region'), capacity,"
+            " coalesce(replace(coverage_percent::text, '.', ','), '–'), open_cells"
+            " from api.statistics order by length(admin_level) nulls first, admin_level, name"
+        ).fetchall()
+    for name, level, capacity, coverage, waiting in rows:
+        note = f", noch nicht aktuell ({waiting} Kacheln offen)" if waiting else ""
+        typer.echo(f"{name} ({level}): {capacity} Stellplätze, {coverage} % erfasst{note}")
+
+
+@app.command()
 def status() -> None:
-    """Letzte Läufe und Kennzahlen des veröffentlichten Ergebnisses zeigen."""
-    with pipeline.connect() as conn:
-        if conn.execute("select to_regclass('meta.run')").fetchone() == (None,):
-            typer.echo("Noch kein Lauf. Zuerst `parkraum import` und `parkraum process` ausführen.")
-            return
+    """Letzte Läufe, Regionen und Kennzahlen des Ergebnisses zeigen."""
+    with connect() as conn:
+        found = regions.listing(conn)
         runs = conn.execute(
-            "select id, to_char(started_at, 'YYYY-MM-DD HH24:MI'), status,"
+            "select id, to_char(started_at, 'YYYY-MM-DD HH24:MI'), status, cells,"
             " coalesce(split_part(message, E'\\n', 1), '')"
             " from meta.run order by id desc limit 5"
         ).fetchall()
-        for run in runs:
-            typer.echo("Lauf {}  {}  {}  {}".format(*run).rstrip())
-        if conn.execute("select to_regclass('api.segment')").fetchone() == (None,):
-            return
         totals = conn.execute(
             "select count(*), coalesce(sum(length_m), 0) / 1000, coalesce(sum(capacity), 0)"
             " from api.segment"
         ).fetchone()
-        coverage = conn.execute(
-            "select coalesce(100.0 * sum(length) filter (where status != 'unknown')"
-            " / nullif(sum(length), 0), 0)"
-            " from (select status, st_length(geom) as length from core.kerb_line) as k"
+        lots = conn.execute(
+            "select count(*), coalesce(sum(capacity), 0) from api.parking_lot"
         ).fetchone()
+        coverage = conn.execute(
+            "select coalesce(100.0 * sum(length_m) filter (where status != 'unknown')"
+            " / nullif(sum(length_m), 0), 0) from api.kerb_line where status != 'not_expected'"
+        ).fetchone()
+    if not runs:
+        typer.echo("Noch kein Lauf. Reihenfolge: import, region add, process")
+        return
+    for run in runs:
+        typer.echo("Lauf {}  {}  {}  {} Kacheln  {}".format(*run).rstrip())
+    _echo_regions(found)
     typer.echo(
         "{} Segmente, {:.1f} km, {} Stellplätze".format(*(totals or ()))
         + " · {:.1f} % der Straßenseiten erfasst".format(*(coverage or ()))
     )
+    typer.echo("{} Parkplätze und Garagen abseits der Straße, {} Stellplätze".format(*(lots or ())))
+
+
+@region_app.command("add")
+def region_add(
+    name: NameArgument,
+    relation: Annotated[int | None, typer.Option(help="OSM-Relation einer Grenze.")] = None,
+    geojson: Annotated[Path | None, typer.Option(help="Datei mit der Fläche.")] = None,
+    bbox: Annotated[str | None, typer.Option(help="West,Süd,Ost,Nord in Grad.")] = None,
+) -> None:
+    """Region hinzufügen; der nächste Lauf berechnet sie."""
+    if sum(value is not None for value in (relation, geojson, bbox)) != 1:
+        raise ParkraumError("Bitte genau eine Grenze angeben: --relation, --geojson oder --bbox")
+    with connect() as conn:
+        if relation is not None:
+            cells = regions.add_relation(conn, name, relation)
+        elif geojson is not None:
+            cells = regions.add_geojson(conn, name, geojson)
+        else:
+            cells = regions.add_bbox(conn, name, bbox or "")
+    typer.echo(f"Region {name} angelegt, {cells} neue Kacheln warten auf den nächsten Lauf.")
+
+
+@region_app.command("remove")
+def region_remove(name: NameArgument) -> None:
+    """Region und ihre Ergebnisse entfernen, soweit keine andere sie braucht."""
+    with connect() as conn:
+        regions.remove(conn, name)
+    typer.echo(f"Region {name} entfernt.")
+
+
+@region_app.command("list")
+def region_list() -> None:
+    """Regionen und ihren Stand zeigen."""
+    with connect() as conn:
+        found = regions.listing(conn)
+    _echo_regions(found)
+    if not found:
+        typer.echo("Noch keine Region. Anlegen mit: parkraum region add")
+
+
+@region_app.command("search")
+def region_search(text: Annotated[str, typer.Argument(help="Teil des Namens")]) -> None:
+    """Relation einer Verwaltungsgrenze im Bestand suchen."""
+    with connect() as conn:
+        found = regions.search(conn, text)
+    for relation_id, name, level in found:
+        typer.echo(f"  {relation_id:>10}  {name} (Ebene {level})")
+    if not found:
+        typer.echo("Nichts gefunden.")
+
+
+def _write_downloads(
+    conn: Connection, parameters: Parameters, target: Path, url: str, jobs: int
+) -> None:
+    pipeline.refresh_statistics(conn, parameters)
+    written = tools.write_downloads(conn, target, url, jobs)
+    typer.echo(f"  {len(written)} Dateien in {target}")
+
+
+def _echo_regions(found: list[tuple[str, str, int, int, int]]) -> None:
+    for name, source, done, waiting, failed in found:
+        state = f"{waiting} Kacheln warten" if waiting else "aktuell"
+        if failed:
+            state += f", {failed} gescheitert"
+        typer.echo(f"Region {name} ({source}): {done} Kacheln fertig, {state}")
+
+
+def _process(
+    conn: Connection,
+    parameters: Parameters,
+    jobs: int,
+    *,
+    everything: bool = False,
+    retry: bool = False,
+) -> pipeline.Result:
+    started = last = time.monotonic()
+
+    def report(result: pipeline.Result) -> None:
+        nonlocal last
+        if time.monotonic() - last >= PROGRESS_SECONDS:
+            last = time.monotonic()
+            typer.echo(f"  {result.cells} Kacheln fertig, {last - started:.0f} s")
+
+    result = pipeline.process(
+        conn, parameters, jobs=jobs, everything=everything, retry=retry, report=report
+    )
+    if result.run_id is None:
+        typer.echo("  Nichts zu tun, alles ist aktuell.")
+        return result
+    for stage, seconds in sorted(result.stages.items()):
+        typer.echo(f"  {stage:<14} {seconds:8.1f} s")
+    typer.echo(
+        f"Lauf {result.run_id}: {result.cells} Kacheln in {time.monotonic() - started:.1f} s"
+        " veröffentlicht. Überblick: parkraum status"
+    )
+    return result
 
 
 def main() -> None:

@@ -2,11 +2,36 @@
 # Nach einer Änderung genügt `parkraum process`, ein neuer Import ist nicht nötig.
 
 [general]
-srid = 25833              # metrisches Koordinatensystem für alle Berechnungen
 min_segment_m = 1.7       # kürzere Reststücke werden verworfen
 junction_clearance_m = 5  # Parkverbot vor Kreuzungen und Einmündungen (StVO § 12)
 junction_reach_m = 30     # so weit wirkt eine kreuzende Straße um den Knoten
 min_driveway_radius_m = 2 # Mindestabstand von der Mitte einer Zufahrt
+area_reach_m = 10         # so weit darf eine Parkfläche vom Bordstein entfernt sein
+point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
+double_row_depth = 1.8    # Mittelstreifen: ab so vielen Parkstreifenbreiten zwei Reihen
+stop_clearance_m = 15     # Parkverbot vor und hinter einem Haltestellenschild (Zeichen 224)
+stop_reach_m = 20         # so weit liegen Straße, Haltestelle und Bahnsteig höchstens auseinander
+platform_kerb_m = 3       # Bahnsteig einer Straßenbahn höchstens so weit vom Bordstein
+obstacle_reach_m = 5      # so weit darf ein markiertes Hindernis vom Bordstein entfernt sein
+facility_reach_m = 3      # dasselbe ohne obstacle:parking, z. B. Fahrradständer mit position=lane
+obstacle_margin_m = 0.3   # Rand um Hindernisse, die als Linie oder Fläche erfasst sind
+stand_width_m = 1.6       # Platz je Fahrradbügel entlang des Bordsteins
+stand_capacity = 2        # Fahrräder je Bügel
+max_stands = 5            # mehr zählt bei einem Punkt nicht, größere Anlagen sind Flächen
+min_lane_m = 2.5          # beidseitiges Parken, das weniger Fahrgasse frei lässt, wird gemeldet
+car_sharing_reach_m = 15  # so nah an einer Carsharing-Station gilt ein Carsharing-Platz als ihr Platz
+charging_reach_m = 10     # so nah an einer Ladesäule gilt ein erfasster Ladeplatz als ihr Platz
+charging_capacity = 2     # Ladeplätze je Säule ohne Angabe, häufigster Wert in Berlin
+charging_max_capacity = 10 # mehr je Säule ist am Straßenrand meist die Leistung in kW, etwa 11 oder 22
+lot_road_m = 40           # so nah muss eine Straße sein, damit ihre Parkstreifen auf dem Parkplatz liegen können
+lot_small_m2 = 200        # Parkplatz bis zu dieser Größe: meist ohne eigene Zufahrtswege
+lot_medium_m2 = 500       # bis zu dieser Größe: mit wenigen Zufahrtswegen
+lot_mapped_share = 0.3    # ab diesem Flächenanteil zählen eingezeichnete Stellplätze statt der Schätzung
+lot_overlap_share = 0.5   # so weit überdeckt, gilt ein Parkplatz als doppelt erfasst
+statistics_min_cover = 0.99 # so weit muss ein Gebiet in einer Region liegen, um in der Statistik zu stehen
+statistics_min_coverage = 0.75 # ab diesem Anteil erfasster Straßenseiten gelten Gebiete als vergleichbar
+label_offset_m = 3.6      # Beschriftung in Karten so weit neben dem Parkstreifen
+context_m = 120           # so weit beeinflusst ein Objekt andere; größer als alle Reichweiten oben
 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist
 [road_width_m]
@@ -15,7 +40,23 @@ primary = 17
 secondary = 15
 tertiary = 13
 service = 4
+pedestrian = 5            # Median der Berliner Fußgängerzonen mit Breitenangabe
 driveway = 2.5            # highway=service + service=driveway
+
+# Breite eines Parkstreifens quer zur Straße, wenn kein width-Tag vorhanden ist
+[strip_width_m]
+parallel = 2
+diagonal = 4.5
+perpendicular = 5
+
+# Anteil des Parkstreifens, der auf der Fahrbahn liegt und in ihrer Breite steckt
+[carriageway_share]
+lane = 1
+yes = 1
+half_on_kerb = 0.5
+on_kerb = 0
+street_side = 0
+shoulder = 0
 
 # spacing: Abstand von Fahrzeug zu Fahrzeug, footprint: Platzbedarf eines Fahrzeugs,
 # jeweils entlang des Bordsteins. angle: Drehung zum Bordstein in Grad.
@@ -34,6 +75,13 @@ spacing_m = 2.5
 footprint_m = 1.8
 angle_deg = 90
 
+# Länge am Bordstein je Behindertenparkplatz, der als Punkt erfasst ist. Längs nach den
+# Leitfäden von Bayern und Baden-Württemberg, quer nach DIN 18040-3:2014 (ADR 0016).
+[disabled_space_m]
+parallel = 7
+diagonal = 4.95           # 3,5 m Breite * Wurzel 2
+perpendicular = 3.5
+
 # Freizuhaltender Radius am Bordstein je Art der Querung
 [crossing_radius_m]
 signal = 10               # Haltelinie einer Ampel, nur in Fahrtrichtung
@@ -42,3 +90,32 @@ traffic_signals = 4.5
 extension = 3             # Gehwegvorstreckung oder Sperrfläche
 marked = 2
 default = 2.5
+
+# Lücke um ein Hindernis, das als Punkt erfasst ist (Radius am Bordstein)
+[obstacle_radius_m]
+default = 0.5
+tree = 1.5
+street_lamp = 0.4
+street_cabinet = 1.5
+bollard = 0.3
+collision_protection = 0.3
+barrier_board = 0.3
+traffic_sign = 0.3
+advertising = 1.4
+recycling = 5
+parklet = 5
+small_electric_vehicle_parking = 5
+loading_ramp = 1.4        # 2 m Rampe und 0,4 m Rand je Seite
+
+# Fläche je Stellplatz abseits der Straße in m², samt Fahrwegen, bei Parkhäusern je Etage.
+# Parkplätze: Median Berliner Flächen mit erfasster Kapazität (Dezember 2026).
+# Übrige: Methodenbericht der Parkraumkarte Neukölln, Tabelle 2; Dachflächen wie große Parkplätze.
+[lot_space_m2]
+surface_small = 14.8
+surface_medium = 23.6
+surface_large = 28
+rooftop = 28
+multi_storey = 28.2
+underground = 31.3
+garage = 16.8
+carport = 16.8

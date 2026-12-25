@@ -1,11 +1,14 @@
--- Eine Bordsteinlinie je Straßenseite. Sie liegt am Fahrbahnrand, also um die
--- halbe Fahrbahnbreite versetzt, egal wo geparkt wird (ADR 0005).
+-- Eine Bordsteinlinie je Straßenseite, am Rand der Fahrbahn.
 create table kerb_line as
 select
-    row_number() over (order by r.way_id, s.side) as id,
+    -- Dauerhaft gleich, solange der Way besteht.
+    r.way_id * 2 + (s.side = 'right')::integer as id,
     r.way_id,
     s.side,
-    coalesce(ps.status, 'unknown') as status,
+    -- In Fußgängerzonen sind fehlende Angaben keine Datenlücke (ADR 0018).
+    coalesce(
+        ps.status, case when r.highway = 'pedestrian' then 'not_expected' else 'unknown' end
+    ) as status,
     ps.position,
     ps.orientation,
     ps.capacity as capacity_tagged,
@@ -16,14 +19,23 @@ select
     ps.maxstay,
     ps.restriction,
     ps.restriction_conditional,
-    s.direction * r.width_m / 2 as offset_m,
+    ps.access_conditional,
+    ps.maxstay_conditional,
+    ps.disabled,
+    ps.management,
+    ps.restrictions,
+    ps.restrictions_temporary,
+    ps.access_type,
+    coalesce(ps.is_staggered, false) as is_staggered,
+    s.offset_m,
     -- Beim Versetzen zerfallen Linien manchmal an Stützpunkten; wieder verbinden.
-    st_linemerge(st_offsetcurve(r.geom, s.direction * r.width_m / 2)) as geom
+    st_linemerge(st_offsetcurve(r.geom, s.offset_m)) as geom
 from road as r
-cross join (values ('left', 1), ('right', -1)) as s (side, direction)
+cross join
+    lateral (values ('left', r.kerb_left_m), ('right', -r.kerb_right_m)) as s (side, offset_m)
 left join osm.parking_side as ps on r.way_id = ps.way_id and s.side = ps.side
--- Zufahrten zählen nur, wenn dort Parken erfasst ist.
-where not r.is_service or ps.status is not null;
+-- Auf Baustellen zählt kein Parken, auf Zufahrten nur, wenn es erfasst ist.
+where not r.under_construction and (not r.is_service or ps.status is not null);
 
 -- Sehr enge Kurven können beim Versetzen ganz verschwinden.
 delete from kerb_line

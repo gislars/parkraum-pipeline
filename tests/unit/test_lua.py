@@ -110,7 +110,12 @@ def test_loading_zone_is_still_parking_space(parse):
 
 def test_separate_ignores_other_attributes(parse):
     sides, _ = parse(parking__left="separate", parking__left__capacity="9")
-    assert sides["left"] == {"side": "left", "status": "separate", "position": "separate"}
+    assert sides["left"] == {
+        "side": "left",
+        "status": "separate",
+        "position": "separate",
+        "is_staggered": False,
+    }
 
 
 @pytest.mark.parametrize(("text", "expected"), [("12", 12), ("viele", None), ("999999", None)])
@@ -120,3 +125,45 @@ def test_capacity(parse, text, expected):
     )
     assert sides["left"].get("capacity") == expected
     assert issues == ([] if expected else ["capacity_unusable"])
+
+
+def test_prohibited_strip_keeps_its_shape(parse):
+    sides, _ = parse(parking__left="lane", parking__left__taxi="designated")
+    assert (sides["left"]["status"], sides["left"]["orientation"]) == ("no_parking", "parallel")
+
+
+def test_strip_width(parse):
+    sides, _ = parse(parking__left="lane", parking__left__width="2.3 m")
+    assert sides["left"]["strip_width_m"] == pytest.approx(2.3)
+
+
+def test_parking_area(lua):
+    parse_area = lua.eval('(require("parking")).parse_area')
+    tags = {"amenity": "parking", "parking": "lane", "disabled": "private", "capacity": "viele"}
+    area, issues = parse_area(lua.table_from(tags))
+    assert (area.position, area.orientation, area.disabled) == ("lane", "parallel", "private")
+    assert [issue.code for issue in issues.values()] == ["orientation_assumed", "capacity_unusable"]
+    assert parse_area(lua.table_from({**tags, "parking": "surface"}))[0] is None
+    assert parse_area(lua.table_from({**tags, "amenity": "bicycle_parking"}))[0] is None
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"capacity": "3"}, {"capacity": 3}),
+        ({"capacity": "6", "capacity:motorcar": "2"}, {"capacity": 2}),
+        ({}, {}),
+        ({"bicycle": "yes", "motorcar": "yes"}, {}),
+        ({"bicycle": "designated"}, None),
+        ({"motor_vehicle": "no"}, None),
+        ({"access": "no"}, None),
+        ({"operator:type": "private"}, {}),
+        ({"brand": "ubitricity"}, None),
+        ({"indoor": "yes"}, None),
+        ({"amenity": "parking"}, None),
+    ],
+)
+def test_charging_station(lua, tags, expected):
+    module = lua.eval('(require("parking"))')
+    found = module.parse_charging(lua.table_from({"amenity": "charging_station", **tags}))
+    assert (None if found is None else dict(found.items())) == expected

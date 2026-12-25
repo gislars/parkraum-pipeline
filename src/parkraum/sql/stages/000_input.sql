@@ -1,0 +1,487 @@
+-- Rohdaten für die Kacheln in `cell`: die Objekte, die berechnet werden, und ihr
+-- Umfeld, soweit es das Ergebnis beeinflusst.
+create table input_road as
+select
+    r.way_id,
+    c.x as cell_x,
+    c.y as cell_y,
+    true as is_output,
+    -- Auch fortgesetzte Streifen werden vollständig berechnet, aber nicht veröffentlicht.
+    true as is_computed,
+    r.geom
+from cell as c
+inner join osm.road as r
+    on
+        r.geom && st_tileenvelope(15, c.x, c.y)
+        and meta.cell_x(r.geom) = c.x
+        and meta.cell_y(r.geom) = c.y;
+
+-- Parkplätze und Garagen abseits der Straße und alle, die sie überdecken.
+create table input_lot as
+select
+    l.osm_type,
+    l.osm_id,
+    c.x as cell_x,
+    c.y as cell_y,
+    true as is_output,
+    l.kind = 'space' and exists (
+        select 1 from osm.parking_area as a
+        where
+            a.osm_type != 'N' and not a.is_space
+            and st_intersects(a.geom, st_pointonsurface(l.geom))
+    ) as is_in_street_area,
+    l.geom
+from cell as c
+inner join osm.parking_lot as l
+    on
+        l.geom && st_tileenvelope(15, c.x, c.y)
+        and meta.cell_x(l.geom) = c.x
+        and meta.cell_y(l.geom) = c.y;
+
+insert into input_lot
+select distinct on (l.osm_type, l.osm_id)
+    l.osm_type,
+    l.osm_id,
+    meta.cell_x(l.geom) as cell_x,
+    meta.cell_y(l.geom) as cell_y,
+    false as is_output,
+    false as is_in_street_area,
+    l.geom
+from input_lot as i
+inner join osm.parking_lot as l on st_intersects(l.geom, i.geom)
+where
+    not exists (
+        select 1 from input_lot as known
+        where known.osm_type = l.osm_type and known.osm_id = l.osm_id
+    )
+order by l.osm_type, l.osm_id;
+
+create table input_entrance as
+select
+    e.node_id,
+    c.x as cell_x,
+    c.y as cell_y
+from cell as c
+inner join osm.parking_entrance as e
+    on
+        e.geom && st_tileenvelope(15, c.x, c.y)
+        and meta.cell_x(e.geom) = c.x
+        and meta.cell_y(e.geom) = c.y;
+
+-- Straßen, deren Parkstreifen auf einem Parkplatz liegen können. Sie verringern dessen
+-- geschätzte Kapazität.
+create table input_lot_road as
+select
+    i.osm_type,
+    i.osm_id,
+    r.way_id
+from input_lot as i
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, i.geom, meta.web_meters(p.lot_road_m, i.geom))
+where
+    i.is_output
+    and st_dimension(i.geom) = 2
+    and exists (
+        select 1 from osm.parking_lot as l
+        where
+            l.osm_type = i.osm_type and l.osm_id = i.osm_id
+            and l.kind = 'surface' and l.capacity is null
+    )
+    and exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = r.way_id and ps.status = 'parking'
+    );
+
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    true as is_computed,
+    r.geom
+from input_lot_road as i
+inner join osm.road as r on i.way_id = r.way_id
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
+insert into input_road
+select
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    true as is_computed,
+    r.geom
+from meta.strip_chain((select array_agg(i.way_id) from input_road as i)) as c
+inner join osm.road as r on c.way_id = r.way_id
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
+create index on input_road using gist (geom);
+analyze input_road;
+
+create table input_area as
+select
+    meta.object_key(a.osm_type, a.osm_id) as area_key,
+    a.osm_type,
+    a.osm_id,
+    c.x as cell_x,
+    c.y as cell_y,
+    true as is_output,
+    a.geom
+from cell as c
+inner join osm.parking_area as a
+    on
+        a.geom && st_tileenvelope(15, c.x, c.y)
+        and meta.cell_x(a.geom) = c.x
+        and meta.cell_y(a.geom) = c.y;
+
+-- Flächen an den Straßen, denn sie unterbrechen deren Parkstreifen.
+insert into input_area
+select distinct on (a.osm_type, a.osm_id)
+    meta.object_key(a.osm_type, a.osm_id) as area_key,
+    a.osm_type,
+    a.osm_id,
+    meta.cell_x(a.geom) as cell_x,
+    meta.cell_y(a.geom) as cell_y,
+    false as is_output,
+    a.geom
+from input_road as r
+cross join param as p
+inner join osm.parking_area as a
+    on st_dwithin(a.geom, r.geom, meta.web_meters(p.context_m, r.geom))
+where
+    not exists (
+        select 1 from input_area as known
+        where known.osm_type = a.osm_type and known.osm_id = a.osm_id
+    )
+order by a.osm_type, a.osm_id;
+
+-- Einzelne Stellplätze in einer Parkfläche oder auf einem Parkplatz sind dort mitgezählt.
+delete from input_area as i
+using osm.parking_area as a
+where
+    a.osm_type = i.osm_type and a.osm_id = i.osm_id
+    and (a.osm_type = 'N' or a.is_space)
+    and (
+        exists (
+            select 1 from osm.parking_area as around
+            where
+                around.osm_type != 'N' and not around.is_space
+                and st_intersects(around.geom, st_pointonsurface(a.geom))
+        )
+        or exists (
+            select 1 from osm.parking_lot as around
+            where
+                around.osm_type != 'N'
+                and around.kind not in ('space', 'garage', 'carport')
+                and st_intersects(around.geom, st_pointonsurface(a.geom))
+        )
+    );
+
+-- Straßen an den Flächen.
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from input_area as a
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, a.geom, meta.web_meters(p.context_m, a.geom))
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
+-- Hindernisse und alle Straßen, an denen sie liegen könnten.
+create table input_obstacle as
+select distinct on (o.osm_type, o.osm_id)
+    o.osm_type,
+    o.osm_id,
+    o.kind,
+    o.is_marked,
+    o.capacity,
+    o.geom
+from (
+    select geom from input_road
+    where is_computed
+    union all
+    select geom from input_area
+    where is_output
+) as i
+cross join param as p
+inner join osm.obstacle as o
+    on st_dwithin(o.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+order by o.osm_type, o.osm_id;
+
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from input_obstacle as o
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, o.geom, meta.web_meters(p.context_m, o.geom))
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
+-- Carsharing-Stationen an diesen Straßen, zu denen kein Stellplatz erfasst ist.
+create table input_car_sharing as
+with station as (
+    select distinct on (s.osm_type, s.osm_id)
+        s.osm_type,
+        s.osm_id,
+        s.geom,
+        meta.web_meters(p.car_sharing_reach_m, s.geom) as reach
+    from input_road as i
+    cross join param as p
+    inner join osm.car_sharing as s
+        on st_dwithin(s.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+    where i.is_output
+    order by s.osm_type, s.osm_id
+)
+
+select
+    s.osm_type,
+    s.osm_id,
+    s.geom
+from station as s
+where
+    not exists (
+        select 1 from osm.parking_area as a
+        where
+            st_dwithin(a.geom, s.geom, s.reach)
+            and 'car_sharing' = any(a.restrictions || a.restrictions_temporary)
+    )
+    and not exists (
+        -- Auf einem Parkplatz abseits der Straße gehört die Station dorthin.
+        select 1 from osm.parking_lot as l
+        where
+            st_dwithin(l.geom, s.geom, s.reach)
+            and (
+                'car_sharing' = any(l.restrictions || l.restrictions_temporary)
+                or st_intersects(l.geom, s.geom)
+            )
+    )
+    and not exists (
+        select 1 from osm.road as r
+        inner join osm.parking_side as ps on r.way_id = ps.way_id
+        where
+            st_dwithin(r.geom, s.geom, s.reach)
+            and 'car_sharing' = any(ps.restrictions || ps.restrictions_temporary)
+    );
+
+-- Alle Straßen, an denen die Stationen liegen könnten.
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from input_car_sharing as s
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, s.geom, meta.web_meters(p.context_m, s.geom))
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
+-- Ladesäulen an den berechneten Straßen, zu denen kein Ladeplatz erfasst ist.
+create table input_charging as
+with station as (
+    select distinct on (c.node_id)
+        c.node_id,
+        c.capacity,
+        c.geom,
+        meta.web_meters(p.charging_reach_m, c.geom) as reach
+    from input_road as i
+    cross join param as p
+    inner join osm.charging_station as c
+        on st_dwithin(c.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+    where i.is_computed
+    order by c.node_id
+)
+
+select
+    s.node_id,
+    s.capacity,
+    s.geom
+from station as s
+where
+    not exists (
+        select 1 from osm.parking_area as a
+        where
+            st_dwithin(a.geom, s.geom, s.reach)
+            and 'charging' = any(a.restrictions || a.restrictions_temporary)
+    )
+    and not exists (
+        -- Auf einem Parkplatz abseits der Straße gehört die Säule dorthin.
+        select 1 from osm.parking_lot as l
+        where
+            st_dwithin(l.geom, s.geom, s.reach)
+            and (
+                'charging' = any(l.restrictions || l.restrictions_temporary)
+                or st_intersects(l.geom, s.geom)
+            )
+    )
+    and not exists (
+        select 1 from osm.road as r
+        inner join osm.parking_side as ps on r.way_id = ps.way_id
+        where
+            st_dwithin(r.geom, s.geom, s.reach)
+            and 'charging' = any(ps.restrictions || ps.restrictions_temporary)
+    );
+
+-- Alle Straßen, an denen die Säulen liegen könnten.
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from input_charging as c
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, c.geom, meta.web_meters(p.context_m, c.geom))
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
+-- Straßen, die mit den bisherigen eine Kreuzung bilden. `offset 0` gibt die Reihenfolge vor: von
+-- den bekannten Straßen über den Index. Sonst liest PostgreSQL hier den ganzen Bestand.
+insert into input_road
+with neighbor as materialized (
+    select n.way_id
+    from input_road as i
+    cross join
+        lateral (
+            select r.way_id from osm.road as r
+            where r.geom && i.geom
+            offset 0 -- noqa: AM09
+        ) as n
+    except
+    select way_id from input_road
+)
+
+select
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from neighbor as n
+cross join
+    lateral (
+        select
+            o.way_id,
+            o.geom
+        from osm.road as o
+        where o.way_id = n.way_id
+        offset 0 -- noqa: AM09
+    ) as r
+where
+    exists (
+        select 1 from input_road as i
+        where st_intersects(i.geom, r.geom)
+    )
+order by r.way_id;
+
+alter table input_road add primary key (way_id);
+alter table input_area add primary key (area_key);
+analyze input_road;
+analyze input_area;
+
+-- Haltestellen mit ihrer nächsten Straße. Gesucht wird im ganzen Bestand, damit die
+-- Zuordnung nicht davon abhängt, welche Kacheln gerade gerechnet werden.
+create table input_stop as
+with nearby as (
+    select distinct
+        s.node_id,
+        s.kind,
+        s.geom,
+        -- Bahnsteige der Straßenbahn liegen zwischen Haltestelle und Straße.
+        meta.web_meters(p.stop_reach_m, s.geom) as reach
+    from input_road as i
+    cross join param as p
+    inner join osm.stop as s
+        on st_dwithin(s.geom, i.geom, 2 * meta.web_meters(p.stop_reach_m, i.geom))
+),
+
+placed as (
+    select
+        n.*,
+        pf.geom as platform_geom,
+        case when n.kind = 'tram' then pf.geom else n.geom end as anchor
+    from nearby as n
+    left join lateral (
+        select p.geom
+        from osm.platform as p
+        where st_dwithin(p.geom, n.geom, n.reach)
+        order by st_distance(p.geom, n.geom), p.way_id
+        limit 1
+    ) as pf on true
+)
+
+select
+    p.node_id,
+    p.kind,
+    p.geom,
+    p.platform_geom,
+    r.way_id,
+    st_distance(r.geom, p.geom) <= meta.web_meters(1, p.geom) as is_on_road
+from placed as p
+cross join
+    lateral (
+        select
+            o.way_id,
+            o.geom
+        from osm.road as o
+        where st_dwithin(o.geom, p.anchor, p.reach)
+        order by
+        -- Zufahrten nur, wenn die Haltestelle darauf liegt oder nichts anderes nah ist.
+            o.highway = 'service'
+            and st_distance(o.geom, p.anchor) > meta.web_meters(1, p.anchor),
+            st_distance(o.geom, p.anchor),
+            o.highway = 'service',
+            o.way_id
+        limit 1
+    ) as r
+where exists (
+    select 1 from input_road as i
+    where i.way_id = r.way_id
+);

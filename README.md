@@ -4,8 +4,9 @@ Berechnet aus [OpenStreetMap](https://www.openstreetmap.org)-Daten, wo in einer 
 Straßenrand geparkt werden kann: Parkstreifen, ihre Kapazität und einzelne Stellplätze.
 
 Neuentwicklung von [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing).
-**Stand: Aufbau.** Parken am Fahrbahnrand funktioniert, separat erfasste Parkflächen, Haltestellen
-und Hindernisse fehlen noch. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
+**Stand: Aufbau.** Parken am Fahrbahnrand und separat erfasste Parkflächen funktionieren,
+Parkplätze und Garagen abseits der Straße kommen in eigenen Tabellen dazu, ihre Kapazität ist meist
+geschätzt. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
 
 ## Loslegen
 
@@ -14,9 +15,12 @@ Benötigt werden Docker mit Compose, `make`, `openssl` und [uv](https://docs.ast
 ```bash
 make setup
 make import FILE=data/neukoelln.osm.pbf
+make region ARGS="add neukoelln --bbox 13.41,52.47,13.46,52.495"
 make process
 make status
 make export
+make downloads
+make serve
 ```
 
 Die OSM-Datei legst du vorher in `data/` ab, zum Beispiel von
@@ -29,20 +33,77 @@ osmium extract -b 13.41,52.47,13.46,52.495 berlin-latest.osm.pbf -o data/neukoel
 
 Die Ergebnisse liegen als GeoPackage in `output/` und in der Datenbank im Schema `api`
 (`127.0.0.1:5440`, Nutzer und Datenbank `parkraum`, Passwort in `.env`).
-`make help` zeigt alle Befehle.
+Die Statistik je Region und Verwaltungsgebiet gibt es dort auch als Tabelle (`statistics.xlsx` und
+`statistics.csv`), `make statistics` zeigt sie im Terminal. `make help` zeigt alle Befehle.
+
+## Karte, API und Downloads
+
+`make serve` startet einen Webserver auf <http://localhost:8080>, `make unserve` beendet ihn:
+
+| Adresse | Inhalt |
+|---|---|
+| `/` | Demo der API: Karte mit Suche und Filtern, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf, Downloads |
+| `/regionen.html` | Alle Regionen auf einer Karte und als Tabelle, mit Datenstand und Downloads |
+| `/region.html?name=berlin` | Statistik einer Region: Kennzahlen, Bezirke und Stadtteile als Karte und Tabelle |
+| `/api/` | API nach OGC API Features mit Dokumentation (`/api/api.html`) und Kartenansicht |
+| `/tiles/` | Vektorkacheln mit Vorschau, zum Beispiel `/tiles/api.segment/{z}/{x}/{y}.pbf` |
+| `/export/` | Dateien je Region, geschrieben von `make downloads` |
+| `/processing.*`, `/index.json` | Alte Schnittstelle von vts.mapwebbing.eu ([ADR 0021](docs/adr/0021-webserver.md)) |
+
+Die API filtert nach Ausschnitt und Spalten:
+
+```bash
+curl "http://localhost:8080/api/collections/api.segment/items.json?bbox=13.42,52.47,13.44,52.49&management=free"
+```
+
+Neue Anwendungen nutzen `api`, was dort steht, beschreibt das [Datenmodell](docs/datenmodell.md).
+Bei vielen Regionen schreibt `make downloads ARGS="--jobs 2"` zwei davon gleichzeitig.
+Der Webserver ist nur auf dem eigenen Rechner erreichbar. Was für den Betrieb im Internet dazukommt, steht
+unter [Sicherheit](SECURITY.md).
+
+## Regionen
+
+Gerechnet wird nur innerhalb von Regionen. Neue kommen jederzeit dazu, solange sie im importierten
+Bestand liegen; ein neuer Import ist nicht nötig.
+
+```bash
+make region ARGS="search Berlin"
+make region ARGS="add berlin --relation 62422"
+make region ARGS="add altstadt --geojson data/altstadt.geojson"
+make region ARGS="list"
+make region ARGS="remove altstadt"
+```
+
+Der nächste Lauf berechnet die neue Region. Eine einzelne exportiert
+`make export ARGS="--region berlin"` nach `output/berlin/`. Quelle, Lizenz und
+Datenstand stehen in den Dateien und in `QUELLE.txt`.
+
+## Aktuell bleiben
+
+`make follow` startet einen Dienst, der alle 6 Stunden OSM-Änderungen holt, nur die betroffenen Kacheln neu
+berechnet und danach Statistik und Downloads erneuert. Den Takt legen `FOLLOW_INTERVAL` (Sekunden) und
+`DOWNLOADS_EVERY` (Stunden) in `.env` fest. `make unfollow` beendet ihn. Einmalig geht es mit `make update`,
+`make process` und `make downloads`.
+
+Die Änderungen kommen voreingestellt einmal am Tag von Geofabrik und umfassen ganz Deutschland. Wer nur einen Teil
+importiert hat, setzt `REPLICATION_SERVER` in `.env` auf die Adresse für dieses Gebiet, für Berlin zum Beispiel
+`https://download.geofabrik.de/europe/germany/berlin/updates`. Sonst sammeln sich fremde Daten an. Die
+importierte Datei darf höchstens etwa drei Monate alt sein, ältere Änderungen gibt es dort nicht mehr.
 
 ## Annahmen ändern
 
 Fahrzeugmaße, Straßenbreiten und Abstände stehen in
 [parameters.toml](src/parkraum/parameters.toml). Nach einer Änderung das Image mit `make setup`
-neu bauen und `make process` ausführen; ein neuer Import ist nicht nötig.
+neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neuer Import ist nicht nötig.
 
 ## Dokumentation
 
+- [Methodik](docs/methodik.md): wie die Stellplätze berechnet werden, verständlich erklärt
 - [Architektur](docs/architektur.md): Ablauf, Schemas, Fehlerverhalten
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe
 - [Migration](docs/migration.md): Unterschiede zur alten Pipeline und offene Schritte
 - [Entscheidungen](docs/adr/README.md): warum etwas so gebaut ist
+- [Changelog](CHANGELOG.md): was sich geändert hat und ob ein neuer Import nötig ist
 - [Mitarbeiten](CONTRIBUTING.md) und [Sicherheit](SECURITY.md)
 
 ## Lizenz

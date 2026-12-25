@@ -1,6 +1,6 @@
 # 0003: Bauen, prüfen, dann veröffentlichen
 
-Status: angenommen, Dezember 2026
+Status: ersetzt durch [0010](0010-regionen.md): Geprüft und veröffentlicht wird jetzt je Stapel Kacheln.
 
 ## Kontext
 Die alte Pipeline überschrieb Tabellen direkt und lief nach SQL-Fehlern weiter. Nutzer konnten halbe

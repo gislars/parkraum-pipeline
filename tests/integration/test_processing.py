@@ -2,6 +2,8 @@
 
 import pytest
 
+from tests.integration.osm import LAT, LON, METERS_PER_DEGREE_LAT, METERS_PER_DEGREE_LON
+
 PARALLEL = {"parking__both": "lane", "parking__both__orientation": "parallel"}
 SEGMENTS = "select side, length_m, capacity from api.segment order by side, id"
 
@@ -21,14 +23,42 @@ def test_straight_street(osm, run):
     assert query("select count(*) from api.space") == [(38,)]
 
 
-def test_kerb_lies_at_edge_of_carriageway(osm, run):
-    osm.way((0, 0), (100, 0), width="8", parking__left="lane")
+@pytest.mark.parametrize(
+    ("tags", "left", "right"),
+    [
+        ({}, 5, 5),
+        # Die OSM-Linie liegt in der Mitte der freien Fahrgasse, nicht der Fahrbahn.
+        ({"left": "lane"}, 6, 4),
+        ({"left": "lane", "right": "lane"}, 5, 5),
+        ({"left": "lane", "right": "lane", "right:orientation": "perpendicular"}, 3.5, 6.5),
+        ({"left": "half_on_kerb", "left:orientation": "parallel"}, 5.5, 4.5),
+        ({"left": "street_side"}, 5, 5),
+        ({"left": "on_kerb", "left:orientation": "parallel"}, 5, 5),
+        ({"left": "lane", "left:width": "3"}, 6.5, 3.5),
+        # Ein Taxistand belegt die Fahrbahn genauso.
+        ({"left": "lane", "left:taxi": "designated"}, 6, 4),
+        ({"left": "no", "left:orientation": "parallel"}, 5, 5),
+    ],
+)
+def test_kerb_position(osm, run, tags, left, right):
+    osm.way((0, 0), (100, 0), width="10", **{f"parking:{k}": v for k, v in tags.items()})
     rows = run()(
-        "select k.side, st_y(st_centroid(k.geom)) - st_y(st_centroid(r.geom))"
-        " from core.kerb_line k join core.road r using (way_id) order by 1"
+        "select k.side, st_y(st_centroid(st_transform(k.geom, 25833)))"
+        " - st_y(st_centroid(st_transform(r.geom, 25833)))"
+        " from core.kerb_line k join osm.road r using (way_id) order by 1"
     )
-    assert rows[0] == ("left", pytest.approx(4, abs=0.05))
-    assert rows[1] == ("right", pytest.approx(-4, abs=0.05))
+    assert rows == [
+        ("left", pytest.approx(left, abs=0.05)),
+        ("right", pytest.approx(-right, abs=0.05)),
+    ]
+
+
+def test_kerb_stays_on_its_side_of_narrow_streets(osm, run):
+    osm.way(
+        (0, 0), (100, 0), width="4", parking__left="lane", parking__left__orientation="diagonal"
+    )
+    rows = run()("select side, offset_m from core.kerb_line order by 1")
+    assert rows == [("left", 4.5), ("right", 0)]
 
 
 @pytest.mark.parametrize(
@@ -51,11 +81,37 @@ def test_side_street_clears_only_its_own_side(osm, run):
     assert lengths(rows, "right") == [pytest.approx(89.5, abs=0.3)] * 2
 
 
+def test_construction_site_only_clears_junction(osm, run):
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, 0), (100, -80), highway="construction", construction="residential", **PARALLEL)
+    query = run()
+    assert lengths(query(SEGMENTS), "right") == [pytest.approx(89.5, abs=0.3)] * 2
+    assert query("select count(*) from api.kerb_line") == [(2,)]
+
+
+@pytest.mark.parametrize("construction", ["footway", None])
+def test_construction_without_road_class_is_ignored(osm, run, construction):
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    tags = {"construction": construction} if construction else {}
+    osm.way((100, 0), (100, -80), highway="construction", **tags)
+    assert lengths(run()(SEGMENTS), "right") == [pytest.approx(200, abs=0.3)]
+
+
+def test_junction_clearance_follows_the_kerb(osm, run):
+    """Bei einseitigem Parken liegt auch die Einmündung nicht mittig zur OSM-Linie."""
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, 0), (100, -80), width="10", parking__left="lane")
+    # nach Süden gezeichnet: links ist Osten, dort 6 m + 5 m, im Westen 4 m + 5 m
+    assert lengths(run()(SEGMENTS), "right") == [
+        pytest.approx(89, abs=0.3),
+        pytest.approx(91, abs=0.3),
+    ]
+
+
 def test_split_way_is_not_a_junction(osm, run):
     osm.way((0, 0), (100, 0), name="A-Straße", **PARALLEL)
     osm.way((100, 0), (200, 0), name="B-Straße", **PARALLEL)
     query = run()
-    assert query("select count(*) from core.junction") == [(0,)]
     assert lengths(query(SEGMENTS), "left") == [pytest.approx(100, abs=0.2)] * 2
 
 
@@ -121,3 +177,106 @@ def test_status_of_each_side(osm, run):
     ]
     assert query("select capacity, capacity_source from api.segment") == [(None, None)]
     assert query("select code from api.tag_issue") == [("orientation_unusable",)]
+
+
+@pytest.mark.own_import  # feste Koordinaten
+def test_hairpin_at_junction(osm, run):
+    """Way 10360285 in Berlin, an dem einseitige Puffer in GEOS abbrachen."""
+    degrees = [
+        (13.3306731, 52.4770295),
+        (13.3306983, 52.4770294),
+        (13.3309775, 52.4770284),
+        (13.331002, 52.4770417),
+        (13.3309637, 52.4770654),
+        (13.3309531, 52.4770733),
+        (13.3309298, 52.4770894),
+        (13.3309133, 52.4771064),
+        (13.3309008, 52.4771245),
+        (13.3308923, 52.4771443),
+        (13.330887, 52.4771641),
+        (13.330884, 52.4771812),
+        (13.3308857, 52.4772078),
+        (13.330896, 52.4772301),
+        (13.3309029, 52.4772433),
+        (13.3309126, 52.4772547),
+        (13.3309229, 52.4772635),
+        (13.3309366, 52.4772739),
+        (13.3309492, 52.4772834),
+        (13.3309695, 52.4772941),
+        (13.3309905, 52.4773038),
+        (13.3310105, 52.4773113),
+        (13.3310302, 52.477317),
+        (13.3310516, 52.4773203),
+        (13.3310708, 52.4773224),
+        (13.3309916, 52.477345),
+        (13.3309813, 52.4773479),
+        (13.3306836, 52.4773482),
+        (13.3305718, 52.4773483),
+        (13.3305373, 52.4773483),
+        (13.3304249, 52.4773484),
+        (13.330237, 52.4773486),
+        (13.3302233, 52.4773444),
+        (13.3301609, 52.4773252),
+        (13.3301818, 52.477324),
+        (13.3302067, 52.4773183),
+        (13.3302354, 52.4773102),
+        (13.3302599, 52.4773017),
+        (13.3302838, 52.4772924),
+        (13.3302976, 52.4772852),
+        (13.3303051, 52.4772818),
+        (13.3303274, 52.4772661),
+        (13.3303379, 52.4772539),
+        (13.3303506, 52.4772345),
+        (13.3303558, 52.4772195),
+        (13.3303565, 52.477201),
+        (13.330355, 52.4771787),
+        (13.3303508, 52.4771582),
+        (13.3303408, 52.4771343),
+        (13.3303272, 52.4771158),
+        (13.3303004, 52.477089),
+        (13.3302847, 52.4770774),
+        (13.3302799, 52.4770745),
+        (13.3302352, 52.4770477),
+        (13.3302518, 52.4770362),
+        (13.3302579, 52.477032),
+        (13.3305399, 52.4770303),
+        (13.3305666, 52.4770301),
+        (13.3306222, 52.4770298),
+        (13.3306731, 52.4770295),
+    ]
+    hairpin = [
+        ((lon - LON) * METERS_PER_DEGREE_LON, (lat - LAT) * METERS_PER_DEGREE_LAT)
+        for lon, lat in degrees
+    ]
+    osm.way(*hairpin)
+    for x, y in hairpin[1:-1]:
+        osm.way((x, y), (x + 60, y))
+    assert run()("select count(distinct way_id) from api.kerb_line") == [(len(hairpin) - 1,)]
+
+
+@pytest.mark.own_import  # feste Koordinaten
+def test_kerb_of_several_lines(osm, run):
+    """Way 22098101 in Berlin: Der versetzte Bordstein zerfällt in mehrere Linien."""
+    degrees = [
+        (13.5102525, 52.5237707),
+        (13.5102516, 52.5237446),
+        (13.5102405, 52.5232606),
+        (13.5100578, 52.5231265),
+        (13.5099896, 52.5229619),
+        (13.5100174, 52.5229111),
+        (13.5100634, 52.5228991),
+        (13.510106, 52.522888),
+        (13.5102427, 52.5229312),
+        (13.5102578, 52.5230324),
+        (13.5102405, 52.5232606),
+    ]
+    points = [
+        ((lon - LON) * METERS_PER_DEGREE_LON, (lat - LAT) * METERS_PER_DEGREE_LAT)
+        for lon, lat in degrees
+    ]
+    osm.way(*points, parking__left="lane")
+    query = run()
+    assert query("select geometrytype(geom) from api.kerb_line where side = 'left'") == [
+        ("MULTILINESTRING",)
+    ]
+    assert len(query(SEGMENTS)) > 1

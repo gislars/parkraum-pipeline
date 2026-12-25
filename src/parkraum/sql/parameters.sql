@@ -1,9 +1,36 @@
 create table param (
-    srid integer not null,
     min_segment_m double precision not null,
     junction_clearance_m double precision not null,
     junction_reach_m double precision not null,
-    min_driveway_radius_m double precision not null
+    min_driveway_radius_m double precision not null,
+    area_reach_m double precision not null,
+    point_reach_m double precision not null,
+    double_row_depth double precision not null,
+    stop_clearance_m double precision not null,
+    stop_reach_m double precision not null,
+    platform_kerb_m double precision not null,
+    obstacle_reach_m double precision not null,
+    facility_reach_m double precision not null,
+    obstacle_margin_m double precision not null,
+    stand_width_m double precision not null,
+    stand_capacity double precision not null check (stand_capacity > 0),
+    max_stands double precision not null,
+    min_lane_m double precision not null,
+    car_sharing_reach_m double precision not null,
+    charging_reach_m double precision not null,
+    charging_capacity double precision not null,
+    charging_max_capacity double precision not null,
+    lot_road_m double precision not null,
+    lot_small_m2 double precision not null,
+    lot_medium_m2 double precision not null,
+    lot_mapped_share double precision not null,
+    lot_overlap_share double precision not null,
+    statistics_min_cover double precision not null,
+    statistics_min_coverage double precision not null,
+    label_offset_m double precision not null,
+    context_m double precision not null,
+    -- metrisches Koordinatensystem dieser Berechnung, je nach Lage der Kacheln
+    srid integer not null
 );
 
 create table param_road_width (
@@ -21,4 +48,29 @@ create table param_vehicle (
 create table param_crossing (
     crossing_type text primary key,
     radius_m double precision not null check (radius_m > 0)
+);
+
+create table param_obstacle (
+    kind text primary key,
+    radius_m double precision not null check (radius_m > 0)
+);
+
+create table param_strip_width (
+    orientation text primary key,
+    width_m double precision not null check (width_m > 0)
+);
+
+create table param_carriageway_share (
+    position text primary key,
+    share double precision not null check (share between 0 and 1)
+);
+
+create table param_lot_space (
+    kind text primary key,
+    area_m2 double precision not null check (area_m2 > 0)
+);
+
+create table param_disabled_space (
+    orientation text primary key,
+    length_m double precision not null check (length_m > 0)
 );

@@ -1,0 +1,6 @@
+# Nur für tests/readme.sh: Datenbank im Arbeitsspeicher statt im Volume.
+services:
+  db:
+    restart: "no"
+    volumes: !reset []
+    tmpfs: [/var/lib/postgresql]

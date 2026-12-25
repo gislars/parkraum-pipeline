@@ -2,36 +2,121 @@
 
 ```mermaid
 flowchart LR
-    pbf[OSM-Datei] -->|osm2pgsql + Lua| osm[(osm)]
-    osm -->|SQL-Stufen| build[(build)]
-    toml[parameters.toml] --> build
-    build -->|Prüfungen bestanden| core[(core)]
+    pbf[OSM-Datei] -->|import| osm[(osm)]
+    diff[OSM-Änderungen] -->|update| osm
+    osm -->|geänderte Kacheln| cell[(meta.cell<br>Warteschlange)]
+    region[meta.region] -->|neue Kacheln| cell
+    cell -->|SQL-Stufen und Prüfungen| core[(core)]
+    toml[parameters.toml] --> core
     core --> api[(api)]
-    core --> legacy[(legacy)]
-    api --> export[GeoPackage / GeoJSON]
+    core --> processing[(processing)]
+    api --> export[GeoPackage / GeoJSON<br>Statistik als Excel / CSV]
+    api --> services[Kacheln und API]
+    processing --> services
+    services --> web[Webserver<br>Karte, API, Downloads]
+    export --> web
 ```
 
 | Schema | Inhalt | Stabil? |
 |---|---|---|
-| `osm` | Ausgewertete Rohdaten, eine Zeile je Straßenseite | intern |
-| `build` | Lauf in Arbeit | intern |
-| `core` | Zuletzt veröffentlichte Berechnung (EPSG:25833, Meter) | intern |
+| `osm` | OSM-Bestand: ausgewertete Rohdaten und die Zwischentabellen von osm2pgsql (`planet_osm_*`), EPSG:3857 | intern |
+| `core` | Veröffentlichtes Ergebnis, EPSG:4326 | intern |
 | `api` | Öffentliche Views (EPSG:4326) | ja |
-| `legacy` | Alte Tabellennamen für den Übergang | bis zur Ablösung |
-| `meta` | Läufe und Laufzeiten | intern |
+| `processing` | Alte Schnittstelle von vts.mapwebbing.eu, siehe [ADR 0021](adr/0021-webserver.md) | ja, bis alle Abnehmer `api` nutzen |
+| `meta` | Regionen, Warteschlange, Läufe und Laufzeiten | intern |
+
+Warum so gebaut wurde, steht in [ADR 0010](adr/0010-regionen.md).
+
+## Regionen und Kacheln
+
+Es gibt einen gemeinsamen OSM-Bestand. Eine Region ist nur eine Grenze darin und braucht keinen eigenen
+Import. Überlappen sich Regionen, wird trotzdem nur einmal gerechnet. Die Grenze ist eine Kopie: Ändert
+sie sich in OSM, muss die Region entfernt und neu angelegt werden.
+
+Gerechnet wird in Kacheln der Zoomstufe 15. Jede Straße und jede Parkfläche gehört zu genau einer Kachel,
+nämlich zu der, in der ihr erster Punkt liegt. Ragt eine Straße in die Region, wird deshalb auch ihre
+Kachel außerhalb der Grenze berechnet.
+
+Nachbarn beeinflussen sich, zum Beispiel an Kreuzungen. Beim Rechnen kommen darum anliegende Objekte dazu,
+und bei einer Änderung wird alles im Umkreis von `context_m` neu berechnet. Der Wert in
+`parameters.toml` muss größer sein als alle anderen Reichweiten dort.
+
+Weiter wirken nur gleiche Parkstreifen über mehrere Ways, denn sie werden gemeinsam gezählt. Alle Ways eines
+solchen Streifens kommen beim Rechnen dazu und werden bei einer Änderung zusammen neu berechnet, siehe
+[ADR 0013](adr/0013-verbundene-streifen.md).
+
+## Warteschlange
+
+`parkraum update` spielt Änderungen in den Bestand ein, osm2pgsql meldet die betroffenen Kacheln.
+`parkraum process` arbeitet die wartenden Kacheln in `meta.cell` ab, `parkraum follow` macht beides
+fortlaufend. Änderungen kommen vor neuen Regionen, eine große neue Region hält sie also nicht auf.
+Mehrere Stapel laufen mit `--jobs` gleichzeitig. Bei `parkraum downloads` schreibt `--jobs` mehrere Regionen
+gleichzeitig, `follow` nutzt den Wert für beides.
+
+Vollständig neu gerechnet wird nach einem Import, mit `process --all` und automatisch in zwei Fällen:
+
+| Geändert | Folge |
+|---|---|
+| Parameter oder SQL-Stufen | Das alte Ergebnis bleibt stehen und wird Stapel für Stapel ersetzt |
+| Tabellen oder Views (`core.sql`) | Das Ergebnis wird geleert und ist bis zum Ende der Berechnung unvollständig |
+
+Ändern sich die Regeln zum Einlesen (`src/parkraum/lua/`), passt der OSM-Bestand nicht mehr. `process`,
+`update` und das Ändern von Regionen brechen dann ab und verlangen einen neuen Import. Regionen und das alte Ergebnis bleiben stehen.
 
 ## Stufen
 
-1. `010_road`: Straßen mit gemessener oder angenommener Breite
-2. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
-3. `030_junction`: Knoten mit mindestens drei Armen und die Flächen ihrer Straßen
-4. `040_cutout`: gesperrte Flächen mit Grund
-5. `050_segment`: verbleibende Parkstreifen mit Kapazität
-6. `060_space`: ein Punkt je Stellplatz
+Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zone.
+
+1. `000_input`: Straßen, Parkflächen, Parkplätze, Haltestellen, Hindernisse, Carsharing-Stationen und
+   Ladesäulen der Kacheln mit ihrem Umfeld
+2. `010_road`: Straßen mit gemessener oder angenommener Breite
+3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
+4. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
+5. `041_charging`: Stücke der Parkstreifen, die an einer Ladesäule zum Laden reserviert sind
+6. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
+7. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
+8. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
+9. `050_cutout`: gesperrte Flächen mit Grund
+10. `060_segment`: verbleibende Parkstreifen mit Kapazität
+11. `070_space`: ein Punkt je Stellplatz
+12. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+
+## Statistik
+
+`sql/statistics.sql` ist keine Stufe. Es läuft bei jedem Export und mit `parkraum statistics` über das ganze
+Ergebnis und füllt `api.statistics`, siehe [ADR 0020](adr/0020-statistik.md). Direkt danach
+schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
+
+## Webserver
+
+`make serve` startet drei Dienste. Erreichbar ist nur `web`, die anderen beiden stehen dahinter:
+
+| Dienst | Aufgabe |
+|---|---|
+| `web` | nginx: Startseite, Zwischenspeicher für Kacheln, Downloads, alte Adressen |
+| `tiles` | pg_tileserv: Vektorkacheln aus `api` und `processing` |
+| `features` | pg_featureserv: API nach OGC API Features, nur `api` |
+
+Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen
+vergleicht `changed_tiles.sql` alte und neue Zeilen. Kartenkacheln mit Unterschieden bekommen in
+`output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder Anfrage liest.
+Alle anderen bleiben gültig, auch wenn sie neu berechnet wurden. Neue Statistik betrifft nur die Kacheln mit
+Kennzahlen, neue Spalten oder eine entfernte Region betreffen alle. Browser fragen mit der Kennung nach (`ETag`) und
+laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welche nachlädt
+([ADR 0023](adr/0023-kachelspeicher.md)).
+Fällt der Kacheldienst aus, liefert der Webserver die gespeicherten Kacheln weiter.
+
+Nach jedem Lauf schreibt `sql/stamp.sql` den Datenstand als Kommentar an die Views in `processing`. Er erscheint
+als `description` in `/processing.parking_segments.json`.
 
 ## Wenn etwas schiefgeht
 
-Gerechnet wird in `build`. Erst wenn alle Stufen und Prüfungen erfolgreich waren, ersetzt eine
-Transaktion `core` und die Views. Bei einem Fehler bleibt das alte Ergebnis stehen, `build` bleibt
-zur Fehlersuche erhalten, und `parkraum status` zeigt den Grund. Eine Sperre verhindert zwei
-gleichzeitige Läufe.
+Jeder Stapel ist eine Transaktion. Erst wenn alle Stufen und Prüfungen erfolgreich waren, ersetzt sie das
+Ergebnis dieser Kacheln. Bei einem Fehler wird der Stapel halbiert, bis die fehlerhafte Kachel allein
+übrig ist. Dort bleibt das alte Ergebnis stehen, die übrigen Kacheln werden veröffentlicht.
+
+`parkraum status` nennt gescheiterte Kacheln, die Meldung steht in `meta.cell.error`. Sie werden erneut
+berechnet, sobald sich dort etwas ändert, oder mit `parkraum process --retry`.
+
+Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
+einen Import während einer Berechnung.
