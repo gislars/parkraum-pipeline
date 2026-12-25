@@ -14,7 +14,7 @@ mit 12,2 m² je Stellplatz. Auf Parkplätzen über 200 m² ergibt das mehr als d
   genauer und bleiben deshalb getrennt.
 - **Kapazität** aus dem Tag. Sonst zählen eingezeichnete Stellplätze, wenn sie mindestens 30 % der Fläche
   bedecken. Sonst wird aus der Fläche geschätzt.
-- **Fläche je Stellplatz** nach Art. Garagen, Parkhäuser und Tiefgaragen nach dem
+- **Fläche je Stellplatz** nach Art. Garagen, Carports, Parkhäuser und Tiefgaragen nach dem
   [Methodenbericht](https://parkraum.osm-verkehrswende.org/project-prototype-neukoelln/report/) der
   Parkraumkarte Neukölln. Parkplätze nach Größe in drei Stufen, abgeleitet aus Berliner Flächen mit
   erfasster Kapazität, denn große enthalten mehr Fahrwege.

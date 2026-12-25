@@ -13,4 +13,4 @@ Straße in der Nähe des Knotens, erweitert um 5 m. Zufahrten nutzen dasselbe Ve
 ## Folgen
 Keine Reste in Einmündungen und keine Sonderfälle für geteilte Ways. An T-Kreuzungen bleibt die
 durchgehende Seite frei zum Parken. Straßen, die in OSM keinen gemeinsamen Knoten haben, gelten nicht
-als Kreuzung.
+als Kreuzung. Schräge Einmündungen und Radwege ergänzt [ADR 0028](0028-radwege-und-wendeplaetze.md).

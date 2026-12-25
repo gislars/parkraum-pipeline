@@ -104,7 +104,8 @@ Aus den Streifen wird alles herausgeschnitten, wo nicht geparkt werden darf oder
 
 | Stelle | Was frei bleibt |
 |---|---|
-| Kreuzung, Einmündung | Breite der anderen Straße und 5 m Abstand auf jeder Seite. Gegenüber einer Einmündung darf geparkt werden |
+| Kreuzung, Einmündung | Breite der anderen Straße und 5 m Abstand auf jeder Seite, vor der Kreuzung 8 m, wenn rechts der Fahrbahn ein Radweg angelegt ist. Gegenüber einer Einmündung darf geparkt werden |
+| Wendekreis, Wendeschleife | 10 m und 15 m um die Mitte |
 | Zufahrt | Breite der Zufahrt, mindestens 4 m |
 | Zebrastreifen, Fußgängerampel | je 4,5 m nach beiden Seiten |
 | Ampel an der Haltelinie | je 10 m nach beiden Seiten, nur auf der Straßenseite der betroffenen Fahrtrichtung |
@@ -118,8 +119,10 @@ Dabei gilt:
 
 - **Hindernisse zählen in der Regel nur mit einem eigenen Vermerk in OSM,** dass sie das Parken behindern
   (`obstacle:parking=yes`). Ein Straßenbaum ohne diesen Vermerk verringert die Zahl nicht.
-- **Ohne Vermerk zählen** nur Laderampen, Parklets, Sperrflächen und Abstellanlagen für Zweiräder und E-Scooter, die
-  laut OSM im Parkstreifen liegen. Bei ihnen ist auch so klar, dass sie Parkraum belegen.
+- **Ohne Vermerk zählen** nur Laderampen, Parklets, Sperrflächen sowie Mobilitätsstationen und Abstellanlagen für
+  Zweiräder und E-Scooter, die laut OSM im Parkstreifen liegen. Bei ihnen ist auch so klar, dass sie Parkraum belegen.
+- **Poller zählen nur mit Vermerk.** Sperren sie eine Abstellfläche ab, wird die erfasste Fläche abgezogen, nicht der
+  einzelne Poller.
 - **Eingezeichnete Parkflächen** gelten so, wie sie gezeichnet sind. Nur Zufahrten und Querungen, die hindurchführen,
   und Hindernisse, die darin liegen, werden abgezogen.
 - **Haltestellen** sperren ganztägig, auch wenn dort nur zeitweise ein Bus fährt. In Parkbuchten und auf
@@ -138,7 +141,7 @@ auf die verbliebenen Abschnitte verteilt. Abzüge verringern sie nicht. In der S
 | Aufstellung | Platz für ein Fahrzeug | Abstand von Fahrzeug zu Fahrzeug |
 |---|---|---|
 | längs | 4,4 m | 5,2 m |
-| schräg (45°) | 4,38 m | 3,1 m |
+| schräg (54°) | 4,04 m | 3,1 m |
 | quer | 1,8 m | 2,5 m |
 
 Das erste Fahrzeug braucht nur seinen eigenen Platz, jedes weitere den ganzen Abstand. Es zählen nur ganze Fahrzeuge,
@@ -155,7 +158,7 @@ Besonderheiten:
 - **Versetztes Parken:** In manchen schmalen Straßen ist Parken auf beiden Seiten erlaubt, aber nicht nebeneinander. Ist
   das in OSM eingetragen, zählt jede Seite nur zur Hälfte, auch bei einer eingetragenen Anzahl.
 - **Eingezeichnete Parkflächen** haben mindestens einen Stellplatz, auch wenn sie sehr klein sind.
-- **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,95 m breit.
+- **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,33 m breit.
 
 Jeder gezählte Stellplatz am Straßenrand bekommt einen Punkt auf der Karte. Er zeigt eine rechnerische Verteilung, keine
 markierte Parklücke.
@@ -196,7 +199,8 @@ Für die Berechnung wird die Fläche durch den Platzbedarf je Stellplatz geteilt
 | größerer Parkplatz, Parkdach | 28 m² |
 | Parkhaus | 28,2 m² je Etage |
 | Tiefgarage | 31,3 m², gerechnet mit einer Etage |
-| Garage, Carport | 16,8 m² |
+| Garage | 16,8 m² |
+| Carport | 14,9 m² |
 
 Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen berechneter Zahl
 abgezogen. Ist von einer Tiefgarage nur die Einfahrt eingetragen, fehlt sie in der Summe.

@@ -19,7 +19,7 @@ def test_default_parameters_are_complete():
         ("default = 11", "", "road_width_m.default"),
         ("default = 0.5", "", "obstacle_radius_m.default"),
         ("garage = 16.8", "", "lot_space_m2.garage"),
-        ("diagonal = 4.95", "", "disabled_space_m.diagonal"),
+        ("diagonal = 4.33", "", "disabled_space_m.diagonal"),
         ("[crossing_radius_m]", "[anderes]", "crossing_radius_m"),
         ("[general]", "[general", "kein gültiges TOML"),
     ],

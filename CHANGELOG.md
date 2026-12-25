@@ -20,6 +20,10 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
   Flächen stehen mit Grund in `api.cutout`. [Separate Parkflächen](docs/adr/0009-parkflaechen.md),
   [einzelne Stellplätze](docs/adr/0016-einzelne-stellplaetze.md) und
   [versetztes Parken](docs/adr/0017-versetztes-parken.md) sind berücksichtigt.
+- **Kreuzungen und Wendeplätze:** 8 m frei vor Kreuzungen mit Radweg, dazu Wendekreise und Wendeschleifen.
+  Braucht einen neuen Import ([ADR 0028](docs/adr/0028-radwege-und-wendeplaetze.md)).
+- **Mobilitätsstationen** auf der Fahrbahn zählen als Hindernis. Braucht einen neuen Import
+  ([ADR 0012](docs/adr/0012-hindernisse.md)).
 - **Abseits der Straße:** Parkplätze und Garagen in `api.parking_lot`, Einfahrten in `api.parking_entrance`, getrennt
   gezählt ([ADR 0015](docs/adr/0015-parkplaetze.md)).
 - **Parkregeln** als Klassen in `api.segment`: Bewirtschaftung, Einschränkungen und Zugang

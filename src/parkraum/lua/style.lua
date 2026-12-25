@@ -3,6 +3,7 @@ package.path = osm2pgsql.config_dir .. "/?.lua;" .. package.path
 
 local parking = require("parking")
 local obstacles = require("obstacles")
+local cycleways = require("cycleways")
 local units = require("units")
 
 local SCHEMA = "osm"
@@ -36,6 +37,8 @@ local road = osm2pgsql.define_way_table("road", {
     { column = "operator_type", type = "text" },
     { column = "surface", type = "text" },
     { column = "width_m", type = "real" },
+    { column = "has_track_left", type = "bool", not_null = true },
+    { column = "has_track_right", type = "bool", not_null = true },
     geometry("linestring"),
 }, { schema = SCHEMA })
 
@@ -158,6 +161,12 @@ local crossing = osm2pgsql.define_node_table("crossing", {
     geometry("point"),
 }, { schema = SCHEMA })
 
+-- Wendekreise und Wendeschleifen am Ende einer Straße.
+local turning_place = osm2pgsql.define_node_table("turning_place", {
+    { column = "kind", type = "text", not_null = true },
+    geometry("point"),
+}, { schema = SCHEMA })
+
 -- Haltestellen: kind ist bus, tram oder sign (Zeichen 224 ohne Haltestellen-Tag).
 local stop = osm2pgsql.define_node_table("stop", {
     { column = "kind", type = "text", not_null = true },
@@ -270,6 +279,9 @@ function osm2pgsql.process_node(object)
     if kind then
         stop:insert({ kind = kind, geom = object:as_point() })
     end
+    if tags.highway == "turning_circle" or tags.highway == "turning_loop" then
+        turning_place:insert({ kind = tags.highway, geom = object:as_point() })
+    end
     if tags.highway ~= "crossing" and tags.highway ~= "traffic_signals" then
         return
     end
@@ -322,6 +334,7 @@ function osm2pgsql.process_way(object)
         return
     end
 
+    local has_track_left, has_track_right = cycleways.tracks(tags)
     road:insert({
         highway = highway,
         under_construction = under_construction,
@@ -333,6 +346,8 @@ function osm2pgsql.process_way(object)
         width_m = units.to_meters(tags["width:carriageway"])
             or units.to_meters(tags.width)
             or units.to_meters(tags.est_width),
+        has_track_left = has_track_left,
+        has_track_right = has_track_right,
         geom = object:as_linestring(),
     })
 

@@ -49,6 +49,8 @@ select
     m.oneway,
     m.operator_type,
     m.surface,
+    m.has_track_left,
+    m.has_track_right,
     m.highway = 'service' as is_service,
     m.is_width_tagged,
     m.strip_left_m + m.strip_right_m as strips_m,

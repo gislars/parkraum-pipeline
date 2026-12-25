@@ -162,7 +162,7 @@ nur Flächen, die einen Streifen treffen.
 | Spalte | Bedeutung |
 |---|---|
 | `reason` | Grund, siehe unten |
-| `kind` | genauere Art bei `obstacle` und `stop`, zum Beispiel `tree` oder `bus`, sonst leer |
+| `kind` | genauere Art bei `obstacle`, `stop` und `turning`, zum Beispiel `tree` oder `bus`, sonst leer |
 | `streets` | Straßen, deren Parkstreifen die Fläche sperrt; leer, wenn sie keinen Namen haben. Andere Streifen dürfen hindurchlaufen, an Kreuzungen etwa die der querenden Straße |
 
 | Grund | Bedeutung |
@@ -171,6 +171,7 @@ nur Flächen, die einen Streifen treffen.
 | `driveway` | Zufahrt |
 | `crossing` | Querung oder Ampel |
 | `stop` | Haltestelle |
+| `turning` | Wendekreis oder Wendeschleife |
 | `obstacle` | Hindernis am Bordstein |
 | `parking_area` | separat erfasste Parkfläche, dort gilt sie statt des Streifens |
 

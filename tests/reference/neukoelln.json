@@ -1,6 +1,6 @@
 {
   "Segmente, Meter, Stellplätze je Ausrichtung und Quelle": {
-    "Fläche, diagonal, estimated": [35, 1340, 403],
+    "Fläche, diagonal, estimated": [35, 1340, 406],
     "Fläche, diagonal, tag": [36, 786, 247],
     "Fläche, parallel, estimated": [158, 5526, 1009],
     "Fläche, parallel, tag": [180, 1749, 290],
@@ -8,11 +8,11 @@
     "Fläche, perpendicular, tag": [236, 3717, 1405],
     "Punkt, parallel, estimated": [4, 31, 6],
     "Punkt, parallel, tag": [21, 134, 22],
-    "Straße, diagonal, estimated": [192, 8942, 2728],
+    "Straße, diagonal, estimated": [192, 8935, 2747],
     "Straße, diagonal, tag": [2, 37, 11],
-    "Straße, parallel, estimated": [2890, 92929, 16986],
+    "Straße, parallel, estimated": [2887, 92724, 16948],
     "Straße, parallel, tag": [7, 69, 10],
-    "Straße, perpendicular, estimated": [131, 4044, 1592],
+    "Straße, perpendicular, estimated": [130, 4034, 1588],
     "Straße, perpendicular, tag": [22, 426, 126]
   },
   "Bordsteine, Meter je Status": {
@@ -25,10 +25,11 @@
   "Ausstanzungen je Grund": {
     "crossing": [1448],
     "driveway": [1428],
-    "junction": [1150],
-    "obstacle": [811],
+    "junction": [1194],
+    "obstacle": [817],
     "parking_area": [136],
-    "stop": [54]
+    "stop": [54],
+    "turning": [14]
   },
   "Auffällige Tags je Code": {
     "area_without_road": [3],
@@ -37,15 +38,15 @@
     "orientation_assumed": [5]
   },
   "Stellplätze je Bewirtschaftung": {
-    "free": [22024],
-    "mixed": [3967],
+    "free": [21998],
+    "mixed": [3973],
     "paid": [4],
     "unknown": [381]
   },
   "Stellplätze je Zugang": {
     "other": [21],
     "private": [63],
-    "public": [26292]
+    "public": [26272]
   },
   "Stellplätze je Einschränkung": {
     "dauerhaft, access_restriction": [63],
@@ -61,11 +62,11 @@
     "zeitweise, loading": [303],
     "zeitweise, no_parking": [324],
     "zeitweise, no_stopping": [535],
-    "zeitweise, time_limited": [422],
+    "zeitweise, time_limited": [421],
     "zeitweise, vehicle_restriction": [8]
   },
   "Abseits der Straße, Objekte und Stellplätze je Art und Quelle": {
-    "carport, estimated": [5, 15],
+    "carport, estimated": [5, 16],
     "carport, tag": [17, 131],
     "garage, estimated": [133, 893],
     "garage, tag": [143, 1003],
@@ -87,6 +88,6 @@
     "underground": [151]
   },
   "Summe": {
-    "Segmente, Meter, Stellplätze": [4106, 123666, 26376]
+    "Segmente, Meter, Stellplätze": [4102, 123443, 26356]
   }
 }
