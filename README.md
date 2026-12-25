@@ -6,7 +6,7 @@ Straßenrand geparkt werden kann: Parkstreifen, ihre Kapazität und einzelne Ste
 Neuentwicklung von [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing).
 **Stand: Aufbau.** Parken am Fahrbahnrand und separat erfasste Parkflächen funktionieren,
 Parkplätze und Garagen abseits der Straße kommen in eigenen Tabellen dazu, ihre Kapazität ist meist
-geschätzt. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
+berechnet. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
 
 ## Loslegen
 
@@ -90,6 +90,43 @@ Die Änderungen kommen voreingestellt einmal am Tag von Geofabrik und umfassen g
 importiert hat, setzt `REPLICATION_SERVER` in `.env` auf die Adresse für dieses Gebiet, für Berlin zum Beispiel
 `https://download.geofabrik.de/europe/germany/berlin/updates`. Sonst sammeln sich fremde Daten an. Die
 importierte Datei darf höchstens etwa drei Monate alt sein, ältere Änderungen gibt es dort nicht mehr.
+
+Scheitert ein Durchgang, folgt nach einer Stunde der nächste Versuch.
+
+## Verlauf der Erfassung
+
+Auf der Seite einer Region zeigt ein Diagramm, wie sich die Erfassung seit 2021 entwickelt hat. Die Vergangenheit wird
+einmal eingelesen, danach schreibt `make follow` sie fort:
+
+1. Mit einem OSM-Konto bei [Geofabrik](https://osm-internal.download.geofabrik.de/) die Datei mit der Endung
+   `.osh.pbf` für das Gebiet laden und in `data/` ablegen. Sie enthält Namen von Mappern: nicht weitergeben.
+2. `make history FILE=data/berlin-internal.osh.pbf` ausführen, für einzelne Regionen mit `ARGS="--region berlin"`.
+   Aus der Datei für ganz Deutschland braucht das je Region rund 7,5 GB Arbeitsspeicher und gut zwei Minuten.
+3. `make downloads` ausführen, dann erscheint das Diagramm. Die Datei wird nicht mehr gebraucht.
+
+Hat der Server dafür zu wenig Speicher, auf einem anderen Rechner mit denselben Regionen einlesen und nur das Ergebnis
+übertragen: dort `make history-save`, die Datei `output/history.csv` nach `data/` auf dem Server kopieren und dort
+`make history-load FILE=data/history.csv` ausführen. Auch als Sicherung geeignet, denn die Vergangenheit lässt sich aus
+dem laufenden Bestand nicht neu berechnen.
+
+Eine später hinzugefügte Region braucht einen eigenen Durchgang ([ADR 0027](docs/adr/0027-verlauf.md)).
+
+## Überwachen
+
+`make health` prüft einmal, ob Daten und Downloads aktuell sind, Webserver, API und Kacheln antworten und die
+Festplatte Platz hat. Erwartet werden also `make follow` und `make serve`. `make monitor` startet einen Dienst, der
+das alle 5 Minuten tut, `make unmonitor` beendet ihn.
+
+Damit jemand davon erfährt, auch wenn der ganze Server ausfällt, meldet er sich bei einem externen Dienst:
+
+1. Bei [healthchecks.io](https://healthchecks.io) oder einer eigenen Installation davon einen Check anlegen, mit
+   5 Minuten Takt (Period) und 20 Minuten Spielraum (Grace), und dort den Weg für den Alarm einrichten, etwa E-Mail.
+2. Die Adresse als `HEALTHCHECK_URL` in `.env` eintragen und `make monitor` ausführen.
+3. Zur Probe `make unmonitor`: Nach spätestens 25 Minuten muss der Alarm ankommen. Danach `make monitor`.
+
+Nach einem Fehler kommt der Alarm nach drei gescheiterten Prüfungen in Folge. Hinweise, etwa auf gescheiterte Kacheln,
+lösen keinen aus. Ist die Website öffentlich, gehört eine Prüfung ihrer Adresse und ihres Zertifikats von außen dazu
+([ADR 0026](docs/adr/0026-monitoring.md)).
 
 ## Annahmen ändern
 

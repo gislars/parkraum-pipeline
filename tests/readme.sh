@@ -39,13 +39,14 @@ done
 buffers=$(for name in amenity_parking_points amenity_parking_poly driveways highways kerb_intersections \
     obstacle pedestrian_crossings pt_bus pt_tram ramps; do printf ',processing.buffer_%s' "$name"; done)
 tile=15/17606/10752.pbf
-for path in / /rechenbeispiel.svg /karte.html /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /region.mjs /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
+for path in / /rechenbeispiel.svg /karte.html /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /region.mjs /history.mjs /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
     "/processing.parking_segments,processing.parking_segments_label/$tile" "/processing.parking_poly/$tile" \
     "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" /tiles/ \
     /api/api.html "/api/collections/api.segment/items.json?limit=1" \
     "/api/functions/api.search_street/items.json?query=a" \
     "/api/collections/api.statistics/items.json?limit=1&transform=ST_PointOnSurface" /export/exports.json \
-    /export/neukoelln/parking_segments_neukoelln.gpkg /export/neukoelln/region_neukoelln.geojson; do
+    /export/neukoelln/parking_segments_neukoelln.gpkg /export/neukoelln/region_neukoelln.geojson \
+    /export/neukoelln/history.json; do
     head=$(curl -fsS -m 30 -D - -o /dev/null "http://localhost:$WEB_PORT$path") || { echo "Scheitert: $path"; exit 1; }
     test "$(grep -ci '^access-control-allow-origin: \*' <<< "$head")" = 1 || { echo "CORS falsch: $path"; exit 1; }
 done
@@ -61,6 +62,12 @@ segments=$(tile_version api.segment) statistics=$(tile_version api.statistics)
 make statistics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
 test "$(tile_version api.segment)" = "$segments" || { echo "Unveränderte Kacheln werden verworfen"; exit 1; }
 test "$(tile_version api.statistics)" != "$statistics" || { echo "Nach neuen Kennzahlen kommen alte Kacheln"; exit 1; }
+# Die Prüfung erreicht Webserver, API und Kacheldienst. Ohne make follow fehlt nur ein Durchgang.
+health=$(make health 2>&1 < /dev/null) && { echo "Fehlender Durchgang fällt nicht auf"; exit 1; }
+for name in Startseite API Kachel Downloads Warteschlange; do
+    grep -q "^ok  *$name:" <<< "$health" || { echo "Prüfung falsch: $name"; echo "$health"; exit 1; }
+done
+grep -q "^PROBLEM  *Aktualisierung:" <<< "$health" || { echo "$health"; exit 1; }
 # Fremde Tabellen dürfen nicht erreichbar sein.
 for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial /export/.tile-version/; do
     if curl -fsS -o /dev/null "http://localhost:$WEB_PORT$path" 2> /dev/null; then echo "Offen: $path"; exit 1; fi

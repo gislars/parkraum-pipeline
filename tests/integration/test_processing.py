@@ -63,13 +63,19 @@ def test_kerb_stays_on_its_side_of_narrow_streets(osm, run):
 
 @pytest.mark.parametrize(
     ("orientation", "capacity", "angle"),
-    [("parallel", 1, 90), ("diagonal", 2, 135), ("perpendicular", 4, 180)],
+    [("parallel", 1, 90), ("diagonal", 2, 144), ("perpendicular", 4, 180)],
 )
 def test_only_whole_vehicles_count(osm, run, orientation, capacity, angle):
     osm.way((0, 0), (9.4, 0), parking__left="lane", parking__left__orientation=orientation)
     query = run()
     assert query("select capacity from api.segment") == [(capacity,)]
     assert query("select distinct round(angle_deg::numeric) from api.space") == [(angle,)]
+
+
+def test_diagonal_vehicles_stand_at_54_degrees(osm, run):
+    """Zwei Fahrzeuge brauchen 4,04 m + 3,1 m, bei 45° wären es 7,48 m."""
+    osm.way((0, 0), (7.3, 0), parking__left="lane", parking__left__orientation="diagonal")
+    assert run()("select capacity from api.segment") == [(2,)]
 
 
 def test_side_street_clears_only_its_own_side(osm, run):

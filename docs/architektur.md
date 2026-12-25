@@ -23,7 +23,7 @@ flowchart LR
 | `core` | Veröffentlichtes Ergebnis, EPSG:4326 | intern |
 | `api` | Öffentliche Views (EPSG:4326) | ja |
 | `processing` | Alte Schnittstelle von vts.mapwebbing.eu, siehe [ADR 0021](adr/0021-webserver.md) | ja, bis alle Abnehmer `api` nutzen |
-| `meta` | Regionen, Warteschlange, Läufe und Laufzeiten | intern |
+| `meta` | Regionen, Warteschlange, Läufe, Laufzeiten und Verlauf der Erfassung | intern |
 
 Warum so gebaut wurde, steht in [ADR 0010](adr/0010-regionen.md).
 
@@ -87,6 +87,15 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 Ergebnis und füllt `api.statistics`, siehe [ADR 0020](adr/0020-statistik.md). Direkt danach
 schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
 
+## Verlauf der Erfassung
+
+`meta.history` hält je Gebiet und Tag fest, wie viele Kilometer Straßenseite im heutigen Schema, nur im alten oder gar
+nicht erfasst sind. `parkraum history` liest die Vergangenheit aus einer OSM-Historie (`history.py`): osmium schneidet
+die Region ohne Nutzerdaten aus, Lua wertet die Tags jeder Fassung aus, `sql/history.sql` summiert. Bei jedem
+Downloads-Lauf kommt der heutige Stand aus `sql/history_present.sql` dazu. Die Website liest
+`export/<Region>/history.json`. `parkraum history-save` und `history-load` übertragen die Tabelle als CSV
+([ADR 0027](adr/0027-verlauf.md)).
+
 ## Webserver
 
 `make serve` startet drei Dienste. Erreichbar ist nur `web`, die anderen beiden stehen dahinter:
@@ -120,3 +129,7 @@ berechnet, sobald sich dort etwas ändert, oder mit `parkraum process --retry`.
 
 Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
 einen Import während einer Berechnung.
+
+`parkraum follow` hält jeden Durchgang in `meta.follow` fest und versucht es nach einem Fehler nach einer Stunde erneut.
+`parkraum health` prüft den Zustand (`health.py`), `parkraum monitor` tut das dauerhaft und meldet ihn nach außen
+([ADR 0026](adr/0026-monitoring.md)).

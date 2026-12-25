@@ -4,11 +4,14 @@
 [general]
 min_segment_m = 1.7       # kürzere Reststücke werden verworfen
 junction_clearance_m = 5  # Parkverbot vor Kreuzungen und Einmündungen (StVO § 12)
+junction_clearance_cycle_track_m = 8 # davor, wenn rechts der Fahrbahn ein Radweg angelegt ist
 junction_reach_m = 30     # so weit wirkt eine kreuzende Straße um den Knoten
 min_driveway_radius_m = 2 # Mindestabstand von der Mitte einer Zufahrt
 area_reach_m = 10         # so weit darf eine Parkfläche vom Bordstein entfernt sein
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
 double_row_depth = 1.8    # Mittelstreifen: ab so vielen Parkstreifenbreiten zwei Reihen
+turning_circle_radius_m = 10 # freier Radius am Wendekreis, wie im Prototyp der Parkraumkarte
+turning_loop_radius_m = 15   # dasselbe an der Wendeschleife
 stop_clearance_m = 15     # Parkverbot vor und hinter einem Haltestellenschild (Zeichen 224)
 stop_reach_m = 20         # so weit liegen Straße, Haltestelle und Bahnsteig höchstens auseinander
 platform_kerb_m = 3       # Bahnsteig einer Straßenbahn höchstens so weit vom Bordstein
@@ -67,8 +70,8 @@ angle_deg = 0
 
 [vehicle.diagonal]
 spacing_m = 3.1
-footprint_m = 4.384       # (Länge 4,4 m + Breite 1,8 m) / Wurzel 2
-angle_deg = 45
+footprint_m = 4.042       # Länge 4,4 m * cos 54° + Breite 1,8 m * sin 54°
+angle_deg = 54            # Methodenbericht der Parkraumkarte Neukölln, dazu passt der Abstand von 3,1 m
 
 [vehicle.perpendicular]
 spacing_m = 2.5
@@ -79,7 +82,7 @@ angle_deg = 90
 # Leitfäden von Bayern und Baden-Württemberg, quer nach DIN 18040-3:2014 (ADR 0016).
 [disabled_space_m]
 parallel = 7
-diagonal = 4.95           # 3,5 m Breite * Wurzel 2
+diagonal = 4.33           # 3,5 m Breite / sin 54°
 perpendicular = 3.5
 
 # Freizuhaltender Radius am Bordstein je Art der Querung
@@ -105,6 +108,7 @@ advertising = 1.4
 recycling = 5
 parklet = 5
 small_electric_vehicle_parking = 5
+mobility_hub = 5
 loading_ramp = 1.4        # 2 m Rampe und 0,4 m Rand je Seite
 
 # Fläche je Stellplatz abseits der Straße in m², samt Fahrwegen, bei Parkhäusern je Etage.
@@ -118,4 +122,12 @@ rooftop = 28
 multi_storey = 28.2
 underground = 31.3
 garage = 16.8
-carport = 16.8
+carport = 14.9
+
+# Verlauf der Erfassung (ADR 0027), ohne Einfluss auf Stellplätze
+[history]
+start_year = 2021         # so weit zurück wird die OSM-Historie ausgewertet
+rise_points = 2           # ab diesem Anstieg in Prozentpunkten gilt die Erfassung als begonnen
+lead_months = 6           # so lange vorher beginnt das Diagramm, abgerundet auf den 1. Januar
+side_offset_m = 4         # so weit neben der Straßenmitte entscheidet sich, in welchem Gebiet eine Seite liegt
+min_years = 2             # so viele Kalenderjahre zeigt es mindestens

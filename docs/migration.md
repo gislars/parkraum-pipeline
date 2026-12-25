@@ -6,6 +6,7 @@
 |---|---|
 | Parken am Fahrbahnrand, Kapazität, Stellplätze | übernommen |
 | Kreuzungen, Zufahrten, Querungen, Ampeln | übernommen, neu umgesetzt |
+| Wendekreise und Wendeschleifen (#5), 8 m vor Kreuzungen mit Radweg | neu ([ADR 0028](adr/0028-radwege-und-wendeplaetze.md)) |
 | Vergleich mit der alten Pipeline je Straßenseite | erledigt, siehe unten |
 | Parkflächen an der Straße (`parking=separate`) | übernommen, neu umgesetzt |
 | Parkplätze, Garagen, einzelne Stellplätze (#11, #71, #72) | übernommen, neu umgesetzt ([ADR 0015](adr/0015-parkplaetze.md)) |
@@ -28,6 +29,7 @@
 | Alt | Neu | Grund |
 |---|---|---|
 | Kapazität gerundet, unterschiedlich je Tabelle | nur ganze Fahrzeuge, überall gleich | [ADR 0006](adr/0006-kapazitaet.md) |
+| Schrägparken mit 45° gerechnet | 54° wie im Methodenbericht, dazu passt der Abstand von 3,1 m | [parameters.toml](../src/parkraum/parameters.toml) |
 | Schnittpunkte der Bordsteinlinien ausgestanzt | Fläche der kreuzenden Straße ausgestanzt | [ADR 0007](adr/0007-kreuzungen.md) |
 | `parking:both` und `parking:left` zusammen: Seite verworfen | Seite gilt, Widerspruch wird gemeldet | weniger Datenverlust |
 | `restriction=no_parking/no_stopping` nur als Attribut | gilt als Parkverbot | entspricht der Bedeutung des Tags |
@@ -36,6 +38,7 @@
 | Einbahnstraßen und einseitiges Parken mit eigener Offset-Regel | eine Regel für alle | [ADR 0008](adr/0008-fahrgasse.md) |
 | Kreuzungsabstand auch bei Parkflächen, Kapazität aus der Fläche | nur Zufahrten und Querungen, Kapazität aus der Länge | [ADR 0009](adr/0009-parkflaechen.md) |
 | Haltestelle auf der Straßenlinie sperrt beide Seiten | nur die Seite des Bahnsteigs | [ADR 0011](adr/0011-haltestellen.md) |
+| Mobilitätsstationen auf der Fahrbahn zählen nicht als Hindernis | sperren ihre ganze Länge | [ADR 0012](adr/0012-hindernisse.md) |
 | Fahrradständer als Punkt: 2 m Lücke, mit `obstacle:parking` 1,6 m je Bügel als Radius | immer 1,6 m je Bügel als Breite | [ADR 0012](adr/0012-hindernisse.md) |
 | Gleiche Streifen je Straßenname zu einer Linie verschmolzen | ein Segment je Way, Fahrzeuge gemeinsam gezählt | [ADR 0013](adr/0013-verbundene-streifen.md) |
 | `condition_class` ohne `free`, wenn `access` fehlt | `free` bei jedem `fee=no` ohne Parkzone | Vergleich mit einem leeren Wert, Fehler der alten Pipeline |
@@ -62,7 +65,7 @@ mit Berliner Daten vom Dezember 2026.
 | Geprüft | #43, #59, #62, #93 (dort gilt kein Parken; der berechnete Bordstein liegt 1 bis 2 m neben dem kartierten) |
 | Geprüft, Rest offen | #4 (Kreuzung stimmt, Parken in scharfen Kurven ohne Kreuzung ungeklärt), #32 (alle Flächen vorhanden; an 124 Flächen in Berlin, meist an Straßenecken, läuft der Streifen etwas um die Ecke) |
 | Umgesetzt, Ort bei Hannover nicht geprüft | #69 |
-| Teilweise | #5 (Wendekreise, Bahnübergänge offen), #11 (falsch als `parking=surface` erfasste Flächen zählen als Parkplatz), #40 (nur als Fläche), #61 (nur von der Straße) |
+| Teilweise | #5 (Bahnübergänge offen), #11 (falsch als `parking=surface` erfasste Flächen zählen als Parkplatz), #40 (nur als Fläche), #61 (nur von der Straße) |
 | Offen: Statistik, Export und Karte | #28, #35, #41, #44, #50, #76, #81 |
 | Außerhalb der Berechnung | #14, #19, #105 |
 

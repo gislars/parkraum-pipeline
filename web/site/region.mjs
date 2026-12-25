@@ -1,8 +1,9 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, attribution, background, boundsOf, coverage, coverageCell, details, element, fileLinks, getJson, items, loadRegions,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, boundsOf, coverage, coverageCell, details, element, fileLinks, getJson, items, loadRegions,
   number, share, showTable,
 } from './common.mjs'
+import { showHistory } from './history.mjs'
 
 // Übliche Bedeutung von admin_level in Deutschland
 const LEVELS = {
@@ -98,9 +99,9 @@ function showSummary(region) {
     [
       `Stellplätze am Straßenrand${enough ? '' : ', bisher erfasst'}`,
       number(region.capacity),
-      region.capacity && `${share(region.capacity_estimated, region.capacity)} geschätzt`,
+      region.capacity && `${share(region.capacity_estimated, region.capacity)} berechnet`,
     ],
-    ['Platzbedarf dieser Stellplätze', `${number(region.capacity_area_m2 / 1e4)} ha`, 'geschätzt'],
+    ['Platzbedarf dieser Stellplätze', areaSize(region.capacity_area_m2), 'berechnet'],
     [
       'davon ganz oder halb auf dem Gehweg',
       share(region.capacity_on_kerb, region.capacity),
@@ -115,7 +116,7 @@ function showSummary(region) {
     ...SPECIAL.map(([label, key]) => element('li', {}, `${label} `, element('b', { textContent: number(region[key]) }))),
   )
   $('lots').textContent = region.lot_capacity
-    ? `Dazu kommen ${number(region.lot_capacity)} Stellplätze abseits der Straße, etwa auf Parkplätzen und in Garagen. ${share(region.lot_capacity_estimated, region.lot_capacity)} davon sind geschätzt.`
+    ? `Dazu kommen ${number(region.lot_capacity)} Stellplätze abseits der Straße, etwa auf Parkplätzen und in Garagen. ${share(region.lot_capacity_estimated, region.lot_capacity)} davon sind berechnet.`
     : ''
 }
 
@@ -305,6 +306,8 @@ async function start() {
   showSummary(region)
   if (region.hasFiles) $('files').replaceChildren(fileLinks(region.name))
   else $('files').textContent = 'Noch keine Dateien vorhanden.'
+  // Ältere Downloads enthalten noch keinen Verlauf, dann fehlt nur dieser Abschnitt.
+  if (region.hasFiles) showHistory(region, LEVELS).catch(console.error)
   const levels = groupAreas(statistics.map(withShares), { ...region, id: region.place })
   if (levels.size) {
     try {

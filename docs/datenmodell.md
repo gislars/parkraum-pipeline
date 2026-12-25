@@ -117,7 +117,7 @@ Fläche liegt; gezählt wird in `api.segment`. **Nicht zu dessen Kapazität addi
 ## api.parking_lot
 Parkplätze, Garagen, Parkhäuser und einzelne Stellplätze abseits der Straße, je OSM-Objekt eine Zeile
 ([ADR 0015](adr/0015-parkplaetze.md)). `geom` ist eine Fläche oder ein Punkt. Die Zahlen kommen zu
-`api.segment` hinzu, nichts zählt doppelt. **Die meisten Kapazitäten sind geschätzt und viele Plätze privat**,
+`api.segment` hinzu, nichts zählt doppelt. **Die meisten Kapazitäten sind berechnet und viele Plätze privat**,
 deshalb vor dem Summieren nach `capacity_source` und `access_type` filtern.
 
 | Spalte | Bedeutung |
@@ -162,7 +162,7 @@ nur Flächen, die einen Streifen treffen.
 | Spalte | Bedeutung |
 |---|---|
 | `reason` | Grund, siehe unten |
-| `kind` | genauere Art bei `obstacle` und `stop`, zum Beispiel `tree` oder `bus`, sonst leer |
+| `kind` | genauere Art bei `obstacle`, `stop` und `turning`, zum Beispiel `tree` oder `bus`, sonst leer |
 | `streets` | Straßen, deren Parkstreifen die Fläche sperrt; leer, wenn sie keinen Namen haben. Andere Streifen dürfen hindurchlaufen, an Kreuzungen etwa die der querenden Straße |
 
 | Grund | Bedeutung |
@@ -171,6 +171,7 @@ nur Flächen, die einen Streifen treffen.
 | `driveway` | Zufahrt |
 | `crossing` | Querung oder Ampel |
 | `stop` | Haltestelle |
+| `turning` | Wendekreis oder Wendeschleife |
 | `obstacle` | Hindernis am Bordstein |
 | `parking_area` | separat erfasste Parkfläche, dort gilt sie statt des Streifens |
 
@@ -196,7 +197,7 @@ in `QUELLE.txt`. Sie kommt aus `core.sql`.
 | `parking_km` | Länge der Parkstreifen nach dem Ausstanzen, deshalb kein Anteil von `kerb_km`; versetztes Parken zählt auf beiden Seiten voll |
 | `parking_km_without_capacity` | davon ohne berechenbare Kapazität, sie fehlen in `capacity` |
 | `capacity` | Stellplätze an der Straße. Private Parkflächen fehlen, private Parkstreifen (`parking:*:access=private`) zählen mit |
-| `capacity_estimated` | davon aus der Länge geschätzt |
+| `capacity_estimated` | davon aus der Länge berechnet |
 | `capacity_public` | davon mit `access_type` `public` |
 | `capacity_free`, `capacity_paid`, `capacity_mixed`, `capacity_residents`, `capacity_management_unknown` | `capacity` nach `management`, zusammen immer gleich |
 | `capacity_restricted` | davon mit einer dauerhaften Einschränkung in `restrictions` |
@@ -212,7 +213,7 @@ in `QUELLE.txt`. Sie kommt aus `core.sql`.
 | `capacity_loading`, `capacity_charging`, `capacity_car_sharing` | Plätze mit dieser dauerhaften Einschränkung. Ein Platz kann mehrere haben: nicht addieren |
 | `capacity_restricted_temporary` | Nur zu bestimmten Zeiten eingeschränkt (`restrictions_temporary`), ohne die Plätze in `capacity_restricted` |
 | `capacity_loading_temporary` | Nur zu bestimmten Zeiten Ladezone |
-| `capacity_area_m2` | Fläche der Stellplätze: Anzahl mal Fahrzeugabstand mal Streifenbreite je `orientation`, aus `parameters.toml`. Eine Schätzung; Plätze ohne Ausrichtung und besondere Maße fehlen darin |
+| `capacity_area_m2` | Fläche der Stellplätze: Anzahl mal Fahrzeugabstand mal Streifenbreite je `orientation`, aus `parameters.toml`. Ein berechneter Wert; Plätze ohne Ausrichtung und besondere Maße fehlen darin |
 | `osm_timestamp` | Stand der OSM-Daten, leer wenn unbekannt |
 | `capacity_rule_free`, `capacity_rule_paid`, `capacity_rule_mixed`, `capacity_rule_residents`, `capacity_rule_reserved`, `capacity_rule_unknown` | `capacity` nach `parking_rule`, zusammen immer gleich |
 
@@ -242,7 +243,7 @@ Parkflächen leer. `detail` erklärt den Befund als Text, `code` steht für sein
 |---|---|
 | `side_and_both` | `parking:left/right` widerspricht `parking:both`; die Seite gilt |
 | `orientation_assumed` | Ausrichtung fehlt, `parallel` angenommen |
-| `orientation_unusable` | Ausrichtung fehlt oder ist unbekannt, keine Schätzung |
+| `orientation_unusable` | Ausrichtung fehlt oder ist unbekannt, keine Berechnung |
 | `capacity_unusable` | Kapazität ist keine Zahl |
 | `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig, die Straßenseite ist unbekannt |
 | `lane_too_narrow` | Beidseitiges Parken lässt laut `width` weniger als 2,5 m Fahrgasse frei. Vielleicht fehlt `parking:both:staggered=yes`, oder die Breite stimmt nicht |

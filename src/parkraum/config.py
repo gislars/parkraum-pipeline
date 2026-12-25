@@ -13,11 +13,14 @@ DEFAULT_PARAMETERS = Path(str(files("parkraum") / "parameters.toml"))
 GENERAL_KEYS = (
     "min_segment_m",
     "junction_clearance_m",
+    "junction_clearance_cycle_track_m",
     "junction_reach_m",
     "min_driveway_radius_m",
     "area_reach_m",
     "point_reach_m",
     "double_row_depth",
+    "turning_circle_radius_m",
+    "turning_loop_radius_m",
     "stop_clearance_m",
     "stop_reach_m",
     "platform_kerb_m",
@@ -53,7 +56,19 @@ LOT_KINDS = (
     "garage",
     "carport",
 )
+HISTORY_KEYS = ("start_year", "rise_points", "lead_months", "min_years", "side_offset_m")
 VEHICLE_KEYS = ("spacing_m", "footprint_m", "angle_deg")
+
+
+@dataclass(frozen=True)
+class HistoryParameters:
+    """Zeitraum des Verlaufs. Ohne Einfluss auf Stellplätze, löst keine neue Berechnung aus."""
+
+    start_year: int
+    rise_points: float
+    lead_months: int
+    min_years: int
+    side_offset_m: float
 
 
 @dataclass(frozen=True)
@@ -69,6 +84,7 @@ class Parameters:
     carriageway_shares: dict[str, float]
     lot_spaces: dict[str, float]
     disabled_spaces: dict[str, float]
+    history: HistoryParameters
 
 
 def load_parameters(path: Path = DEFAULT_PARAMETERS) -> Parameters:
@@ -89,6 +105,9 @@ def load_parameters(path: Path = DEFAULT_PARAMETERS) -> Parameters:
         name: _numbers(_table(_table(data, "vehicle"), name), VEHICLE_KEYS, f"vehicle.{name}")
         for name in _table(data, "vehicle")
     }
+    start_year, rise_points, lead_months, min_years, side_offset_m = _numbers(
+        _table(data, "history"), HISTORY_KEYS, "history"
+    )
     return Parameters(
         general=_numbers(_table(data, "general"), GENERAL_KEYS, "general"),
         road_widths=widths,
@@ -99,6 +118,9 @@ def load_parameters(path: Path = DEFAULT_PARAMETERS) -> Parameters:
         carriageway_shares=_named_numbers(data, "carriageway_share"),
         lot_spaces=_required_numbers(data, "lot_space_m2", LOT_KINDS),
         disabled_spaces=_required_numbers(data, "disabled_space_m", ORIENTATIONS),
+        history=HistoryParameters(
+            int(start_year), rise_points, int(lead_months), int(min_years), side_offset_m
+        ),
     )
 
 

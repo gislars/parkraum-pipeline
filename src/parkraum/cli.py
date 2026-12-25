@@ -2,12 +2,14 @@
 
 import sys
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from parkraum import health as monitoring
+from parkraum import history as past
 from parkraum import pipeline, regions, tools
 from parkraum.config import DEFAULT_PARAMETERS, Parameters, load_parameters
 from parkraum.database import Connection, connect
@@ -42,6 +44,7 @@ UrlOption = Annotated[
 ]
 
 PROGRESS_SECONDS = 10
+RETRY_SECONDS = 3600  # nach einem Fehler, sonst fehlten beim täglichen Takt die Daten eines Tages
 
 
 @app.command("import")
@@ -98,7 +101,7 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     values = load_parameters(parameters)
     downloads_at = 0.0
     while True:
-        started = time.monotonic()
+        started, started_at, error = time.monotonic(), datetime.now(UTC), None
         typer.echo(f"{datetime.now():%Y-%m-%d %H:%M:%S} Aktualisierung")
         try:
             with connect() as conn:
@@ -112,9 +115,28 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
                     _write_downloads(conn, values, DOWNLOADS, url, jobs)
                     # Ab Beginn gezählt, sonst fiele bei gleichem Takt jeder zweite Lauf aus.
                     downloads_at = started + downloads_every * 3600
-        except ParkraumError as error:
+        except ParkraumError as failure:
+            error = str(failure)
             typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
-        time.sleep(max(0, interval - (time.monotonic() - started)))
+        monitoring.record_round(started_at, error)
+        pause = min(interval, RETRY_SECONDS) if error else interval
+        time.sleep(max(0, pause - (time.monotonic() - started)))
+
+
+@app.command()
+def health() -> None:
+    """Einmal prüfen, ob Daten, Webserver und Festplatte in Ordnung sind."""
+    findings = monitoring.check(monitoring.Settings.from_environment())
+    for finding in findings:
+        typer.echo(str(finding))
+    if any(finding.level is monitoring.Level.PROBLEM for finding in findings):
+        raise typer.Exit(1)
+
+
+@app.command()
+def monitor() -> None:
+    """Dauerhaft prüfen und das Ergebnis an HEALTHCHECK_URL melden, bis zum Abbruch."""
+    monitoring.watch(monitoring.Settings.from_environment())
 
 
 @app.command()
@@ -159,6 +181,46 @@ def statistics(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
     for name, level, capacity, coverage, waiting in rows:
         note = f", noch nicht aktuell ({waiting} Kacheln offen)" if waiting else ""
         typer.echo(f"{name} ({level}): {capacity} Stellplätze, {coverage} % erfasst{note}")
+
+
+@app.command()
+def history(
+    source: Annotated[Path, typer.Argument(help="OSM-Historie, z. B. data/berlin.osh.pbf")],
+    region: Annotated[
+        list[str] | None, typer.Option(help="Nur diese Region, mehrfach möglich.")
+    ] = None,
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
+) -> None:
+    """Den früheren Verlauf der Erfassung einmalig aus einer OSM-Historie lesen."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        pipeline.refresh_statistics(conn, values)
+        # Nacheinander: osmium braucht je Region viele GB Arbeitsspeicher.
+        for name in region or [entry[0] for entry in regions.listing(conn)]:
+            started = time.monotonic()
+            days = past.read(conn, source, name, values.history)
+            typer.echo(f"  {name}: {days} Monate, {time.monotonic() - started:.0f} s")
+        past.record(conn, values.history)
+    typer.echo("Verlauf gelesen. Auf der Website erscheint er mit: parkraum downloads")
+
+
+@app.command("history-save")
+def history_save(
+    target: Annotated[Path, typer.Argument(help="Zieldatei, z. B. output/history.csv")],
+) -> None:
+    """Den Verlauf als CSV sichern, auch zum Übertragen auf einen anderen Server."""
+    with connect() as conn:
+        typer.echo(f"{past.save(conn, target)} Werte in {target}")
+
+
+@app.command("history-load")
+def history_load(
+    source: Annotated[Path, typer.Argument(help="Datei von history-save")],
+) -> None:
+    """Einen gesicherten Verlauf ergänzen; vorhandene Tage werden ersetzt."""
+    with connect() as conn:
+        count = past.load(conn, source)
+    typer.echo(f"{count} Werte gelesen. Auf der Website erscheinen sie mit: parkraum downloads")
 
 
 @app.command()
@@ -248,7 +310,9 @@ def _write_downloads(
     conn: Connection, parameters: Parameters, target: Path, url: str, jobs: int
 ) -> None:
     pipeline.refresh_statistics(conn, parameters)
+    past.record(conn, parameters.history)
     written = tools.write_downloads(conn, target, url, jobs)
+    written += past.write(conn, target, parameters.history)
     typer.echo(f"  {len(written)} Dateien in {target}")
 
 

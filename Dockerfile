@@ -1,6 +1,6 @@
 FROM debian:trixie-slim AS base
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates gdal-bin osm2pgsql python3 \
+    && apt-get install -y --no-install-recommends ca-certificates gdal-bin osm2pgsql osmium-tool python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.12.8 /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy \

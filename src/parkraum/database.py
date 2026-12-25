@@ -42,6 +42,8 @@ def setup(conn: Connection, *, renew_result: bool = False) -> bool:
     with conn.transaction():
         conn.execute("select pg_advisory_xact_lock(%s)", (LOCK_SETUP,))
         execute(conn, SQL_DIR / "setup.sql")
+        execute(conn, SQL_DIR / "follow.sql")
+        execute(conn, SQL_DIR / "history_table.sql")
         if password := os.environ.get("READER_PASSWORD"):
             # Anmeldung für Kartendienste, siehe compose.yaml.
             conn.execute(sql.SQL("alter role parkraum_reader login password {}").format(password))

@@ -104,7 +104,8 @@ Aus den Streifen wird alles herausgeschnitten, wo nicht geparkt werden darf oder
 
 | Stelle | Was frei bleibt |
 |---|---|
-| Kreuzung, Einmündung | Breite der anderen Straße und 5 m Abstand auf jeder Seite. Gegenüber einer Einmündung darf geparkt werden |
+| Kreuzung, Einmündung | Breite der anderen Straße und 5 m Abstand auf jeder Seite, vor der Kreuzung 8 m, wenn rechts der Fahrbahn ein Radweg angelegt ist. Gegenüber einer Einmündung darf geparkt werden |
+| Wendekreis, Wendeschleife | 10 m und 15 m um die Mitte |
 | Zufahrt | Breite der Zufahrt, mindestens 4 m |
 | Zebrastreifen, Fußgängerampel | je 4,5 m nach beiden Seiten |
 | Ampel an der Haltelinie | je 10 m nach beiden Seiten, nur auf der Straßenseite der betroffenen Fahrtrichtung |
@@ -118,8 +119,10 @@ Dabei gilt:
 
 - **Hindernisse zählen in der Regel nur mit einem eigenen Vermerk in OSM,** dass sie das Parken behindern
   (`obstacle:parking=yes`). Ein Straßenbaum ohne diesen Vermerk verringert die Zahl nicht.
-- **Ohne Vermerk zählen** nur Laderampen, Parklets, Sperrflächen und Abstellanlagen für Zweiräder und E-Scooter, die
-  laut OSM im Parkstreifen liegen. Bei ihnen ist auch so klar, dass sie Parkraum belegen.
+- **Ohne Vermerk zählen** nur Laderampen, Parklets, Sperrflächen sowie Mobilitätsstationen und Abstellanlagen für
+  Zweiräder und E-Scooter, die laut OSM im Parkstreifen liegen. Bei ihnen ist auch so klar, dass sie Parkraum belegen.
+- **Poller zählen nur mit Vermerk.** Sperren sie eine Abstellfläche ab, wird die erfasste Fläche abgezogen, nicht der
+  einzelne Poller.
 - **Eingezeichnete Parkflächen** gelten so, wie sie gezeichnet sind. Nur Zufahrten und Querungen, die hindurchführen,
   und Hindernisse, die darin liegen, werden abgezogen.
 - **Haltestellen** sperren ganztägig, auch wenn dort nur zeitweise ein Bus fährt. In Parkbuchten und auf
@@ -138,7 +141,7 @@ auf die verbliebenen Abschnitte verteilt. Abzüge verringern sie nicht. In der S
 | Aufstellung | Platz für ein Fahrzeug | Abstand von Fahrzeug zu Fahrzeug |
 |---|---|---|
 | längs | 4,4 m | 5,2 m |
-| schräg (45°) | 4,38 m | 3,1 m |
+| schräg (54°) | 4,04 m | 3,1 m |
 | quer | 1,8 m | 2,5 m |
 
 Das erste Fahrzeug braucht nur seinen eigenen Platz, jedes weitere den ganzen Abstand. Es zählen nur ganze Fahrzeuge,
@@ -155,7 +158,7 @@ Besonderheiten:
 - **Versetztes Parken:** In manchen schmalen Straßen ist Parken auf beiden Seiten erlaubt, aber nicht nebeneinander. Ist
   das in OSM eingetragen, zählt jede Seite nur zur Hälfte, auch bei einer eingetragenen Anzahl.
 - **Eingezeichnete Parkflächen** haben mindestens einen Stellplatz, auch wenn sie sehr klein sind.
-- **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,95 m breit.
+- **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,33 m breit.
 
 Jeder gezählte Stellplatz am Straßenrand bekommt einen Punkt auf der Karte. Er zeigt eine rechnerische Verteilung, keine
 markierte Parklücke.
@@ -187,7 +190,7 @@ stammt aus der ersten Quelle, die vorhanden ist:
 2. aus einzeln eingezeichneten Stellplätzen, wenn sie mindestens 30 % des Parkplatzes bedecken (`spaces`),
 3. aus der Grundfläche (`estimated`).
 
-Für die Schätzung wird die Fläche durch den Platzbedarf je Stellplatz geteilt. Fahrwege sind darin enthalten:
+Für die Berechnung wird die Fläche durch den Platzbedarf je Stellplatz geteilt. Fahrwege sind darin enthalten:
 
 | Art | Fläche je Stellplatz |
 |---|---|
@@ -196,9 +199,10 @@ Für die Schätzung wird die Fläche durch den Platzbedarf je Stellplatz geteilt
 | größerer Parkplatz, Parkdach | 28 m² |
 | Parkhaus | 28,2 m² je Etage |
 | Tiefgarage | 31,3 m², gerechnet mit einer Etage |
-| Garage, Carport | 16,8 m² |
+| Garage | 16,8 m² |
+| Carport | 14,9 m² |
 
-Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen Schätzung
+Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen berechneter Zahl
 abgezogen. Ist von einer Tiefgarage nur die Einfahrt eingetragen, fehlt sie in der Summe.
 
 ### 8. Zahlen je Gebiet
@@ -213,22 +217,39 @@ Fußgängerzonen ohne Angaben bleiben dabei außen vor.
 Vor jeder Veröffentlichung wird automatisch geprüft, ob die Zahl der Punkte zu den Stellplätzen passt, ob kein
 Parkstreifen in eine freizuhaltende Stelle ragt und ob eingetragene Zahlen unverändert geblieben sind.
 
+Wie sich die Erfassung seit 2021 entwickelt hat, zeigt die Seite jeder Region, für die die OSM-Historie eingelesen ist.
+Dort zählt auch das frühere Schema `parking:lane`, das die übrigen Zahlen nicht auswerten
+([ADR 0027](adr/0027-verlauf.md)).
+
 ## Wie genau sind die Zahlen?
 
 Am zuverlässigsten sind Summen für größere Gebiete mit hoher Erfassung. Für einen einzelnen Straßenabschnitt ist die
-Zahl ein Richtwert. Verglichen wurde bisher nur mit Angaben aus OSM. Ein Abgleich mit einer Zählung vor Ort ist nicht
-dokumentiert.
+Zahl ein Richtwert.
+
+### Vergleich mit gezählten Stellplätzen
+
+Das Parkraumprojekt hat berechnete Stellplätze am Straßenrand zweimal mit Zählungen verglichen:
+
+| Untersuchung | Gezählt | Abweichung der Berechnung |
+|---|---|---|
+| [Neukölln](https://parkraum.osm-verkehrswende.org/project-prototype-neukoelln/report), sehr genau erfasst | über 70 Straßenabschnitte, vor Ort | insgesamt unter 1 %; längs 1,1 % zu hoch, schräg und quer 8 bis 9 % zu niedrig |
+| [Friedrichshain-Kreuzberg 2022](https://parkraum.osm-verkehrswende.org/posts/2022-09-09-stichprobenpruefung), grob erfasst | 30 zufällig gewählte Straßen mit 1.497 Stellplätzen, auf Straßenfotos | 18 % zu hoch |
+| dieselben 30 Straßen, danach genau erfasst | wie oben | unter 1 % |
+
+Beide Vergleiche gelten für frühere Fassungen der Berechnung nach demselben Grundsatz.
+
+### Vergleich mit Angaben aus OSM
 
 | Geprüft | Ergebnis |
 |---|---|
 | Eingezeichnete Parkflächen an der Straße, Nord-Neukölln | berechnete Zahl stimmt in 78 % der Fälle genau mit der eingetragenen überein |
-| Parkplätze abseits der Straße, Berlin | Summe der Schätzungen weicht etwa 5 % von den eingetragenen Zahlen ab |
-| Garagen, Berlin | Schätzung 3 % zu niedrig |
-| Parkhäuser, Berlin | Schätzung 13 % zu niedrig |
-| Tiefgaragen, Berlin | Schätzung 25 % zu niedrig, nur 19 Vergleichsfälle |
+| Parkplätze abseits der Straße, Berlin | Summe der berechneten Zahlen weicht etwa 5 % von den eingetragenen Zahlen ab |
+| Garagen, Berlin | berechnete Zahl 3 % zu niedrig |
+| Parkhäuser, Berlin | berechnete Zahl 13 % zu niedrig |
+| Tiefgaragen, Berlin | berechnete Zahl 25 % zu niedrig, nur 19 Vergleichsfälle |
 
 Zur Einordnung, Berlin im Dezember 2026: Für 98 % der Straßenseiten liegen Angaben zum Parken vor. Abseits der Straße
-sind 85 % der Stellplätze geschätzt und nur 15 % öffentlich zugänglich.
+sind 85 % der Stellplätze berechnet und nur 15 % öffentlich zugänglich.
 
 ### Was die Zahl zu hoch oder zu niedrig macht
 
@@ -248,7 +269,7 @@ Bordstein etwas daneben, und an Einmündungen ändert sich die freigehaltene Lä
   die Zahl klein.
 - **Nicht doppelt zählen:** `api.parking_area` zeigt nur die Form von Parkflächen, ihre Stellplätze stecken schon in
   `api.segment`.
-- **Straße und Parkplätze getrennt nennen:** Die Zahlen aus `api.parking_lot` sind meist geschätzt und oft privat. Vor dem
+- **Straße und Parkplätze getrennt nennen:** Die Zahlen aus `api.parking_lot` sind meist berechnet und oft privat. Vor dem
   Summieren nach `capacity_source` und `access_type` filtern.
 - **Uneingeschränkte Stellplätze:** Wer nur diese sucht, filtert nach leeren `restrictions` und, je nach Frage,
   `restrictions_temporary`.

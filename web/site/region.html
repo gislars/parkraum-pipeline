@@ -23,6 +23,31 @@
       <div id="management" class="shares" aria-hidden="true"></div>
       <ul id="management-legend" class="key"></ul>
     </section>
+    <section id="history" hidden>
+      <h2>Wie hat sich die Erfassung entwickelt?</h2>
+      <p id="history-text" aria-live="polite"></p>
+      <div id="history-figure" hidden>
+        <div class="controls">
+          <label>Gebiet <select id="history-area"></select></label>
+          <label id="history-full-label"><input type="checkbox" id="history-full"></label>
+        </div>
+        <div id="history-chart" tabindex="0" role="group" aria-label="Diagramm, mit den Pfeiltasten durch die Monate gehen. Dieselben Zahlen stehen in der Tabelle.">
+          <svg aria-hidden="true"></svg>
+          <div id="history-tip" aria-live="polite" hidden></div>
+        </div>
+        <ul id="history-legend" class="key"></ul>
+        <p class="muted">Anteil der Straßenseiten, für die in OpenStreetMap steht, ob und wie dort geparkt wird. Mehr erfasst heißt nicht, dass es mehr Parkplätze gibt.</p>
+        <details>
+          <summary>Zahlen als Tabelle</summary>
+          <div class="table">
+            <table>
+              <thead><tr><th>Stand</th><th class="number">erfasst</th><th class="number">heutiges Schema</th><th class="number">altes Schema</th></tr></thead>
+              <tbody id="history-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
     <section id="areas" hidden>
       <h2>Bezirke und Stadtteile</h2>
       <div class="controls">
@@ -49,7 +74,7 @@
       <dl class="terms">
         <dt>Erfasst</dt>
         <dd>Für so viele Straßenseiten steht in OpenStreetMap, ob und wie dort geparkt wird. Ist in einem Gebiet zu wenig für einen Vergleich erfasst, steht dort ein Strich. <a href="https://wiki.openstreetmap.org/wiki/DE:Key:parking:both">So trägst du Parken in OSM ein</a>.</dd>
-        <dt>Geschätzt</dt>
+        <dt>Berechnet</dt>
         <dd>Meist nennt OpenStreetMap keine Anzahl. Dann ergibt sie sich aus der Länge des Parkstreifens, abseits der Straße aus der Fläche. Der Platzbedarf folgt aus der Zahl der Stellplätze und üblichen Maßen.</dd>
         <dt>Auf dem Gehweg</dt>
         <dd>Erfasste Parkstreifen, die ganz oder halb auf dem Gehweg liegen. Falschparker sind nicht enthalten.</dd>

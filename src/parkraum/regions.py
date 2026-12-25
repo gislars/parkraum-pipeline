@@ -119,6 +119,7 @@ def remove(conn: Connection, name: str) -> None:
     with lock(conn, LOCK_RESULT, busy), conn.transaction():
         if conn.execute("delete from meta.region where name = %s", (name,)).rowcount == 0:
             raise ParkraumError(f"Die Region {name} gibt es nicht.")
+        conn.execute("delete from meta.history where place_id = %s", (f"region/{name}",))
         execute(conn, SQL_DIR / "queue" / "prune.sql")
     tile_version.renew()
 

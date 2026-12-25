@@ -53,6 +53,7 @@ def test_capacity_by_kind_and_size(osm, run, size, tags, expected):
     [
         ({"building": "garage"}, ("garage", 3, "estimated")),
         ({"building": "garages"}, ("garage", 3, "estimated")),
+        ({"building": "carport"}, ("carport", 4, "estimated")),
         ({"building": "carport", "capacity": "2"}, ("carport", 2, "tag")),
         ({"building": "parking"}, ("multi_storey", 2, "estimated")),
     ],

@@ -28,3 +28,6 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 23. [Nur geänderte Kacheln verlieren ihre Gültigkeit](0023-kachelspeicher.md)
 24. [Tägliche OSM-Änderungen von Geofabrik](0024-taegliche-aenderungen.md)
 25. [PostgreSQL 19 mit eigenem Volume je Hauptversion](0025-postgresql-19.md)
+26. [Ein Prüfdienst, der sich regelmäßig nach außen meldet](0026-monitoring.md)
+27. [Verlauf der Erfassung aus der OSM-Historie](0027-verlauf.md)
+28. [Mehr Abstand an Radwegen und Wendeplätzen](0028-radwege-und-wendeplaetze.md)

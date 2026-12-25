@@ -43,7 +43,7 @@ def test_point_replaces_part_of_the_strip(osm, run):
         ("parallel", {"parking_space": "disabled", "capacity": "2"}, (14, 2)),
         ("parallel", {"disabled:conditional": "designated @ (Mo-Fr 08:00-18:00)"}, (7, 1)),
         ("diagonal", {}, (3.1, 1)),
-        ("diagonal", {"disabled": "designated"}, (4.95, 1)),
+        ("diagonal", {"disabled": "designated"}, (4.33, 1)),
         ("perpendicular", {}, (2.5, 1)),
         ("perpendicular", {"disabled": "designated"}, (3.5, 1)),
     ],

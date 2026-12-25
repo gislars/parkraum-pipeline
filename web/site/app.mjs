@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, titled,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, titled,
 } from './common.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 
@@ -61,6 +61,7 @@ const REASONS = {
   driveway: ['Zufahrt', '#0b5cad'],
   crossing: ['Querung oder Ampel', '#d99a00'],
   stop: ['Haltestelle', '#6d3fc0'],
+  turning: ['Wendeplatz', '#7a5230'],
   obstacle: ['Hindernis', '#1b7f5c'],
   parking_area: ['separate Parkfläche', '#d6247a'],
 }
@@ -397,8 +398,6 @@ function counts() {
   return sums
 }
 
-const size = (m2) => (m2 < 10000 ? `${number(m2)} m²` : m2 < 1e6 ? `${number(m2 / 1e4, 1)} ha` : `${number(m2 / 1e6, 1)} km²`)
-
 function showNumbers() {
   const sums = counts()
   const { values } = THEMES[theme]
@@ -437,10 +436,10 @@ function showNumbers() {
   const facts = place
     ? [
         ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
-        ['Platzbedarf, geschätzt', size(place.capacity_area_m2)],
+        ['Platzbedarf, berechnet', areaSize(place.capacity_area_m2)],
       ]
     : area
-      ? [['Größe der Fläche', size(squareMetres(area))]]
+      ? [['Größe der Fläche', areaSize(squareMetres(area))]]
       : []
   $('facts').replaceChildren(
     ...facts.flatMap(([name, value]) => [element('dt', { textContent: name }), element('dd', { textContent: value })]),
@@ -861,7 +860,7 @@ const LIMITS = {
   loading: 'Ladezone',
   charging: 'nur zum Laden von Elektroautos',
   disabled: 'Behindertenparkplatz',
-  disabled_private: 'Behindertenparkplatz für eine Person',
+  disabled_private: 'Behindertenparkplatz',
   taxi: 'nur Taxis',
   car_sharing: 'nur Carsharing',
   time_limited: 'Höchstparkdauer',
@@ -871,11 +870,13 @@ const LIMITS = {
 }
 // Listen kommen in Kacheln als Text an: {charging,time_limited}
 const listOf = (text) => (text ?? '').replace(/[{}"]/g, '').split(',').filter(Boolean)
-const limits = (text) => listOf(text).map((name) => LIMITS[name] ?? name).join(', ')
+const limits = (text) => [...new Set(listOf(text).map((name) => LIMITS[name] ?? name))].join(', ')
 const KINDS = {
   bus: 'Bus',
   tram: 'Straßenbahn',
   sign: 'Haltestellenschild',
+  turning_circle: 'Wendekreis',
+  turning_loop: 'Wendeschleife',
   default: 'andere',
   tree: 'Baum',
   street_lamp: 'Straßenlaterne',
@@ -889,16 +890,17 @@ const KINDS = {
   parklet: 'Parklet',
   two_wheeler: 'Abstellplatz für Zweiräder',
   small_electric_vehicle_parking: 'Abstellplatz für E-Scooter',
+  mobility_hub: 'Mobilitätsstation',
   loading_ramp: 'Laderampe',
 }
 const TYPES = { N: 'node', W: 'way', R: 'relation' }
 const named = (key, value) => THEMES[key].values[classOf(key, value)][0]
 const missing = (value) => value === undefined || value === null
-const SOURCES = { estimated: 'geschätzt', spaces: 'gezählt' }
+const SOURCES = { estimated: 'berechnet', spaces: 'gezählt' }
 const rows = {
   capacity: ({ capacity, capacity_source: from }) => [
     'Stellplätze',
-    missing(capacity) ? 'unbekannt' : `${number(capacity)} (${SOURCES[from] ?? 'laut OSM'})`,
+    missing(capacity) ? 'unbekannt' : `${number(capacity)} (${SOURCES[from] ?? 'OSM'})`,
   ],
   management: (p) => [
     'Bewirtschaftung',

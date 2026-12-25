@@ -3,8 +3,8 @@
 1. `make setup` einmal ausführen, optional `uv run pre-commit install -t pre-commit -t pre-push`.
 2. Zuerst einen Test schreiben, der das gewünschte Verhalten beschreibt. Für fachliche Regeln baut
    [tests/integration/osm.py](tests/integration/osm.py) kleine Straßennetze in Metern.
-3. Umsetzen, dann `make check`. Was Nutzer bemerken, kommt ins [Changelog](CHANGELOG.md), interne Umbauten
-   nicht.
+3. Umsetzen, dann `make check`. Ins [Changelog](CHANGELOG.md) kommen nur größere Änderungen für Nutzer,
+   kurz und knapp, und immer, wenn ein neuer Import nötig ist. Kleines und interne Umbauten nicht.
 4. Pull Request mit kurzer Begründung öffnen. Grundsätzliche Weichenstellungen bekommen ein
    [ADR](docs/adr/README.md).
 

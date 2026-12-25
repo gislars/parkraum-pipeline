@@ -16,6 +16,9 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
 - `src/parkraum/sql/queue/`: welche Kacheln neu berechnet werden müssen.
 - `src/parkraum/parameters.toml`: alle fachlichen Zahlen.
+- `src/parkraum/history.py` und `src/parkraum/sql/history*.sql`: Verlauf der Erfassung, ohne Einfluss auf das
+  Ergebnis (ADR 0027). Die Vergangenheit in `meta.history` lässt sich nicht neu berechnen: nie leeren.
+- `src/parkraum/health.py`: Überwachung mit ihren Schwellen, keine fachlichen Zahlen (ADR 0026).
 
 ## Regeln
 - Fachliche Zahlen nie in SQL, Lua oder Python schreiben, sondern in `parameters.toml`.
@@ -30,8 +33,9 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Jede Regeländerung beginnt mit einem Test aus OSM-Tags in `tests/integration/`.
 - Spalten in `api` nur ergänzen. Umbenennen oder Entfernen braucht ein ADR.
 - Abweichungen von der alten Pipeline in `docs/migration.md` eintragen.
-- Was Nutzer der Daten oder Befehle bemerken, in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen, im selben
-  Commit. Dazu gehört, ob ein neuer Import nötig ist.
+- Nur größere Änderungen für Nutzer der Daten oder Befehle in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen,
+  kurz und knapp, im selben Commit. Kleines wie geänderte Texte weglassen. Ist ein neuer Import nötig, gehört das
+  immer hinein.
 - Bezeichner englisch, Kommentare und Dokumentation deutsch.
 - Keine OSM-Daten, Exporte oder Zugangsdaten einchecken.
 
