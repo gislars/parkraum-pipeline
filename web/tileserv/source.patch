@@ -1,0 +1,32 @@
+diff --git a/layer.go b/layer.go
+index 1ec4d17..a2eedea 100644
+--- a/layer.go
++++ b/layer.go
+@@ -52,5 +52,7 @@ type TileRequest struct {
+ 
+ func getLayer(lyrID string) (Layer, error) {
++	globalLayersMutex.Lock()
+ 	lyr, ok := globalLayers[lyrID]
++	globalLayersMutex.Unlock()
+ 	if ok {
+ 		return lyr, nil
+@@ -72,13 +74,14 @@ func loadLayers() error {
+ 		return errFl
+ 	}
+-	// Empty the global layer map
+-	globalLayersMutex.Lock()
+-	globalLayers = make(map[string]Layer)
++	// Build the new map first, so that requests never see an incomplete one
++	layers := make(map[string]Layer)
+ 	for _, lyr := range tableLayers {
+-		globalLayers[lyr.GetID()] = lyr
++		layers[lyr.GetID()] = lyr
+ 	}
+ 	for _, lyr := range functionLayers {
+-		globalLayers[lyr.GetID()] = lyr
++		layers[lyr.GetID()] = lyr
+ 	}
++	globalLayersMutex.Lock()
++	globalLayers = layers
+ 	globalLayersMutex.Unlock()
+ 

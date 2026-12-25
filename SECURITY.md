@@ -8,13 +8,16 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
 - Für Kartendienste gibt es die Rolle `parkraum_reader`: Sie liest nur `api` und `processing`.
 - Kacheldienst und API melden sich mit dieser Rolle an. Von außen erreichbar ist nur der Webserver davor, und auch
   der voreingestellt nur über `127.0.0.1`.
-- Der Pipeline-Container läuft ohne Root, ohne Capabilities und mit schreibgeschütztem Dateisystem.
-- Die CI prüft Abhängigkeiten, Docker-Image, Workflows und Zugangsdaten, auch wöchentlich ohne neue Commits.
+- Pipeline, Webserver, Kacheldienst und API laufen ohne Root, ohne Capabilities und mit schreibgeschütztem
+  Dateisystem.
+- Die CI prüft Abhängigkeiten, Docker-Images, Workflows und Zugangsdaten, auch wöchentlich ohne neue Commits.
 
 ## Betrieb im Internet
-- Die fertigen Images von Kacheldienst und API sind von 2025 und enthalten Bibliotheken mit bekannten Lücken, neuere
-  gibt es nicht. `make security` prüft sie deshalb nicht mit. Sie laufen ohne Capabilities, mit schreibgeschütztem
-  Dateisystem und reinem Lesezugriff. Vor dem öffentlichen Betrieb sollten sie mit aktuellem Go selbst gebaut werden.
+- Kacheldienst und API werden mit aktuellem Go und aktuellen Bibliotheken selbst gebaut
+  ([ADR 0031](docs/adr/0031-dienste-selbst-bauen.md)). Nach einem Update des Projekts `make serve` ausführen, damit
+  sie neu gebaut werden. `make security` meldet behebbare Lücken der Stufen HIGH und CRITICAL.
+- Bekannt und ohne verfügbare Korrektur ist CVE-2026-32286: Eine manipulierte Datenbank könnte beide Dienste abstürzen
+  lassen. Sie verbinden sich nur mit der eigenen.
 - Vor den Webserver (`make serve`) gehört ein Reverse Proxy mit TLS. Er muss `Host` und `X-Forwarded-Proto`
   weitergeben, sonst nennt die API falsche Adressen, und `X-Real-IP`, sonst begrenzt der Webserver keine Anfragen.
 - Vorlagen für nginx und für Sperren mit fail2ban liegen in [proxy](proxy/README.md)
