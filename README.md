@@ -6,7 +6,7 @@ Straßenrand geparkt werden kann: Parkstreifen, ihre Kapazität und einzelne Ste
 Neuentwicklung von [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing).
 **Stand: Aufbau.** Parken am Fahrbahnrand und separat erfasste Parkflächen funktionieren,
 Parkplätze und Garagen abseits der Straße kommen in eigenen Tabellen dazu, ihre Kapazität ist meist
-geschätzt. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
+berechnet. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
 
 ## Loslegen
 

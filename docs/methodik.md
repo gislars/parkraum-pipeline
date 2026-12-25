@@ -187,7 +187,7 @@ stammt aus der ersten Quelle, die vorhanden ist:
 2. aus einzeln eingezeichneten Stellplätzen, wenn sie mindestens 30 % des Parkplatzes bedecken (`spaces`),
 3. aus der Grundfläche (`estimated`).
 
-Für die Schätzung wird die Fläche durch den Platzbedarf je Stellplatz geteilt. Fahrwege sind darin enthalten:
+Für die Berechnung wird die Fläche durch den Platzbedarf je Stellplatz geteilt. Fahrwege sind darin enthalten:
 
 | Art | Fläche je Stellplatz |
 |---|---|
@@ -198,7 +198,7 @@ Für die Schätzung wird die Fläche durch den Platzbedarf je Stellplatz geteilt
 | Tiefgarage | 31,3 m², gerechnet mit einer Etage |
 | Garage, Carport | 16,8 m² |
 
-Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen Schätzung
+Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen berechneter Zahl
 abgezogen. Ist von einer Tiefgarage nur die Einfahrt eingetragen, fehlt sie in der Summe.
 
 ### 8. Zahlen je Gebiet
@@ -235,13 +235,13 @@ Beide Vergleiche gelten für frühere Fassungen der Berechnung nach demselben Gr
 | Geprüft | Ergebnis |
 |---|---|
 | Eingezeichnete Parkflächen an der Straße, Nord-Neukölln | berechnete Zahl stimmt in 78 % der Fälle genau mit der eingetragenen überein |
-| Parkplätze abseits der Straße, Berlin | Summe der Schätzungen weicht etwa 5 % von den eingetragenen Zahlen ab |
-| Garagen, Berlin | Schätzung 3 % zu niedrig |
-| Parkhäuser, Berlin | Schätzung 13 % zu niedrig |
-| Tiefgaragen, Berlin | Schätzung 25 % zu niedrig, nur 19 Vergleichsfälle |
+| Parkplätze abseits der Straße, Berlin | Summe der berechneten Zahlen weicht etwa 5 % von den eingetragenen Zahlen ab |
+| Garagen, Berlin | berechnete Zahl 3 % zu niedrig |
+| Parkhäuser, Berlin | berechnete Zahl 13 % zu niedrig |
+| Tiefgaragen, Berlin | berechnete Zahl 25 % zu niedrig, nur 19 Vergleichsfälle |
 
 Zur Einordnung, Berlin im Dezember 2026: Für 98 % der Straßenseiten liegen Angaben zum Parken vor. Abseits der Straße
-sind 85 % der Stellplätze geschätzt und nur 15 % öffentlich zugänglich.
+sind 85 % der Stellplätze berechnet und nur 15 % öffentlich zugänglich.
 
 ### Was die Zahl zu hoch oder zu niedrig macht
 
@@ -261,7 +261,7 @@ Bordstein etwas daneben, und an Einmündungen ändert sich die freigehaltene Lä
   die Zahl klein.
 - **Nicht doppelt zählen:** `api.parking_area` zeigt nur die Form von Parkflächen, ihre Stellplätze stecken schon in
   `api.segment`.
-- **Straße und Parkplätze getrennt nennen:** Die Zahlen aus `api.parking_lot` sind meist geschätzt und oft privat. Vor dem
+- **Straße und Parkplätze getrennt nennen:** Die Zahlen aus `api.parking_lot` sind meist berechnet und oft privat. Vor dem
   Summieren nach `capacity_source` und `access_type` filtern.
 - **Uneingeschränkte Stellplätze:** Wer nur diese sucht, filtert nach leeren `restrictions` und, je nach Frage,
   `restrictions_temporary`.

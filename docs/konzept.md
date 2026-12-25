@@ -40,15 +40,15 @@ Alle Maße, Regeln und Sonderfälle stehen in der [Methodik](methodik.md).
 ## Was die Zahlen sagen und was nicht
 
 - **Platz, nicht Auslastung.** Ob ein Stellplatz gerade frei ist, wissen wir nicht.
-- **Meist geschätzt.** Die Zahl folgt in der Regel aus der Länge des Parkstreifens, nicht aus einer Zählung vor Ort. Für
+- **Meist berechnet.** Die Zahl folgt in der Regel aus der Länge des Parkstreifens, nicht aus einer Zählung vor Ort. Für
   ganze Stadtteile ist das aussagekräftig, für einen einzelnen Straßenabschnitt nur ein Richtwert.
 - **Nur, was eingetragen ist.** Fehlen Angaben in OpenStreetMap, fehlen auch Stellplätze. Deshalb steht neben den Zahlen,
   welcher Anteil der Straßenseiten erfasst ist. Unter 75 % gilt ein Gebiet als nicht vergleichbar.
-- **Straßenrand und Parkplätze getrennt.** Parkplätze und Garagen abseits der Straße sind gröber geschätzt und oft privat.
+- **Straßenrand und Parkplätze getrennt.** Parkplätze und Garagen abseits der Straße sind gröber berechnet und oft privat.
   Sie werden nicht dazugezählt.
 
 **So lässt sich eine Zahl zitieren:** „In Berlin gibt es am Straßenrand rund 1,15 Millionen Stellplätze. Erfasst sind 98 %
-der Straßenseiten, die Zahl ist überwiegend geschätzt. Quelle: Parkraum, © OpenStreetMap-Mitwirkende, ODbL, Stand
+der Straßenseiten, die Zahl ist überwiegend berechnet. Quelle: Parkraum, © OpenStreetMap-Mitwirkende, ODbL, Stand
 24.12.2026.“
 
 ## Regionen
