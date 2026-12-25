@@ -88,7 +88,7 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     server: ServerOption = GERMANY,
     parameters: ParametersOption = DEFAULT_PARAMETERS,
     jobs: JobsOption = 1,
-    interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 21600,
+    interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 86400,
     downloads_every: Annotated[
         float, typer.Option(min=0, help="Stunden zwischen zwei Downloads-Läufen, 0 = nie.")
     ] = 0,

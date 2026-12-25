@@ -80,7 +80,7 @@ Datenstand stehen in den Dateien und in `QUELLE.txt`.
 
 ## Aktuell bleiben
 
-`make follow` startet einen Dienst, der alle 6 Stunden OSM-Änderungen holt, nur die betroffenen Kacheln neu
+`make follow` startet einen Dienst, der einmal am Tag OSM-Änderungen holt, nur die betroffenen Kacheln neu
 berechnet und danach Statistik und Downloads erneuert. Den Takt legen `FOLLOW_INTERVAL` (Sekunden) und
 `DOWNLOADS_EVERY` (Stunden) in `.env` fest. `make unfollow` beendet ihn. Einmalig geht es mit `make update`,
 `make process` und `make downloads`.

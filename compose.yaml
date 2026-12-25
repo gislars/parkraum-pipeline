@@ -66,8 +66,8 @@ services:
     profiles: [follow]
     restart: unless-stopped
     init: true
-    command: [follow, --interval, "${FOLLOW_INTERVAL:-21600}", --jobs, "${FOLLOW_JOBS:-2}",
-              --downloads-every, "${DOWNLOADS_EVERY:-6}"]
+    command: [follow, --interval, "${FOLLOW_INTERVAL:-86400}", --jobs, "${FOLLOW_JOBS:-2}",
+              --downloads-every, "${DOWNLOADS_EVERY:-24}"]
 
   # Kacheln, API, Downloads und Startseite: make serve
   tiles:
