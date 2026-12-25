@@ -35,3 +35,19 @@ groups:
         expr: up == 0
         for: 15m
         annotations: {summary: "Messwerte fehlen: {{ $labels.job }}"}
+
+      - alert: OutOfMemory
+        expr: increase(node_vmstat_oom_kill[1h]) > 0
+        annotations: {summary: Der Arbeitsspeicher reichte nicht und ein Prozess wurde beendet}
+
+      # Bei jedem Neustart beginnt die Prozessorzeit bei null.
+      - alert: Restarts
+        expr: resets(parkraum_container_cpu_seconds_total[30m]) > 3
+        annotations: {summary: "Ein Container startet ständig neu: {{ $labels.container }}"}
+
+      - alert: DiskFills
+        expr: >-
+          predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[12h], 3 * 86400) < 0
+          and node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.4
+        for: 2h
+        annotations: {summary: Die Festplatte ist bei diesem Tempo in weniger als drei Tagen voll}

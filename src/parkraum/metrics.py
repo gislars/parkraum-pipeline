@@ -10,6 +10,7 @@ from threading import Thread
 
 import psycopg
 
+from parkraum import system
 from parkraum.database import Connection, connect
 from parkraum.errors import ParkraumError
 
@@ -73,13 +74,23 @@ QUERIES = [
     ),
 ]
 
-Sample = tuple[dict[str, str], float]
 Page = Callable[[], str]
+Sample = system.Sample
+
+SYSTEM = {
+    "parkraum_container_memory_bytes": "Arbeitsspeicher je Container",
+    "parkraum_container_memory_limit_bytes": "Speichergrenze je Container",
+    "parkraum_container_cpu_seconds_total": "Prozessorzeit je Container",
+    "parkraum_network_bytes_total": "Übertragene Daten je Netzwerkkarte",
+}
 
 
 def collect() -> str:
-    """Alle Werte aus der Datenbank. Was es noch nicht gibt, fehlt."""
-    parts = []
+    """Werte zu Datenbank, Containern und Netzwerk. Was es noch nicht gibt, fehlt."""
+    parts = [
+        render(name, SYSTEM[name], samples)
+        for name, samples in {**system.containers(), **system.network()}.items()
+    ]
     is_up = False
     try:
         with connect() as conn:
@@ -95,7 +106,8 @@ def collect() -> str:
 
 def render(name: str, description: str, samples: list[Sample]) -> str:
     """Ein Messwert im Textformat von Prometheus."""
-    lines = [f"# HELP {name} {description}", f"# TYPE {name} gauge"]
+    kind = "counter" if name.endswith("_total") else "gauge"
+    lines = [f"# HELP {name} {description}", f"# TYPE {name} {kind}"]
     for labels, value in samples:
         # JSON maskiert Anführungszeichen, Umbrüche und Backslashes wie Prometheus.
         text = ",".join(f"{key}={json.dumps(v, ensure_ascii=False)}" for key, v in labels.items())

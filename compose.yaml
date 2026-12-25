@@ -90,6 +90,10 @@ services:
     restart: unless-stopped
     init: true
     mem_limit: 256m
+    volumes:
+      - ./output:/app/output:ro
+      # Verbrauch der Container und Netzwerk des Servers, ohne Zugriff auf Docker
+      - /sys:/host/sys:ro
     # Muss gerade dann laufen und melden, wenn die Datenbank fehlt.
     depends_on: []
     command: [monitor]
@@ -151,7 +155,8 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 64m
     command: [--path.rootfs=/host, --collector.disable-defaults, --collector.cpu, --collector.meminfo,
-              --collector.filesystem]
+              --collector.filesystem, --collector.loadavg, --collector.diskstats, --collector.pressure,
+              --collector.stat, --collector.vmstat, --collector.uname]
     volumes:
       - /:/host:ro,rslave
 

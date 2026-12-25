@@ -86,7 +86,11 @@ def test_dashboard_and_alerts_use_existing_metrics():
         for name in ("src/parkraum/metrics.py", "src/parkraum/health.py", "web/metrics.js")
     )
     used = set()
-    for name in ("grafana/dashboards/parkraum.json", "alerts.yml"):
+    for name in (
+        "grafana/dashboards/parkraum.json",
+        "grafana/dashboards/server.json",
+        "alerts.yml",
+    ):
         used |= set(
             re.findall(r"parkraum_\w+", (ROOT / "monitoring" / name).read_text(encoding="utf-8"))
         )

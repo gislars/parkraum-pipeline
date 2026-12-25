@@ -14,6 +14,8 @@ tests:
       - {series: 'parkraum_database_connections{job="pipeline",instance="monitor:9200"}', values: "90x120"}
       - {series: 'parkraum_database_max_connections{job="pipeline",instance="monitor:9200"}', values: "100x120"}
       - {series: 'up{job="web",instance="web:8081"}', values: "0x120"}
+      - {series: 'node_vmstat_oom_kill{job="server"}', values: "4x90 5x30"}
+      - {series: 'parkraum_container_cpu_seconds_total{container="web"}', values: "1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2"}
     promql_expr_test:
       - expr: count by (alertname) (ALERTS{alertstate="firing"})
         eval_time: 100m
@@ -24,6 +26,18 @@ tests:
           - {labels: '{alertname="Memory"}', value: 1}
           - {labels: '{alertname="Connections"}', value: 1}
           - {labels: '{alertname="Metrics"}', value: 1}
+          - {labels: '{alertname="OutOfMemory"}', value: 1}
+          - {labels: '{alertname="Restarts"}', value: 1}
+
+  - name: Die Festplatte läuft voll
+    interval: 1m
+    input_series:
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: "390-0.1x1200"}
+      - {series: 'node_filesystem_size_bytes{mountpoint="/"}', values: "1000x1200"}
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 18h
+        exp_samples: [{labels: '{alertname="DiskFills"}', value: 1}]
 
   - name: Im Normalbetrieb und bei einzelnen Fehlern bleibt es ruhig
     interval: 1m
@@ -35,5 +49,9 @@ tests:
       - {series: 'node_memory_MemAvailable_bytes{job="server",instance="node:9100"}', values: "70x120"}
       - {series: 'node_memory_MemTotal_bytes{job="server",instance="node:9100"}', values: "100x120"}
       - {series: 'up{job="web",instance="web:8081"}', values: "1x120"}
+      - {series: 'node_vmstat_oom_kill{job="server"}', values: "4x120"}
+      - {series: 'parkraum_container_cpu_seconds_total{container="web"}', values: "0+1x60 0+1x60"}
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: "800-0.01x120"}
+      - {series: 'node_filesystem_size_bytes{mountpoint="/"}', values: "1000x120"}
     promql_expr_test:
       - {expr: 'ALERTS', eval_time: 100m, exp_samples: []}

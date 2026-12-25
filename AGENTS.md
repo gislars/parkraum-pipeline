@@ -19,7 +19,8 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `src/parkraum/history.py` und `src/parkraum/sql/history*.sql`: Verlauf der Erfassung, ohne Einfluss auf das
   Ergebnis (ADR 0027). Die Vergangenheit in `meta.history` lässt sich nicht neu berechnen: nie leeren.
 - `src/parkraum/health.py`: Überwachung mit ihren Schwellen, keine fachlichen Zahlen (ADR 0026).
-- `src/parkraum/metrics.py`, `web/metrics.js` und `monitoring/`: Messwerte, Alarme und Dashboard (ADR 0029).
+- `src/parkraum/metrics.py`, `src/parkraum/system.py`, `web/metrics.js` und `monitoring/`: Messwerte, Alarme und
+  Dashboards (ADR 0029).
 
 ## Regeln
 - Fachliche Zahlen nie in SQL, Lua oder Python schreiben, sondern in `parameters.toml`.

@@ -1,7 +1,9 @@
 {
  "uid": "parkraum",
  "title": "Parkraum",
- "tags": [],
+ "tags": [
+  "parkraum"
+ ],
  "timezone": "browser",
  "schemaVersion": 39,
  "refresh": "1m",
@@ -1049,7 +1051,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+     "expr": "sum(rate(node_cpu_seconds_total{mode!=\"idle\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
      "legendFormat": "ausgelastet"
     }
    ],
@@ -1204,6 +1206,18 @@
      "mode": "multi"
     }
    }
+  }
+ ],
+ "links": [
+  {
+   "type": "dashboards",
+   "tags": [
+    "parkraum"
+   ],
+   "title": "Dashboards",
+   "asDropdown": false,
+   "includeVars": false,
+   "keepTime": true
   }
  ]
 }

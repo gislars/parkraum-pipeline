@@ -131,7 +131,7 @@ def test_metrics_show_data_and_rounds(conn, run, osm, follow, diff_server):
     conn.execute("update meta.cell set error = 'x', queued_at = null")
     text = metrics.collect()
     names = set(re.findall(r"^(parkraum_\w+)\{", text, re.MULTILINE))
-    assert names == {name for name, _, _ in metrics.QUERIES} | {"parkraum_database_up"}
+    assert names >= {name for name, _, _ in metrics.QUERIES} | {"parkraum_database_up"}
     assert 'parkraum_run_stage_seconds{stage="publish"}' in text
     assert 'parkraum_cells{state="waiting"} 0.0' in text
     assert 'parkraum_cells{state="failed"} 0.0' not in text

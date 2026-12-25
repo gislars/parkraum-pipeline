@@ -1,4 +1,4 @@
-"""Fragt über Grafana jede Kurve des Dashboards ab. Nur für tests/readme.sh, nach `make metrics`."""
+"""Fragt über Grafana jede Kurve der Dashboards ab. Nur für tests/readme.sh, nach `make metrics`."""
 
 import json
 import sys
@@ -9,7 +9,7 @@ from urllib.request import urlopen
 
 GRAFANA = sys.argv[1]
 WAIT_SECONDS = 90
-DASHBOARD = Path(__file__).parents[1] / "monitoring/grafana/dashboards/parkraum.json"
+DASHBOARDS = Path(__file__).parents[1] / "monitoring/grafana/dashboards"
 # Fehlen ohne Zertifikat, ohne gescheiterte Anfragen und ohne `make follow` zu Recht.
 MAY_BE_EMPTY = ("probe_ssl_earliest_cert_expiry", "4xx|5xx", "parkraum_follow")
 
@@ -30,11 +30,12 @@ def problems(expressions):
     return [*down, *failed, *empty]
 
 
-panels = json.loads(DASHBOARD.read_text(encoding="utf-8"))["panels"]
+files = [json.loads(path.read_text(encoding="utf-8")) for path in DASHBOARDS.glob("*.json")]
+panels = [panel for file in files for panel in file["panels"]]
 expressions = [target["expr"] for panel in panels for target in panel.get("targets", [])]
 expressions = [text for text in expressions if not any(name in text for name in MAY_BE_EMPTY)]
 end = time.monotonic() + WAIT_SECONDS
 while found := problems(expressions):
     if time.monotonic() > end:
-        sys.exit("Im Dashboard fehlt: " + "; ".join(found))
+        sys.exit("In den Dashboards fehlt: " + "; ".join(found))
     time.sleep(3)
