@@ -82,6 +82,8 @@ SYSTEM = {
     "parkraum_container_memory_limit_bytes": "Speichergrenze je Container",
     "parkraum_container_cpu_seconds_total": "Prozessorzeit je Container",
     "parkraum_network_bytes_total": "Übertragene Daten je Netzwerkkarte",
+    "parkraum_server_updates": "Ausstehende Updates, alle und nur Sicherheit",
+    "parkraum_server_reboot_required": "1 = der Server braucht einen Neustart",
 }
 
 
@@ -89,7 +91,11 @@ def collect() -> str:
     """Werte zu Datenbank, Containern und Netzwerk. Was es noch nicht gibt, fehlt."""
     parts = [
         render(name, SYSTEM[name], samples)
-        for name, samples in {**system.containers(), **system.network()}.items()
+        for name, samples in {
+            **system.containers(),
+            **system.network(),
+            **system.updates(),
+        }.items()
     ]
     is_up = False
     try:

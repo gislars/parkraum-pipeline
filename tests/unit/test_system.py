@@ -1,6 +1,11 @@
 """Verbrauch von Containern und Netzwerk aus einem nachgebauten /sys."""
 
+import os
 import socket
+import stat
+import subprocess
+import time
+from pathlib import Path
 
 import pytest
 
@@ -90,3 +95,55 @@ def test_values_are_missing_outside_the_container(tmp_path):
 
 def test_counters_are_marked_as_such():
     assert "# TYPE parkraum_x_total counter" in metrics.render("parkraum_x_total", "x", [])
+
+
+def write_status(tmp_path, pending):
+    """Führt monitoring/server.sh mit einem nachgebauten apt-get aus."""
+    script = Path(__file__).parents[2] / "monitoring/server.sh"
+    for folder in ("bin", "monitoring", "output"):
+        (tmp_path / folder).mkdir()
+    copy = tmp_path / "monitoring/server.sh"
+    copy.write_text(script.read_text())
+    apt = tmp_path / "bin/apt-get"
+    apt.write_text(f"#!/bin/sh\ncat <<'END'\n{pending}\nEND\n")
+    apt.chmod(apt.stat().st_mode | stat.S_IXUSR)
+    path = f"{tmp_path / 'bin'}:{os.environ['PATH']}"
+    subprocess.run(["sh", copy], check=True, env={"PATH": path})
+    return tmp_path / "output/server.txt"
+
+
+@pytest.mark.parametrize(
+    ("pending", "count", "security"),
+    [
+        ("0 upgraded, 0 newly installed", 0, 0),
+        (
+            "Inst libc6 [2.1] (2.2 Ubuntu:26.04/resolute-updates, Ubuntu:26.04/resolute-security)\n"
+            "Inst docker-ce [5:29.1] (5:29.2 Docker CE:resolute [amd64])\n"
+            "Conf libc6 (2.2 Ubuntu:26.04/resolute-security [amd64])",
+            2,
+            1,
+        ),
+    ],
+)
+def test_pending_updates_come_from_the_script(tmp_path, pending, count, security):
+    found = system.updates(write_status(tmp_path, pending))
+    assert found["parkraum_server_updates"] == [
+        ({"kind": "updates"}, count),
+        ({"kind": "security"}, security),
+    ]
+    assert found["parkraum_server_reboot_required"] == [
+        ({}, float(Path("/run/reboot-required").exists()))
+    ]
+
+
+def test_updates_are_missing_when_unknown_or_old(tmp_path):
+    missing = {"parkraum_server_updates": [], "parkraum_server_reboot_required": []}
+    status = tmp_path / "server.txt"
+    assert system.updates(status) == missing
+    status.write_text("kaputt\n")
+    assert system.updates(status) == missing
+    status.write_text("updates 1\nsecurity 0\nreboot 1\n")
+    assert system.updates(status) != missing
+    old = time.time() - 25 * 3600
+    os.utime(status, (old, old))
+    assert system.updates(status) == missing

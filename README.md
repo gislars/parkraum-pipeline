@@ -135,6 +135,12 @@ lösen keinen aus. Ist die Website öffentlich, gehört eine Prüfung ihrer Adre
 einmal `make serve` ausführen, damit der Webserver mitzählt. Den Port legt `GRAFANA_PORT` in `.env` fest.
 
 Das zweite Dashboard „Server“ zeigt Prozessor, Arbeitsspeicher, Festplatte, Netzwerk und den Verbrauch je Container.
+Ausstehende Updates und einen nötigen Neustart zeigt es unter Ubuntu und Debian mit dieser Zeile in `crontab -e`, Pfad
+angepasst:
+
+```
+17 * * * * /pfad/zu/parkraum-pipeline/monitoring/server.sh
+```
 
 Grafana ist nur auf dem Server selbst erreichbar. Vom eigenen Rechner geht es mit einem SSH-Tunnel, solange dieser
 Befehl läuft:

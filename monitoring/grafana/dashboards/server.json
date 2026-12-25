@@ -47,10 +47,10 @@
     "uid": "prometheus"
    },
    "gridPos": {
+    "h": 3,
+    "w": 6,
     "x": 0,
-    "y": 1,
-    "w": 4,
-    "h": 4
+    "y": 1
    },
    "targets": [
     {
@@ -107,10 +107,10 @@
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 4,
-    "y": 1,
-    "w": 4,
-    "h": 4
+    "h": 3,
+    "w": 6,
+    "x": 6,
+    "y": 1
    },
    "targets": [
     {
@@ -167,10 +167,10 @@
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 8,
-    "y": 1,
-    "w": 4,
-    "h": 4
+    "h": 3,
+    "w": 6,
+    "x": 12,
+    "y": 1
    },
    "targets": [
     {
@@ -227,10 +227,10 @@
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 12,
-    "y": 1,
-    "w": 4,
-    "h": 4
+    "h": 3,
+    "w": 6,
+    "x": 18,
+    "y": 1
    },
    "targets": [
     {
@@ -280,63 +280,6 @@
    "description": "Über 1 warten Prozesse auf den Prozessor (Mittel über 5 Minuten)"
   },
   {
-   "id": 6,
-   "type": "stat",
-   "title": "Seit Neustart",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 1,
-    "w": 4,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "time() - node_boot_time_seconds",
-     "legendFormat": "",
-     "instant": true
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "s",
-     "min": 0,
-     "decimals": 0,
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "orange",
-        "value": 7776000
-       }
-      ]
-     },
-     "color": {
-      "mode": "thresholds"
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "colorMode": "value",
-    "graphMode": "none"
-   },
-   "description": "Nach mehr als 90 Tagen warten meist Sicherheitsupdates des Kernels auf einen Neustart"
-  },
-  {
    "id": 7,
    "type": "stat",
    "title": "Speichermangel",
@@ -345,10 +288,10 @@
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 20,
-    "y": 1,
-    "w": 4,
-    "h": 4
+    "h": 3,
+    "w": 6,
+    "x": 0,
+    "y": 4
    },
    "targets": [
     {
@@ -394,6 +337,220 @@
    "description": "So viele Prozesse hat der Server seit seinem letzten Neustart beendet, weil der Speicher nicht reichte"
   },
   {
+   "id": 24,
+   "type": "stat",
+   "title": "Updates",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 3,
+    "w": 6,
+    "x": 6,
+    "y": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_server_updates{kind=\"updates\"}",
+     "legendFormat": "alle",
+     "instant": true
+    },
+    {
+     "refId": "B",
+     "expr": "parkraum_server_updates{kind=\"security\"}",
+     "legendFormat": "Sicherheit",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "–"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "alle"
+      },
+      "properties": [
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "description": "Ausstehende Pakete, stündlich gezählt. Ein Strich heißt: seit über 24 Stunden keine Angaben, siehe README"
+  },
+  {
+   "id": 25,
+   "type": "stat",
+   "title": "Neustart nötig",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 3,
+    "w": 6,
+    "x": 12,
+    "y": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_server_reboot_required",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "–",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "nein"
+        },
+        "1": {
+         "text": "ja"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "description": "Nach Updates von Kernel und zentralen Bibliotheken. Bis zum Neustart läuft noch die alte Version"
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Seit Neustart",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 3,
+    "w": 6,
+    "x": 18,
+    "y": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "time() - node_boot_time_seconds",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 7776000
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "description": "Nach mehr als 90 Tagen warten meist Sicherheitsupdates des Kernels auf einen Neustart"
+  },
+  {
    "id": 8,
    "type": "row",
    "title": "Container",
@@ -401,7 +558,7 @@
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 5,
+    "y": 7,
     "w": 24,
     "h": 1
    }
@@ -416,7 +573,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 6,
+    "y": 8,
     "w": 12,
     "h": 9
    },
@@ -471,7 +628,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 6,
+    "y": 8,
     "w": 12,
     "h": 9
    },
@@ -526,7 +683,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 15,
+    "y": 17,
     "w": 12,
     "h": 7
    },
@@ -587,7 +744,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 15,
+    "y": 17,
     "w": 12,
     "h": 7
    },
@@ -646,7 +803,7 @@
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 22,
+    "y": 24,
     "w": 24,
     "h": 1
    }
@@ -661,7 +818,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 23,
+    "y": 25,
     "w": 8,
     "h": 8
    },
@@ -716,7 +873,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 23,
+    "y": 25,
     "w": 8,
     "h": 8
    },
@@ -780,7 +937,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 23,
+    "y": 25,
     "w": 8,
     "h": 8
    },
@@ -843,7 +1000,7 @@
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 31,
+    "y": 33,
     "w": 24,
     "h": 1
    }
@@ -858,7 +1015,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 32,
+    "y": 34,
     "w": 8,
     "h": 8
    },
@@ -917,7 +1074,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 32,
+    "y": 34,
     "w": 8,
     "h": 8
    },
@@ -976,7 +1133,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 32,
+    "y": 34,
     "w": 8,
     "h": 8
    },
@@ -1035,7 +1192,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 40,
+    "y": 42,
     "w": 8,
     "h": 8
    },
@@ -1090,7 +1247,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 40,
+    "y": 42,
     "w": 8,
     "h": 8
    },
@@ -1146,7 +1303,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 40,
+    "y": 42,
     "w": 8,
     "h": 8
    },

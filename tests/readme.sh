@@ -72,6 +72,7 @@ grep -q "^PROBLEM  *Aktualisierung:" <<< "$health" || { echo "$health"; exit 1; 
 for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial /export/.tile-version/; do
     if curl -fsS -o /dev/null "http://localhost:$WEB_PORT$path" 2> /dev/null; then echo "Offen: $path"; exit 1; fi
 done
+monitoring/server.sh
 echo "== make metrics"
 make metrics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
 python3 tests/dashboard.py "http://localhost:$GRAFANA_PORT"
