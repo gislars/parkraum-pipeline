@@ -47,6 +47,8 @@ def test_marked_points(osm, run, tags, gap):
         {"amenity": "loading_ramp", "obstacle:parking": "no"},
         {"amenity": "bicycle_parking"},
         {"amenity": "bicycle_parking", "bicycle_parking:position": "sidewalk"},
+        {"amenity": "mobility_hub"},
+        {"amenity": "mobility_hub", "position": "sidewalk"},
     ],
 )
 def test_without_the_tag_nothing_happens(osm, run, tags):
@@ -86,12 +88,29 @@ def test_loading_ramp_needs_no_tag(osm, run):
         {"amenity": "motorcycle_parking", "parking": "lane"},
         {"amenity": "small_electric_vehicle_parking", "position": "street_side"},
         {"amenity": "bicycle_rental", "bicycle_rental:position": "kerb_extension"},
+        {"amenity": "mobility_hub", "position": "lane"},
+        {"amenity": "mobility_hub", "position": "street_side"},
         {"natural": "shrubbery", "obstacle:parking": "yes"},
     ],
 )
 def test_areas_count_with_their_own_length(osm, run, tags):
     street(osm)
     outline(osm, 40, -7, 10, 2, **tags)
+    assert run()(SUMS) == [("left", near(100)), ("right", near(89.4))]
+
+
+def test_mobility_hub_as_a_point(osm, run):
+    street(osm)
+    osm.node((50, -6), amenity="mobility_hub", position="lane")
+    assert run()(SUMS) == [("left", near(100)), ("right", near(90))]
+
+
+def test_bollards_around_a_mobility_hub_change_nothing(osm, run):
+    """Abgesperrt ist die ganze Fläche, auch zwischen den Pollern."""
+    street(osm)
+    outline(osm, 40, -5.5, 10, 2, amenity="mobility_hub", position="lane")
+    for x in (40, 45, 50):
+        osm.node((x, -3.5), barrier="bollard")
     assert run()(SUMS) == [("left", near(100)), ("right", near(89.4))]
 
 

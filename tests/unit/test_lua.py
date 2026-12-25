@@ -167,3 +167,23 @@ def test_charging_station(lua, tags, expected):
     module = lua.eval('(require("parking"))')
     found = module.parse_charging(lua.table_from({"amenity": "charging_station", **tags}))
     assert (None if found is None else dict(found.items())) == expected
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({}, (False, False)),
+        ({"cycleway": "track"}, (True, True)),
+        ({"cycleway:both": "separate"}, (True, True)),
+        ({"cycleway:right": "track"}, (False, True)),
+        ({"cycleway:both": "track", "cycleway:left": "no"}, (False, True)),
+        ({"cycleway:both": "lane"}, (False, False)),
+        # In Einbahnstraßen gibt es links niemanden, der rechts am Radweg entlangfährt.
+        ({"cycleway:both": "track", "oneway": "yes"}, (False, True)),
+        ({"cycleway:both": "track", "oneway": "-1"}, (True, False)),
+        ({"cycleway:both": "track", "junction": "roundabout"}, (False, True)),
+    ],
+)
+def test_cycle_tracks(lua, tags, expected):
+    module = lua.eval('(require("cycleways"))')
+    assert module.tracks(lua.table_from(tags)) == expected

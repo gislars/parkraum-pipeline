@@ -47,6 +47,10 @@ def by_obstacle(osm):
     osm.node((50, -5), natural="tree", **{"obstacle:parking": "yes"})
 
 
+def by_turning_circle(osm):
+    osm.node((100, 0), highway="turning_circle")
+
+
 CAUSE = {
     "crossing": by_crossing,
     "driveway": by_driveway,
@@ -54,6 +58,7 @@ CAUSE = {
     "obstacle": by_obstacle,
     "parking_area": by_parking_area,
     "stop": by_stop,
+    "turning": by_turning_circle,
 }
 
 
@@ -61,7 +66,7 @@ def test_every_check_and_reason_has_a_test():
     checks = {path.stem for path in (SQL_DIR / "checks").glob("*.sql")}
     assert checks == BREAK.keys()
     sql = (SQL_DIR / "stages" / "050_cutout.sql").read_text(encoding="utf-8")
-    listed = re.search(r"check \(reason in \((.*?)\)\)", sql, re.DOTALL)
+    listed = re.search(r"check \(reason in \((.*?)\s*\)\)", sql, re.DOTALL)
     assert listed is not None
     assert set(re.findall(r"'(\w+)'", listed[1])) == CAUSE.keys()
 

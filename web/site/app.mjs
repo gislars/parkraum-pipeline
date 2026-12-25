@@ -61,6 +61,7 @@ const REASONS = {
   driveway: ['Zufahrt', '#0b5cad'],
   crossing: ['Querung oder Ampel', '#d99a00'],
   stop: ['Haltestelle', '#6d3fc0'],
+  turning: ['Wendeplatz', '#7a5230'],
   obstacle: ['Hindernis', '#1b7f5c'],
   parking_area: ['separate Parkfläche', '#d6247a'],
 }
@@ -859,7 +860,7 @@ const LIMITS = {
   loading: 'Ladezone',
   charging: 'nur zum Laden von Elektroautos',
   disabled: 'Behindertenparkplatz',
-  disabled_private: 'Behindertenparkplatz für eine Person',
+  disabled_private: 'Behindertenparkplatz',
   taxi: 'nur Taxis',
   car_sharing: 'nur Carsharing',
   time_limited: 'Höchstparkdauer',
@@ -869,11 +870,13 @@ const LIMITS = {
 }
 // Listen kommen in Kacheln als Text an: {charging,time_limited}
 const listOf = (text) => (text ?? '').replace(/[{}"]/g, '').split(',').filter(Boolean)
-const limits = (text) => listOf(text).map((name) => LIMITS[name] ?? name).join(', ')
+const limits = (text) => [...new Set(listOf(text).map((name) => LIMITS[name] ?? name))].join(', ')
 const KINDS = {
   bus: 'Bus',
   tram: 'Straßenbahn',
   sign: 'Haltestellenschild',
+  turning_circle: 'Wendekreis',
+  turning_loop: 'Wendeschleife',
   default: 'andere',
   tree: 'Baum',
   street_lamp: 'Straßenlaterne',
@@ -887,6 +890,7 @@ const KINDS = {
   parklet: 'Parklet',
   two_wheeler: 'Abstellplatz für Zweiräder',
   small_electric_vehicle_parking: 'Abstellplatz für E-Scooter',
+  mobility_hub: 'Mobilitätsstation',
   loading_ramp: 'Laderampe',
 }
 const TYPES = { N: 'node', W: 'way', R: 'relation' }

@@ -19,7 +19,7 @@ Länge. Eine verbindliche Länge für Behindertenparkplätze am Bordstein haben 
 - **Wirkung:** Der Platz wird ein eigenes Segment mit eigenen Regeln und `node_id`. Der Parkstreifen
   geht davor und dahinter weiter, wie bei Parkflächen ([ADR 0009](0009-parkflaechen.md)).
 - **Länge:** `capacity` mal Fahrzeugabstand, ohne Angabe ein Platz. Behindertenplätze sind bundesweit
-  7,0 m lang, quer 3,5 m und schräg 4,95 m breit. Längs folgt das den Empfehlungen, nicht dem Bestand.
+  7,0 m lang, quer 3,5 m und schräg 4,33 m breit (bei 54°). Längs folgt das den Empfehlungen, nicht dem Bestand.
 - **Ausrichtung** ohne eigene Angabe wie im Parkstreifen, sonst parallel.
 - **Flächen** behalten ihre eingezeichnete Länge.
 - **Nichts doppelt:** In oder neben einer Parkfläche und auf einem Parkplatz ist ein einzelner Stellplatz

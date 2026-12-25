@@ -4,11 +4,13 @@ local units = require("units")
 local obstacles = {}
 
 local TWO_WHEELERS = { bicycle_parking = true, motorcycle_parking = true, bicycle_rental = true }
+local OTHER_FACILITIES = { small_electric_vehicle_parking = true, mobility_hub = true }
 local LANE_POSITIONS = { lane = true, street_side = true, shoulder = true, kerb_extension = true }
 
 -- Reihenfolge zählt: Der erste Treffer bestimmt die Art.
 local KINDS = {
     { "amenity", "small_electric_vehicle_parking" },
+    { "amenity", "mobility_hub" },
     { "amenity", "loading_ramp" },
     { "amenity", "recycling" },
     { "leisure", "parklet" },
@@ -34,10 +36,11 @@ local function kind_of(tags)
     return tags.advertising and "advertising" or "default"
 end
 
--- Abstellanlagen gibt es auch auf dem Gehweg; nur diese Positionen belegen Parkraum.
+-- Abstellanlagen und Mobilitätsstationen gibt es auch auf dem Gehweg;
+-- nur diese Positionen belegen Parkraum.
 local function is_in_lane(tags)
     local amenity = tags.amenity
-    if not TWO_WHEELERS[amenity] and amenity ~= "small_electric_vehicle_parking" then
+    if not TWO_WHEELERS[amenity] and not OTHER_FACILITIES[amenity] then
         return false
     end
     local position = tags[amenity .. ":position"] or tags.position

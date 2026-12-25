@@ -43,6 +43,7 @@ def build_town(osm, rng):
             add_station(osm, x, row * 300 + rng.choice([-6, 6]))
         osm.node((1050, row * 300), highway="crossing", crossing="marked")
         osm.node((300, row * 300), highway="bus_stop")
+        osm.node((1500, row * 300), highway=rng.choice(["turning_circle", "turning_loop"]))
         add_platform(osm, 290, row * 300 + rng.choice([-8, 8]))
         osm.node((740, row * 300 - 8), highway="bus_stop")
         for x in (60, 760, 1150):
@@ -84,6 +85,7 @@ def parking(rng):
         "parking:both:staggered": rng.choice(["yes", "no"]),
         "parking:right:orientation": rng.choice(["parallel", "diagonal", "perpendicular"]),
         "name": rng.choice(["A-Straße", "B-Straße"]),
+        "cycleway:both": rng.choice(["track", "lane"]),
         "parking:right:fee": rng.choice(["yes", "no"]),
         "parking:right:restriction:conditional": rng.choice(["", "no_parking @ (Sa)"]),
     }
