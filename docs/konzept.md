@@ -1,86 +1,80 @@
-# Konzept: Was Parkraum ist und wie gerechnet wird
+# Konzept
 
-Für alle, die das Projekt kennenlernen oder seine Zahlen verwenden wollen. Vorwissen ist nicht nötig.
+Dieses Dokument beschreibt, wozu es Parkraum gibt, wie die Zahlen entstehen und wie die Website aufgebaut ist.
+Vorwissen ist nicht nötig.
 
-## Worum es geht
+## Ziel
 
-Wer Straßen neu aufteilen will, für Bäume, Radwege, Lieferzonen oder breitere Gehwege, muss wissen, wie viel Platz
-heute dem Parken dient. Viele Städte haben dazu keine öffentlichen Zahlen. Parkraum berechnet sie aus
+Wenn eine Stadt Straßen umbauen will, etwa für Radwege, Bäume oder Lieferzonen, stellt sich schnell die Frage, wie
+viele Parkplätze es dort gibt. Oft gibt es dazu keine öffentlichen Zahlen. Parkraum berechnet sie aus
 [OpenStreetMap](https://www.openstreetmap.org), einer freien Weltkarte, die Freiwillige pflegen.
 
-Die Daten sind offen, und für jede Stadt gilt dieselbe Methode. Parkraum liefert die Zahlen, die Schlüsse ziehen
-andere: Initiativen, Lokalpolitik, Presse, Verwaltung und Planung.
+Alle Städte werden nach derselben Methode berechnet, und die Daten sind frei nutzbar. Das Projekt richtet sich an
+Initiativen, Lokalpolitik und Presse, aber auch an Verwaltungen und Planungsbüros. Es bewertet die Zahlen nicht.
 
-## So wird gerechnet
+## Berechnung
 
-**Der Grundgedanke:** Wir messen, wo am Straßenrand geparkt werden darf, ziehen alles ab, was frei bleiben muss, und
-zählen, wie viele Autos auf den Rest passen.
-
-1. **Nachsehen, wo geparkt wird.** In OpenStreetMap steht für viele Straßenseiten, ob und wie dort geparkt wird: längs,
+1. In OpenStreetMap ist für viele Straßenseiten eingetragen, ob dort geparkt wird und wie die Autos stehen: längs,
    schräg oder quer, auf der Fahrbahn, in einer Parkbucht oder auf dem Gehweg.
-2. **Abziehen, was frei bleiben muss.** Dazu gehören Kreuzungen, Zufahrten, Zebrastreifen, Ampeln, Haltestellen und
-   eingetragene Hindernisse.
-3. **Autos zählen.** Ein längs geparktes Auto braucht mit Abstand 5,2 m Bordstein, ein quer geparktes 2,5 m. Es zählen nur
-   ganze Autos. Steht in OpenStreetMap schon eine Anzahl, gilt diese.
-4. **Regeln zuordnen.** Ist das Parken kostenlos, kostet es etwas, oder ist es Bewohnern vorbehalten?
-5. **Zusammenzählen,** für jede Region, jeden Bezirk und jeden Stadtteil.
+2. Davon werden Stellen abgezogen, an denen nicht geparkt werden darf oder kein Platz ist, zum Beispiel Kreuzungen,
+   Zufahrten, Zebrastreifen, Haltestellen und eingetragene Hindernisse.
+3. Auf dem Rest wird gezählt, wie viele Autos hineinpassen. Für ein längs geparktes Auto werden 5,2 m Bordstein
+   gerechnet, für ein quer geparktes 2,5 m. Ist in OpenStreetMap eine Anzahl eingetragen, wird sie übernommen.
+4. Jeder Stellplatz bekommt die eingetragene Parkregel, zum Beispiel kostenlos, mit Parkschein oder nur für Bewohner.
+5. Zum Schluss werden die Stellplätze je Region, Bezirk und Stadtteil zusammengezählt.
 
-### Ein Beispiel
+### Beispiel
 
-Eine Straßenseite ist 100 m lang, geparkt wird längs. Zwei Querstraßen, eine Zufahrt und ein Baum bleiben frei, zusammen
-28 m.
+An einer 100 m langen Straßenseite wird längs geparkt. Für zwei Querstraßen, eine Zufahrt und einen Baum gehen 28 m ab.
 
 ![Straßenseite von 100 m: Rot bleibt frei, auf den drei blauen Abschnitten stehen 5, 5 und 3 Autos](../web/site/rechenbeispiel.svg)
 
-Übrig bleiben drei Abschnitte mit zusammen 72 m. Darauf passen 5, 5 und 3 Autos, also **13 Stellplätze**. Ohne die Abzüge
-wären es 19.
+Die übrigen 72 m verteilen sich auf drei Abschnitte, auf die 5, 5 und 3 Autos passen. Das ergibt 13 Stellplätze. Ohne
+die Abzüge wären es 19.
 
-Alle Maße, Regeln und Sonderfälle stehen in der [Methodik](methodik.md).
+Alle Maße, Regeln und Sonderfälle beschreibt die [Methodik](methodik.md).
 
-## Was die Zahlen sagen und was nicht
+## Aussagekraft
 
-- **Platz, nicht Auslastung.** Ob ein Stellplatz gerade frei ist, wissen wir nicht.
-- **Meist berechnet.** Die Zahl folgt in der Regel aus der Länge des Parkstreifens, nicht aus einer Zählung vor Ort. Für
-  ganze Stadtteile ist das aussagekräftig, für einen einzelnen Straßenabschnitt nur ein Richtwert.
-- **Nur, was eingetragen ist.** Fehlen Angaben in OpenStreetMap, fehlen auch Stellplätze. Deshalb steht neben den Zahlen,
-  welcher Anteil der Straßenseiten erfasst ist. Unter 75 % gilt ein Gebiet als nicht vergleichbar.
-- **Straßenrand und Parkplätze getrennt.** Parkplätze und Garagen abseits der Straße sind gröber berechnet und oft privat.
-  Sie werden nicht dazugezählt.
+Die Daten geben an, wie viele Autos am Straßenrand parken können. Ob ein Stellplatz gerade frei ist, geht daraus nicht
+hervor.
 
-**So lässt sich eine Zahl zitieren:** „In Berlin gibt es am Straßenrand rund 1,15 Millionen Stellplätze. Erfasst sind 98 %
-der Straßenseiten, die Zahl ist überwiegend berechnet. Quelle: Parkraum, © OpenStreetMap-Mitwirkende, ODbL, Stand
-24.12.2026.“
+Die meisten Zahlen sind aus der Länge der Parkstreifen berechnet. Für einen Stadtteil oder eine ganze Stadt ist das
+genau genug, für einen einzelnen Straßenabschnitt nur ein Richtwert.
+
+Wo in OpenStreetMap Angaben fehlen, fehlen auch Stellplätze. Deshalb steht bei jeder Region, welcher Anteil der
+Straßenseiten erfasst ist. Sind es weniger als 75 %, zeigt die Website keine Vergleichswerte an.
+
+Parkplätze und Garagen abseits der Straße werden getrennt ausgewiesen. Ihre Zahlen sind ungenauer, und viele sind
+privat.
+
+Zitieren lässt sich eine Zahl zum Beispiel so:
+
+> In Berlin gibt es am Straßenrand rund 1,15 Millionen Stellplätze, überwiegend berechnet. Erfasst sind 98 % der
+> Straßenseiten. Quelle: Parkraum, © OpenStreetMap-Mitwirkende, ODbL, Stand 24.12.2026.
 
 ## Regionen
 
-Gerechnet wird in Regionen, meist Städten. Jede hat eine eigene Seite, die vier Fragen beantwortet:
+Eine Region ist meist eine Stadt. Auf ihrer Seite stehen die Zahl der Stellplätze am Straßenrand, ihr Platzbedarf, der
+Anteil auf dem Gehweg und die Parkgebühren. Sind Bezirke und Stadtteile in OpenStreetMap eingetragen, werden sie
+einzeln aufgeführt.
 
-- Wie viele Stellplätze gibt es am Straßenrand?
-- Wie viel Platz brauchen sie?
-- Wie viele liegen ganz oder halb auf dem Gehweg?
-- Was kostet das Parken?
+Alle Zahlen kommen aus OpenStreetMap und lassen sich dort nachprüfen. Andere Quellen, etwa Einwohnerzahlen, werden nicht
+verwendet.
 
-Wo die Grenzen in OpenStreetMap vorliegen, kommen Bezirke und Stadtteile im Vergleich dazu.
+## Website
 
-## Grundsätze
-
-1. **Eine Quelle.** Alle Zahlen kommen aus OpenStreetMap. So sind sie nachprüfbar und überall gleich entstanden.
-2. **Erfassung vor Ergebnis.** Wie vollständig die Daten sind, steht vor der Stellplatzzahl.
-3. **Kein Vergleich ohne genug Daten.** Dann steht dort ein Strich statt einer Zahl.
-4. **Nur das Nötige.** Jede Seite zeigt, was man dort braucht. Alles Weitere steht in den Dateien und in der API.
-
-## Die Website
-
-| Seite | Wofür |
+| Seite | Inhalt |
 |---|---|
-| Startseite | verstehen, worum es geht |
-| Regionen | die eigene Stadt finden |
-| Seite der Region | Zahlen nachlesen und herunterladen |
-| Karte | eine Straße oder ein Gebiet genauer ansehen |
+| Startseite | Einführung und Berechnung |
+| Regionen | alle Regionen mit Stellplätzen und Erfassung |
+| Seite einer Region | Statistik und Downloads |
+| Karte | Stellplätze einzelner Straßen und Gebiete |
 
-## Wie es besser wird
+Die Seiten zeigen nur die wichtigsten Zahlen. Alle weiteren stehen in den Dateien und in der API.
 
-Im Dezember 2026 ist von 20 Regionen nur Berlin gut genug erfasst. In den übrigen fehlen für mehr als 60 % der Straßenseiten
-Angaben. Am meisten hilft deshalb, das Parken in
-[OpenStreetMap einzutragen](https://wiki.openstreetmap.org/wiki/DE:Key:parking:both). Neue Angaben fließen mit der täglichen
-Aktualisierung in die Zahlen ein.
+## Erfassung
+
+Im Dezember 2026 gibt es 20 Regionen. Davon ist nur Berlin weitgehend erfasst, in den anderen fehlen Angaben für mehr
+als 60 % der Straßenseiten. Wer [Parken in OpenStreetMap einträgt](https://wiki.openstreetmap.org/wiki/DE:Key:parking:both),
+verbessert die Zahlen. Neue Einträge werden einmal am Tag übernommen.

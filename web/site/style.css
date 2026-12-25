@@ -86,7 +86,6 @@ figcaption { margin-top: .5rem; color: var(--muted); }
 /* Auf dem Handy seitlich schieben, sonst ist die Schrift im Bild zu klein. */
 .scroll { overflow-x: auto; }
 .scroll img { display: block; width: 100%; min-width: 38rem; height: auto; }
-.points li { padding: .35rem 0; }
 .warning { padding: .7rem .9rem; background: #fff4d6; border-left: 4px solid #d99a00; }
 
 /* Übersicht der Regionen */

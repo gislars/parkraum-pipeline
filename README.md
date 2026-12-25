@@ -155,7 +155,7 @@ neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neue
 
 ## Dokumentation
 
-- [Konzept](docs/konzept.md): was das Projekt will und wie gerechnet wird, kurz und ohne Vorwissen
+- [Konzept](docs/konzept.md): Ziel, Berechnung und Aufbau der Website, ohne Vorwissen verständlich
 - [Methodik](docs/methodik.md): wie die Stellplätze berechnet werden, verständlich erklärt
 - [Architektur](docs/architektur.md): Ablauf, Schemas, Fehlerverhalten
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe
