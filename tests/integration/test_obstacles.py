@@ -130,11 +130,12 @@ def test_obstacle_reaches_into_the_next_way(osm, run, is_reversed):
     osm.way(*(reversed(points) if is_reversed else points), **BOTH)
     outline(osm, 40, -7, 10, 2, **{"area:highway": "prohibited"})
     assert run()(
-        "select st_y(st_centroid(geom)) > 52.5, sum(length_m) from api.segment"
+        f"select st_y(st_centroid(geom)) > {osm.latitude}, sum(length_m) from api.segment"
         " group by 1 order by 1"
     ) == [(False, near(89.4)), (True, near(100))]
 
 
+@pytest.mark.own_import  # rechnet zweimal
 def test_obstacle_at_the_start_of_a_ring(osm, run):
     """Hinter Anfang und Ende desselben Ways darf nicht der ganze Ring gesperrt sein."""
     corners = [(0, 0), (60, 0), (60, 60), (0, 60), (-60, 60), (-60, 0), (0, 0)]

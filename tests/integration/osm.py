@@ -1,7 +1,9 @@
 """Baut kleine OSM-Dateien aus Koordinaten in Metern."""
 
 import gzip
+from collections.abc import Iterable
 from itertools import count
+from math import cos, radians
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -17,11 +19,18 @@ Objects = dict[tuple[str, int], ET.Element]
 
 
 class OsmFile:
-    def __init__(self) -> None:
+    """`east` und `north` verschieben alles, damit mehrere Netze nebeneinander passen."""
+
+    def __init__(self, east: float = 0, north: float = 0, first_id: int = 1) -> None:
+        self.latitude = LAT + north / METERS_PER_DEGREE_LAT
+        shrink = cos(radians(self.latitude)) / cos(radians(LAT))
+        self._meters_per_degree_lon = METERS_PER_DEGREE_LON * shrink
+        self.longitude = LON + east / self._meters_per_degree_lon
         self._nodes: dict[tuple[float, float], tuple[int, dict[str, str]]] = {}
         self._ways: list[tuple[int, list[int], dict[str, str]]] = []
         self._boundaries: dict[int, tuple[list[int], dict[str, str]]] = {}
-        self._ids = count(1)
+        self.first_id = first_id
+        self._ids = count(first_id)
 
     def node(self, point: tuple[float, float], **tags: str) -> int:
         """Gleiche Koordinaten ergeben denselben Knoten, wie bei verbundenen Straßen."""
@@ -79,8 +88,8 @@ class OsmFile:
                 id=str(node_id),
                 version="1",
                 timestamp=TIMESTAMP,
-                lon=f"{LON + x / METERS_PER_DEGREE_LON:.7f}",
-                lat=f"{LAT + y / METERS_PER_DEGREE_LAT:.7f}",
+                lon=f"{self.longitude + x / self._meters_per_degree_lon:.7f}",
+                lat=f"{self.latitude + y / METERS_PER_DEGREE_LAT:.7f}",
             )
             _add_tags(node, tags)
             found["node", node_id] = node
@@ -99,10 +108,7 @@ class OsmFile:
         return found
 
     def write(self, path: Path) -> Path:
-        root = ET.Element("osm", version="0.6")
-        root.extend(self.objects().values())
-        ET.ElementTree(root).write(path)
-        return path
+        return write_together([self], path)
 
     def write_changes(self, before: Objects, path: Path) -> Path:
         """Diff gegenüber einem früheren Stand, wie ihn ein OSM-Server liefert."""
@@ -120,6 +126,17 @@ class OsmFile:
         with gzip.open(path, "wb") as file:
             ET.ElementTree(root).write(file)
         return path
+
+
+def write_together(files: Iterable[OsmFile], path: Path) -> Path:
+    """Mehrere Netze in einer Datei, nach Knoten, Ways und Relationen geordnet."""
+    root = ET.Element("osm", version="0.6")
+    for objects in [file.objects() for file in files]:
+        root.extend(objects.values())
+    order = ["node", "way", "relation"]
+    root[:] = sorted(root, key=lambda element: order.index(element.tag))
+    ET.ElementTree(root).write(path)
+    return path
 
 
 def _add_tags(element: ET.Element, tags: dict[str, str]) -> None:

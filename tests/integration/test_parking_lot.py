@@ -5,12 +5,6 @@ import pytest
 LOTS = "select kind, capacity, capacity_source from api.parking_lot order by osm_id"
 
 
-@pytest.fixture(autouse=True)
-def _street(osm):
-    """Ohne Straße lehnt der Import die Datei ab. Diese liegt weit entfernt."""
-    osm.way((0, 900), (100, 900))
-
-
 def lot(osm, *rectangle, **tags):
     return osm.area(*rectangle, **{"parking": "surface", **tags})
 

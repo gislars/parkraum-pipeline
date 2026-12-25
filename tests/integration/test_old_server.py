@@ -146,7 +146,7 @@ def test_buffers_are_split_by_kind(run, osm):
     osm.node((20, 5), amenity="bicycle_parking", position="lane")
     osm.node((80, 5), natural="tree", **{"obstacle:parking": "yes"})
     query = run()
-    found = {name for name in BUFFERS if query(f"table processing.{name} limit 1")}
+    found = {name for name in BUFFERS if query(f"select 1 from processing.{name} limit 1")}
     assert found == {
         "buffer_amenity_parking_points", "buffer_driveways", "buffer_obstacle",
         "buffer_pedestrian_crossings",

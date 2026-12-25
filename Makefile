@@ -1,5 +1,6 @@
 .DEFAULT_GOAL := help
 COMPOSE_TEST := docker compose -f compose.test.yaml
+PYTEST := pytest -p no:cacheprovider -n auto --maxprocesses 8 --dist loadgroup
 REFERENCE = $(COMPOSE_TEST) build --quiet tests && $(COMPOSE_TEST) run --rm --user $(UID):$(GID) -v "$(CURDIR)/tests/reference:/app/tests/reference" tests
 # Per Prüfsumme festgelegt: 2026 waren Trivy-Veröffentlichungen zeitweise manipuliert.
 TRIVY := ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -83,9 +84,9 @@ format: ## Python und SQL automatisch formatieren
 unit: ## Schnelle Tests ohne Datenbank
 	uv run pytest -m "not integration"
 
-test: ## Alle Tests mit Abdeckung in Containern
-	$(COMPOSE_TEST) build --quiet tests
-	$(COMPOSE_TEST) run --rm tests; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+test: ## Alle Tests mit Abdeckung in Containern; einzelne mit ARGS="-k name"
+	$(COMPOSE_TEST) up --detach --quiet-pull db & $(COMPOSE_TEST) build --quiet tests && wait
+	$(COMPOSE_TEST) run --rm tests $(PYTEST) $(or $(ARGS),--cov --cov-report=term-missing:skip-covered); status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
 
 reference: ## Sollwerte neu schreiben, wenn sich Ergebnisse absichtlich ändern
 	$(REFERENCE) python -m tests.reference.neukoelln tests/reference/neukoelln.json; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status

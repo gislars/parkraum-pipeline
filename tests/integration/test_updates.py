@@ -1,12 +1,12 @@
 """Laufende Aktualisierung: Warteschlange, Diffs und Gleichheit mit dem Vollauf."""
 
 import random
-
-import pytest
+from types import SimpleNamespace
 
 from parkraum import cli, tools
 from parkraum.config import load_parameters
 from parkraum.pipeline import process
+from tests.integration.town import build_town, contents, edit_town
 
 # Alle Ergebnisse mit gerundeten Maßen, in fester Reihenfolge.
 SNAPSHOT = [
@@ -31,131 +31,40 @@ def snapshot(query):
     return [query(sql) for sql in SNAPSHOT]
 
 
-def build_town(osm, rng):
-    """Straßenraster über mehrere Kacheln mit allem, was sich gegenseitig beeinflusst."""
-    streets, areas = [], []
-    for row in range(5):
-        points = [(x * 150, row * 300) for x in range(11)]
-        # Jede Straße besteht aus zwei Ways, damit Flächen über Grenzen reichen.
-        streets += [osm.way(*points[:6], width="10"), osm.way(*points[5:], width="10")]
-    for column in range(0, 11, 2):
-        streets.append(osm.way(*[(column * 150, y * 300) for y in range(5)], width="8"))
-    for street in streets:
-        osm.tag(street, **parking(rng))
-    # Ein durchgehender Streifen aus vielen Ways, abwechselnd gegeneinander gezeichnet.
-    for x in range(0, 1500, 150):
-        ends = [(x, 1500), (x + 150, 1500)]
-        side = "right" if x % 300 else "left"
-        street = osm.way(*(ends[::-1] if x % 300 else ends), width="10")
-        osm.tag(street, **{f"parking:{side}": "lane", f"parking:{side}:orientation": "parallel"})
-    for row in range(5):
-        for x in (100, 700, 1100):
-            areas.append(osm.area(x, row * 300 + 5, 90, 2, capacity="9"))
-        osm.way((450, row * 300), (450, row * 300 + 40), highway="service")
-        add_space(osm, 400, row * 300 + rng.choice([-5, 5]), disabled="designated")
-        add_space(osm, 150, row * 300 + 6, capacity="2")
-        osm.node((450, row * 300 + 6), amenity="car_sharing")
-        for x in (330, 745, 1210):  # auch an der Grenze zweier Ways und mit Parkfläche
-            add_station(osm, x, row * 300 + rng.choice([-6, 6]))
-        osm.node((1050, row * 300), highway="crossing", crossing="marked")
-        osm.node((300, row * 300), highway="bus_stop")
-        add_platform(osm, 290, row * 300 + rng.choice([-8, 8]))
-        osm.node((740, row * 300 - 8), highway="bus_stop")
-        for x in (60, 760, 1150):
-            add_tree(osm, x, row * 300 + rng.choice([-7, 7]))
-        # Parkplätze: an der Straße, über Kachelgrenzen, mit Stellplätzen und doppelt erfasst.
-        add_lot(osm, 200 + row * 40, row * 300 + 6, 60, 30)
-        add_lot(osm, 1180, row * 300 - 12, 90, 24)
-        add_lot(osm, 1185, row * 300 - 10, 80, 20)
-        osm.node((900, row * 300 + 50), amenity="parking_entrance", parking="underground")
-        for x in range(205, 260, 3):
-            add_lot(osm, x, row * 300 + 14, 2.5, 5, amenity="parking_space")
-    return streets, areas
-
-
-def add_lot(osm, x, y, length, depth, **tags):
-    return osm.area(x, y, length, depth, **{"parking": "surface", **tags})
-
-
-def add_space(osm, x, y, **tags):
-    osm.node((x, y), amenity="parking", parking="lane", **tags)
-
-
-def add_platform(osm, x, y):
-    return osm.way((x, y), (x + 20, y), highway="footway", public_transport="platform")
-
-
-def add_station(osm, x, y, **tags):
-    osm.node((x, y), amenity="charging_station", **{"capacity": "2", **tags})
-
-
-def add_tree(osm, x, y):
-    osm.node((x, y), natural="tree", **{"obstacle:parking": "yes"})
-
-
-def parking(rng):
-    return {
-        "parking:left": rng.choice(["lane", "separate", "no"]),
-        "parking:right": rng.choice(["lane", "half_on_kerb"]),
-        "parking:both:staggered": rng.choice(["yes", "no"]),
-        "parking:right:orientation": rng.choice(["parallel", "diagonal", "perpendicular"]),
-        "name": rng.choice(["A-Straße", "B-Straße"]),
-        "parking:right:fee": rng.choice(["yes", "no"]),
-        "parking:right:restriction:conditional": rng.choice(["", "no_parking @ (Sa)"]),
-    }
-
-
-def edit_town(osm, rng, streets, areas):
-    osm.tag(rng.choice(streets), **parking(rng))
-    osm.tag(rng.choice(streets), width=rng.choice(["6", "12"]))
-    add_tree(osm, rng.randrange(1500), 1500 + rng.choice([-5, 5]))
-    osm.tag(rng.choice(areas), capacity=rng.choice(["4", "17"]))
-    osm.delete(areas.pop(rng.randrange(len(areas))))
-    osm.delete(streets.pop(rng.randrange(len(streets))))
-    areas.append(osm.area(rng.randrange(1400), rng.randrange(5) * 300 + 5, 40, 2))
-    osm.node((rng.randrange(1, 10) * 150, 600), highway="crossing", crossing="zebra")
-    x, y = rng.randrange(1, 10) * 150, rng.randrange(5) * 300
-    osm.node((x, y), highway="bus_stop")
-    add_platform(osm, x - 5, y + rng.choice([-7, 7]))
-    add_tree(osm, x + 50, y + rng.choice([-6, 6]))
-    add_space(osm, x + 70, y + rng.choice([-5, 5]))
-    osm.node((x + 80, y + 6), amenity="car_sharing")
-    if rng.random() < 0.5:
-        add_space(osm, x + 85, y + 6, access="no", car_sharing="designated")
-    add_station(osm, x + 100, y + rng.choice([-6, 6]), capacity="3")
-    add_station(osm, x + 106, y + rng.choice([-6, 6]))
-    if rng.random() < 0.5:
-        add_space(osm, x + 95, y + 6, restriction="charging_only")
-    add_lot(osm, x + 20, y - rng.choice([2, 20]), 70, 20)
-    add_lot(osm, x + 30, y - 15, 2.5, 5, amenity="parking_space")
-    osm.node((x + 30, y + 60), amenity="parking_entrance")
-
-
-@pytest.mark.parametrize(("seed", "batch_size"), [(1, 100), (2, 1)])
 def test_updates_give_the_same_result_as_a_full_run(  # noqa: PLR0913, PLR0917
-    conn, run, osm, diff_server, monkeypatch, seed, batch_size
+    conn, run, osm, diff_server, versions, monkeypatch
 ):
-    # Einzeln gerechnet zeigt sich, ob eine Kachel ihr Umfeld vollständig kennt.
-    monkeypatch.setattr("parkraum.pipeline.BATCH_SIZE", batch_size)
-    rng = random.Random(seed)  # noqa: S311 - nur Testdaten
+    """Dabei verliert jede Kartenkachel mit geändertem Inhalt ihre Gültigkeit (ADR 0023)."""
+    rng = random.Random(1)  # noqa: S311 - nur Testdaten
     streets, areas = build_town(osm, rng)
     query = run()
-    total = query("select count(*) from meta.cell")[0][0]
-    assert total > 3
-    for step in range(3):
+    assert query("select count(*) from meta.cell")[0][0] > 3
+    # Einzeln gerechnet zeigt sich, ob eine Kachel ihr Umfeld vollständig kennt.
+    for step, batch_size in enumerate((100, 1, 100, 1)):
         before = osm.objects()
-        previous = snapshot(query)
+        previous, old_tiles, old_versions = snapshot(query), contents(query), versions()
         edit_town(osm, rng, streets, areas)
         if step == 1:
             # Verschiebt den Anfang von Straßen, auch in eine andere Kachel.
             osm.move((0, 300), (-900, 320))
         diff_server.publish(osm, before)
         tools.update(conn, diff_server.url)
-        assert process(conn, load_parameters()).failures == {}
+        with monkeypatch.context() as patch:
+            patch.setattr("parkraum.pipeline.BATCH_SIZE", batch_size)
+            assert process(conn, load_parameters()).failures == {}
         updated = snapshot(query)
         assert updated != previous
+
+        tiles, new_versions = contents(query), versions()
+        changed = {key[1:] for key in old_tiles | tiles if old_tiles.get(key) != tiles.get(key)}
+        assert changed
+        assert new_versions[None] == old_versions[None]
+        assert {key for key in changed if new_versions.get(key) == old_versions.get(key)} == set()
+
+        # Dasselbe Ergebnis noch einmal macht keine Kachel ungültig.
         assert process(conn, load_parameters(), everything=True).failures == {}
         assert snapshot(query) == updated
+        assert versions() == new_versions
 
 
 def test_only_changed_cells_are_calculated(conn, run, osm, command, diff_server):
@@ -227,7 +136,7 @@ def test_follow_continues_after_errors(run, osm, command, monkeypatch, diff_serv
             raise SystemExit(0)
 
     monkeypatch.setattr(cli.time, "sleep", pause)
-    output = command("follow", "--server", "http://127.0.0.1:1", "--interval", "60")[1]
+    output = command("follow", "--server", f"{diff_server.url}/fehlt", "--interval", "60")[1]
     assert output.count("nächster Versuch folgt") == 2
     assert all(0 <= seconds <= 60 for seconds in pauses)
 
@@ -240,23 +149,23 @@ def test_follow_writes_downloads_in_every_run(run, osm, command, monkeypatch, di
     """Bei gleichem Takt darf die Dauer des Schreibens keinen Lauf auslassen."""
     osm.way((0, 0), (100, 0), parking__both="lane")
     run()
-    sleep = cli.time.sleep
-    pauses, written = [], []
+    clock, runs, written = [0.0], [], []
 
     def pause(seconds):
-        pauses.append(seconds)
-        if len(pauses) == 3:
+        runs.append(seconds)
+        clock[0] += seconds
+        if len(runs) == 3:
             raise SystemExit(0)
-        sleep(seconds)
 
     def write(*_):
-        written.append(len(pauses))
-        sleep(0.5)
+        written.append(len(runs))
+        clock[0] += 1800
 
-    monkeypatch.setattr(cli.time, "sleep", pause)
+    monkeypatch.setattr(cli, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=pause))
     monkeypatch.setattr(cli, "_write_downloads", write)
-    command("follow", "--server", diff_server.url, "--interval", 1, "--downloads-every", 1 / 3600)
+    command("follow", "--server", diff_server.url, "--interval", 3600, "--downloads-every", 1)
     assert written == [0, 1, 2]
+    assert runs == [1800, 1800, 1800]
 
 
 def test_update_needs_an_import(conn, command):

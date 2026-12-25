@@ -66,22 +66,22 @@ def test_every_check_and_reason_has_a_test():
     assert set(re.findall(r"'(\w+)'", listed[1])) == CAUSE.keys()
 
 
-@pytest.mark.parametrize("name", BREAK)
-def test_check_prevents_publishing(conn, osm, run, monkeypatch, name):
+def test_checks_prevent_publishing(conn, osm, run, monkeypatch):
     osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", parking__both__capacity="8")
     query = run()
     execute = pipeline.execute
-
-    def execute_after_damage(connection, path):
-        if path.stem == name:
-            connection.execute(BREAK[name])
-        return execute(connection, path)
-
     before = query("select * from core.segment order by id")
-    monkeypatch.setattr(pipeline, "execute", execute_after_damage)
-    result = pipeline.process(conn, load_parameters(), everything=True)
-    assert [name in message for message in result.failures.values()] == [True]
-    assert query("select * from core.segment order by id") == before
+    for name, damage in BREAK.items():
+
+        def execute_after_damage(connection, path, name=name, damage=damage):
+            if path.stem == name:
+                connection.execute(damage)
+            return execute(connection, path)
+
+        monkeypatch.setattr(pipeline, "execute", execute_after_damage)
+        result = pipeline.process(conn, load_parameters(), everything=True)
+        assert [name in message for message in result.failures.values()] == [True]
+        assert query("select * from core.segment order by id") == before
 
 
 @pytest.mark.parametrize("reason", CAUSE)

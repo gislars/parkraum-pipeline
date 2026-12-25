@@ -127,7 +127,6 @@ def test_ring_of_several_ways(osm, run):
 
 def test_long_chain_over_many_cells(conn, osm, run, diff_server, monkeypatch):
     """Eine Änderung am Anfang wirkt bis ans Ende, auch weit außerhalb von context_m."""
-    monkeypatch.setattr("parkraum.pipeline.BATCH_SIZE", 1)
     ends = range(0, 4001, 200)
     ways = [osm.way((a, 0), (b, 0), **LANE) for a, b in pairwise(ends)]
     query = run()
@@ -140,7 +139,9 @@ def test_long_chain_over_many_cells(conn, osm, run, diff_server, monkeypatch):
     osm.tag(ways[0], parking__left="no")
     diff_server.publish(osm, before)
     tools.update(conn, diff_server.url)
-    assert process(conn, load_parameters()).cells > 3
+    with monkeypatch.context() as patch:
+        patch.setattr("parkraum.pipeline.BATCH_SIZE", 1)
+        assert process(conn, load_parameters()).cells > 3
     updated = query(spaces)
     last_way = [[row for row in rows if row[0] == ways[-1]] for rows in (positions, updated)]
     assert last_way[0] != last_way[1]

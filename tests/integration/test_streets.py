@@ -22,13 +22,14 @@ def search(osm, run, command):
     assert command("statistics")[0] == 0
 
     def find(text):
-        return query(f"select name, place from api.search_street('{text}')")  # noqa: S608
+        return query(f"select name, place from api.search_street('{text}')")
 
     find.query = query
     return find
 
 
-def test_streets_are_listed_once_per_place(search):
+def test_directory_and_search(search, conn):
+    # Jede Straße steht einmal je Ort.
     rows = search.query("select name, place, regions from api.street order by name, place")
 
     assert rows == [
@@ -38,30 +39,19 @@ def test_streets_are_listed_once_per_place(search):
         ("Müllerweg", "West", ["test"]),
     ]
 
-
-@pytest.mark.parametrize("text", ["Karl-Marx-Straße", "karl marx str.", "KARLMARXSTRASSE"])
-def test_spelling_does_not_matter(search, text):
     # Der längere Teil der Straße zuerst
-    assert search(text) == [
+    streets = [
         ("Karl-Marx-Straße", "Süd-Öst"),
         ("Karl-Marx-Straße", "West"),
         ("Alte Karl-Marx-Straße", "West"),
     ]
-
-
-def test_place_narrows_the_search(search):
+    for text in ("Karl-Marx-Straße", "karl marx str.", "KARLMARXSTRASSE"):
+        assert search(text) == streets, text
+    # Der Ort grenzt die Suche ein.
     assert search("karl marx sued-oest") == [("Karl-Marx-Straße", "Süd-Öst")]
     assert search("mueller test") == [("Müllerweg", "West")]
-
-
-@pytest.mark.parametrize("text", ["", " - ", "%", "Gibtesnicht"])
-def test_nothing_is_found_without_a_match(search, text):
-    assert search(text) == []
-
-
-def test_map_services_may_search(search, conn):
+    for text in ("", " - ", "%", "Gibtesnicht"):
+        assert search(text) == [], text
+    # Kartendienste dürfen suchen.
     conn.execute("set role parkraum_reader")
-    try:
-        assert search("müller") == [("Müllerweg", "West")]
-    finally:
-        conn.execute("reset role")
+    assert search("müller") == [("Müllerweg", "West")]

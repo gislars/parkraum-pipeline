@@ -176,8 +176,8 @@ def test_driveway_stays_free(osm, run):
     osm.way((50, 0), (50, 40), highway="service")
     station(osm, 52, capacity="4")
     query = run()
+    point = f"st_point({osm.longitude} + 50 / 67910.0, {osm.latitude} + 5 / 111278.0, 4326)"
     assert query(
-        "select count(*) from api.segment where st_dwithin(geom::geography,"
-        " st_setsrid(st_point(15 + 50 / 67910.0, 52.5 + 5 / 111278.0), 4326)::geography, 1)"
+        f"select count(*) from api.segment where st_dwithin(geom::geography, {point}::geography, 1)"
     ) == [(0,)]
     assert query(CHARGING) != []

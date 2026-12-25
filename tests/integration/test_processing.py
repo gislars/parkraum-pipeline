@@ -179,6 +179,7 @@ def test_status_of_each_side(osm, run):
     assert query("select code from api.tag_issue") == [("orientation_unusable",)]
 
 
+@pytest.mark.own_import  # feste Koordinaten
 def test_hairpin_at_junction(osm, run):
     """Way 10360285 in Berlin, an dem einseitige Puffer in GEOS abbrachen."""
     degrees = [
@@ -253,6 +254,7 @@ def test_hairpin_at_junction(osm, run):
     assert run()("select count(distinct way_id) from api.kerb_line") == [(len(hairpin) - 1,)]
 
 
+@pytest.mark.own_import  # feste Koordinaten
 def test_kerb_of_several_lines(osm, run):
     """Way 22098101 in Berlin: Der versetzte Bordstein zerfällt in mehrere Linien."""
     degrees = [

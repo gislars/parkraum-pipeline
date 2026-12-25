@@ -8,7 +8,9 @@ services:
       POSTGRES_USER: test
       POSTGRES_DB: test
       POSTGRES_HOST_AUTH_METHOD: trust
-    command: postgres -c jit=off -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    command: >-
+      postgres -c jit=off -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+      -c max_connections=400
     tmpfs: [/var/lib/postgresql]
     healthcheck:
       test: [CMD, pg_isready, -h, 127.0.0.1, -U, test]
@@ -30,4 +32,3 @@ services:
       COVERAGE_FILE: /tmp/.coverage
     volumes:
       - .:/app:ro
-    command: pytest -p no:cacheprovider --cov --cov-report=term-missing

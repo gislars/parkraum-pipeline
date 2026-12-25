@@ -45,7 +45,7 @@ def test_area_spans_several_ways(osm, run, is_reversed):
     else:
         osm.way((50, 0), (60, 0), **SEPARATE)
     osm.way((60, 0), (100, 0), **SEPARATE)
-    osm.area(20, 5, 60, 2)
+    osm.area(18, 5, 60, 2)
     query = run()
     assert query(SEGMENTS) == [("left", near(60), 11, "estimated")]
     assert query("select st_issimple(geom) from core.segment") == [(True,)]

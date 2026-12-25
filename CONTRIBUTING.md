@@ -29,6 +29,19 @@ Referenztest, `make readme` und `make bench` brauchen `data/neukoelln.osm.pbf` m
 2. August 2024. Die Datei ist nicht im Repository. Fehlt sie, wird der Referenztest übersprungen, auch in
 der CI; die beiden anderen brechen ab.
 
+## Tests bleiben schnell
+
+`make test` soll rund eine Minute dauern. Teuer sind nicht die Tests, sondern jeder Import samt Berechnung.
+Darum teilen sich alle Tests, die nur `osm` und `run` benutzen, einen einzigen: Ihre Straßennetze liegen 2 km
+auseinander in derselben Datei, und jeder Test sieht nur sein eigenes. Dafür gilt:
+
+- Das Netz bleibt innerhalb von 1 km um den Nullpunkt, und `run()` wird genau einmal aufgerufen.
+- Feste Koordinaten gehen von `osm.longitude` und `osm.latitude` aus.
+- Wer mehr braucht, rechnet allein: automatisch durch weitere Fixtures wie `command` oder `conn`, sonst mit
+  `@pytest.mark.own_import`. Das kostet jedes Mal rund eine Sekunde, also sparsam verwenden.
+
+Einen einzelnen Test startet `make test ARGS="-k test_kerb_position"`.
+
 ## Ergebnisse ändern sich
 
 Weicht das Ergebnis von den Sollwerten ab, nennt der Test jede geänderte Kennzahl. Ist das gewollt,

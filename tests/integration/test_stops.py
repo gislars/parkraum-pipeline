@@ -92,12 +92,9 @@ def test_stop_reaches_into_the_next_way(osm, run, is_reversed):
     osm.way(*(reversed(points) if is_reversed else points), **LANE)
     osm.node((50, -7), highway="bus_stop")
     query = run()
-    assert query("select sum(length_m) from api.segment where st_y(st_centroid(geom)) < 52.5") == [
-        (near(70),)
-    ]
-    assert query("select sum(length_m) from api.segment where st_y(st_centroid(geom)) > 52.5") == [
-        (near(100),)
-    ]
+    total = "select sum(length_m) from api.segment where st_y(st_centroid(geom))"
+    assert query(f"{total} < {osm.latitude}") == [(near(70),)]
+    assert query(f"{total} > {osm.latitude}") == [(near(100),)]
 
 
 @pytest.mark.parametrize("service", ["driveway", "emergency_access"])

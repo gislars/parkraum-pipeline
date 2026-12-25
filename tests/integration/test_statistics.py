@@ -18,8 +18,7 @@ def rectangle(west, east):
     return (west, -200), (east, -200), (east, 200), (west, 200)
 
 
-@pytest.fixture
-def town(osm):
+def build_town(osm):
     """Zwei Ortsteile einer Stadt, die Grenze liegt bei x = 100."""
     osm.boundary("Stadt", *rectangle(-100, 300), admin_level="8")
     osm.boundary("West", *rectangle(-100, 100), admin_level="10")
@@ -27,14 +26,24 @@ def town(osm):
     return osm
 
 
+def calculate(run):
+    query = run()
+    return lambda columns, name: query(STATISTICS.format(columns, name))[0]
+
+
+@pytest.fixture
+def town(osm):
+    return build_town(osm)
+
+
 @pytest.fixture
 def statistics(run, command):
-    def calculate():
-        query = run()
+    def execute():
+        query = calculate(run)
         assert command("statistics")[0] == 0
-        return lambda columns, name: query(STATISTICS.format(columns, name))[0]
+        return query
 
-    return calculate
+    return execute
 
 
 def test_each_space_counts_where_it_lies(town, statistics):
@@ -46,11 +55,12 @@ def test_each_space_counts_where_it_lies(town, statistics):
     assert whole == west + east == query("capacity", "test")[0]
 
 
-def test_coverage_leaves_out_pedestrian_zones(town, statistics):
+def test_coverage_leaves_out_pedestrian_zones(osm, run):
+    town = build_town(osm)
     town.way((-50, 0), (50, 0), parking__left="lane", parking__right="no")
     town.way((-50, 100), (50, 100))
     town.way((-50, -100), (50, -100), highway="pedestrian")
-    query = statistics()
+    query = calculate(run)
 
     assert query("kerb_km, kerb_recorded_km, coverage_percent", "West") == pytest.approx(
         (0.4, 0.2, 50), rel=0.01
@@ -58,14 +68,15 @@ def test_coverage_leaves_out_pedestrian_zones(town, statistics):
     assert query("kerb_km, coverage_percent, capacity", "Ost") == (0, None, 0)
 
 
-def test_capacity_is_split_by_position_and_orientation(town, statistics):
+def test_capacity_is_split_by_position_and_orientation(osm, run):
+    town = build_town(osm)
     places = [("lane", "parallel"), ("street_side", "diagonal"), ("on_kerb", "perpendicular")]
     places += [("half_on_kerb", "parallel"), ("shoulder", "parallel"), ("yes", "parallel")]
     for number, (position, orientation) in enumerate(places):
         y = -175 + 70 * number
         tags = {"parking__left": position, "parking__left__orientation": orientation}
         town.way((-90, y), (90, y), **tags)
-    query = statistics()
+    query = calculate(run)
 
     positions = ("lane", "street_side", "half_on_kerb", "on_kerb", "shoulder", "other")
     orientations = ("parallel", "diagonal", "perpendicular", "unknown")
@@ -80,7 +91,8 @@ def test_capacity_is_split_by_position_and_orientation(town, statistics):
     assert by_orientation[1:] == (by_position[1], by_position[3], 0)
 
 
-def test_capacity_is_split_by_rules(town, statistics):
+def test_capacity_is_split_by_rules(osm, run):
+    town = build_town(osm)
     rules = [
         {"parking__left__fee": "no"},
         {"parking__left__fee": "yes"},
@@ -96,7 +108,7 @@ def test_capacity_is_split_by_rules(town, statistics):
         town.way(
             (-50, number * 30 - 60), (50, number * 30 - 60), **{"parking__left": "lane", **tags}
         )
-    query = statistics()
+    query = calculate(run)
 
     total, *by_management = query(
         "capacity, capacity_free, capacity_paid, capacity_mixed, capacity_residents,"
@@ -110,8 +122,9 @@ def test_capacity_is_split_by_rules(town, statistics):
     ) == (4 * 19, 2 * 19, 19, total)
 
 
-def test_reserved_spaces_are_not_free(town, statistics):
+def test_reserved_spaces_are_not_free(osm, run):
     """Ein Ladeplatz mit fee=no kostet nichts, steht aber nicht allen offen."""
+    town = build_town(osm)
     rules = [
         {"parking__left__fee": "no"},
         {"parking__left__fee": "no", "parking__left__restriction": "charging_only"},
@@ -124,7 +137,7 @@ def test_reserved_spaces_are_not_free(town, statistics):
         town.way(
             (-50, number * 30 - 90), (50, number * 30 - 90), **{"parking__left": "lane", **tags}
         )
-    query = statistics()
+    query = calculate(run)
     total, *by_rule = query(
         "capacity, capacity_rule_free, capacity_rule_paid, capacity_rule_mixed,"
         " capacity_rule_residents, capacity_rule_reserved, capacity_rule_unknown",
@@ -136,19 +149,21 @@ def test_reserved_spaces_are_not_free(town, statistics):
     assert query("capacity_free", "West") == (4 * 19,)
 
 
-def test_strips_without_capacity_are_visible(town, statistics):
+def test_strips_without_capacity_are_visible(osm, run):
+    town = build_town(osm)
     town.way((-50, 0), (50, 0), parking__left="lane", parking__left__orientation="kreuz und quer")
-    query = statistics()
+    query = calculate(run)
     assert query("parking_km, parking_km_without_capacity, capacity", "West") == pytest.approx(
         (0.1, 0.1, 0), rel=0.01
     )
 
 
-def test_lots_are_counted_separately(town, statistics):
+def test_lots_are_counted_separately(osm, run):
+    town = build_town(osm)
     town.way((-50, 0), (50, 0))
     town.area(-50, 100, 50, 20, parking="surface", capacity="44", access="yes")
     town.area(20, 100, 50, 20, parking="surface")
-    query = statistics()
+    query = calculate(run)
     assert query("capacity, lot_capacity, lot_capacity_public, lot_capacity_estimated", "West") == (
         0,
         79,
@@ -173,11 +188,12 @@ def test_only_places_inside_a_region_are_listed(conn, town, command, tmp_path):
     ]
 
 
-def test_incomplete_boundaries_are_left_out(town, statistics):
+def test_incomplete_boundaries_are_left_out(osm, run):
     """Am Rand eines Ausschnitts bliebe von Brandenburg nur das Loch um Berlin übrig."""
+    town = build_town(osm)
     town.boundary("Land", *rectangle(-100, 300), missing=True, admin_level="4")
     town.way((-50, 0), (50, 0), parking__left="lane")
-    query = statistics()
+    query = calculate(run)
     assert query("count(*)", "Land") == (0,)
     assert query("count(*)", "Stadt") == (1,)
 
@@ -191,31 +207,16 @@ def test_waiting_cells_are_reported(conn, town, statistics, command):
     assert query("open_cells", "West")[0] > 0
 
 
-def test_export_refreshes_and_writes_tables(town, run, command, tmp_path):
-    town.way((-50, 0), (50, 0), parking__left="lane")
-    run()
-    code, output = command("export", tmp_path, "--format", "geojson", "--region", "test")
-    assert (code, "statistics.csv" in output) == (0, True)
-
-    target = tmp_path / "test"
-    features = json.loads((target / "statistics.geojson").read_text())["features"]
-    assert {feature["properties"]["name"] for feature in features} == {
-        "test", "Stadt", "West", "Ost",
-    }  # fmt: skip
-    with (target / "statistics.csv").open(encoding="utf-8") as file:
-        rows = {row["name"]: row for row in csv.DictReader(file)}
-    assert rows["West"]["capacity"] == "19"
-    assert "geom" not in rows["West"]
-    assert zipfile.is_zipfile(target / "statistics.xlsx")
-
-
-def test_every_export_names_its_source(town, run, command, tmp_path):
+def test_every_export_names_its_source_and_columns(town, run, command, tmp_path):
     town.way((-50, 0), (50, 0), parking__left="lane")
     run()
     source = "© OpenStreetMap-Mitwirkende"
     for file_format in ("geojson", "gpkg"):
         assert command("export", tmp_path, "--format", file_format)[0] == 0
 
+    features = json.loads((tmp_path / "statistics.geojson").read_text())["features"]
+    names = {feature["properties"]["name"] for feature in features}
+    assert names == {"test", "Stadt", "West", "Ost"}
     for path in tmp_path.glob("*.geojson"):
         collection = json.loads(path.read_text(encoding="utf-8"))
         assert source in collection["attribution"], path.name
@@ -233,44 +234,39 @@ def test_every_export_names_its_source(town, run, command, tmp_path):
         assert source in metadata, path.name
     with zipfile.ZipFile(tmp_path / "statistics.xlsx") as file:
         assert 'name="Quelle"' in file.read("xl/workbook.xml").decode()
-        assert source in file.read("xl/sharedStrings.xml").decode()
+        assert 'name="Erläuterung"' in file.read("xl/workbook.xml").decode()
+        sheet = file.read("xl/sharedStrings.xml").decode()
     # CSV bleibt eine reine Tabelle, dafür liegt die Angabe daneben.
     note = (tmp_path / "QUELLE.txt").read_text(encoding="utf-8")
-    assert source in note
+    for text in (sheet, note):
+        assert source in text
+        assert "nur innerhalb einer Ebene summieren" in text
     assert "ODbL" in note
+    # Jede Spalte braucht einen Kommentar in core.sql.
+    with (tmp_path / "statistics.csv").open(encoding="utf-8") as file:
+        rows = {row["name"]: row for row in csv.DictReader(file)}
+    assert rows["West"]["capacity"] == "19"
+    assert "geom" not in rows["West"]
+    assert [name for name in rows["West"] if f"\n{name}: " not in note] == []
 
 
-def test_poorly_recorded_places_are_not_comparable(town, statistics):
+def test_poorly_recorded_places_are_not_comparable(osm, run):
     """West ist ganz erfasst, Ost zur Hälfte. Ohne Straßen gibt es nichts zu vergleichen."""
+    town = build_town(osm)
     town.boundary("Leer", *rectangle(-300, -110), admin_level="10")
     town.way((-50, 0), (50, 0), parking__left="lane", parking__right="no")
     town.way((150, 0), (250, 0), parking__left="lane")
-    query = statistics()
+    query = calculate(run)
     assert query("coverage_percent, is_comparable", "West") == (100, True)
     assert query("coverage_percent, is_comparable", "Ost") == (50, False)
     assert query("coverage_percent, is_comparable", "Leer") == (None, False)
 
 
-def test_tables_explain_their_columns(town, run, command, tmp_path):
-    town.way((-50, 0), (50, 0), parking__left="lane")
-    run()
-    assert command("export", tmp_path)[0] == 0
-    with (tmp_path / "statistics.csv").open(encoding="utf-8") as file:
-        columns = next(csv.reader(file))
-    with zipfile.ZipFile(tmp_path / "statistics.xlsx") as file:
-        assert 'name="Erläuterung"' in file.read("xl/workbook.xml").decode()
-        sheet = file.read("xl/sharedStrings.xml").decode()
-    note = (tmp_path / "QUELLE.txt").read_text(encoding="utf-8")
-    assert "nur innerhalb einer Ebene summieren" in sheet
-    assert "nur innerhalb einer Ebene summieren" in note
-    # Jede Spalte braucht einen Kommentar in core.sql.
-    assert [name for name in columns if f"\n{name}: " not in note] == []
-
-
-def test_kerb_is_split_by_status(town, statistics):
+def test_kerb_is_split_by_status(osm, run):
+    town = build_town(osm)
     town.way((-50, 0), (50, 0), parking__left="lane", parking__right="no")
     town.way((-50, 60), (50, 60), parking__left="separate")
-    query = statistics()
+    query = calculate(run)
     total, *by_status = query(
         "kerb_km, kerb_parking_km, kerb_no_parking_km, kerb_separate_km, kerb_unknown_km", "West"
     )
@@ -278,7 +274,8 @@ def test_kerb_is_split_by_status(town, statistics):
     assert sum(by_status) == pytest.approx(total, abs=0.002)
 
 
-def test_special_spaces_are_counted(town, statistics):
+def test_special_spaces_are_counted(osm, run):
+    town = build_town(osm)
     rules = [
         {"parking__left__disabled": "designated"},
         {"parking__left__disabled": "private"},
@@ -292,7 +289,7 @@ def test_special_spaces_are_counted(town, statistics):
         town.way(
             (-50, number * 30 - 90), (50, number * 30 - 90), **{"parking__left": "lane", **tags}
         )
-    query = statistics()
+    query = calculate(run)
     assert query("capacity, capacity_disabled, capacity_disabled_private", "West") == (
         7 * 19,
         2 * 19,
@@ -305,10 +302,11 @@ def test_special_spaces_are_counted(town, statistics):
     ) == (4 * 19, 2 * 19, 19)
 
 
-def test_area_of_spaces_follows_their_orientation(town, statistics):
+def test_area_of_spaces_follows_their_orientation(osm, run):
+    town = build_town(osm)
     town.way((-50, 0), (50, 0), parking__left="lane", parking__left__orientation="parallel")
     town.way((-50, 60), (50, 60), parking__left="lane", parking__left__orientation="perpendicular")
-    query = statistics()
+    query = calculate(run)
     parallel, perpendicular, area = query(
         "capacity_orientation_parallel, capacity_orientation_perpendicular, capacity_area_m2",
         "West",

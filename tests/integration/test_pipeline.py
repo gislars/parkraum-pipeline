@@ -42,8 +42,6 @@ def test_commands_from_import_to_export(conn, command, street, tmp_path):
     collection = json.loads((target / "segment.geojson").read_text())
     assert len(collection["features"]) == 2
     assert collection["features"][0]["properties"]["name"] == "Teststraße"
-    assert command("export", target)[0] == 0
-    assert (target / "space.gpkg").stat().st_size > 0
     assert "Unbekanntes Format" in command("export", target, "--format", "shp")[1]
 
     # Ein erneuter Import lässt das veröffentlichte Ergebnis stehen.

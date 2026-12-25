@@ -99,24 +99,17 @@ def test_each_cell_uses_its_utm_zone(conn, osm, command, tmp_path):
     assert east[0] == pytest.approx(0.9996, abs=0.0004)
 
 
-@pytest.mark.parametrize(
-    ("arguments", "message"),
-    [
+def test_invalid_regions_name_the_problem(town, command):
+    for arguments, message in (
         (["Größe", "--bbox", "1,1,2,2"], "a-z, 0-9"),
         (["test"], "genau eine Grenze"),
         (["test", "--bbox", "1,2"], "West,Süd,Ost,Nord"),
         (["test", "--bbox", "1,1,1,1"], "keine Fläche"),
         (["test", "--relation", "999"], "Relation 999"),
         (["test", "--geojson", "fehlt.geojson"], "keine lesbare GeoJSON"),
-    ],
-)
-def test_invalid_regions_name_the_problem(town, command, arguments, message):
-    code, output = command("region", "add", *arguments)
-    assert code == 1
-    assert message in output
-
-
-def test_unknown_and_duplicate_regions(town, command):
+    ):
+        code, output = command("region", "add", *arguments)
+        assert (code, message in output) == (1, True), output
     command("region", "add", "west", "--bbox", box(-500, 500))
     assert "gibt es schon" in command("region", "add", "west", "--bbox", box(0, 9))[1]
     assert "gibt es nicht" in command("region", "remove", "ost")[1]
