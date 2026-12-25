@@ -67,18 +67,19 @@ Vollständig neu gerechnet wird nach einem Import, mit `process --all` und autom
 
 Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zone.
 
-1. `000_input`: Straßen, Parkflächen, Parkplätze, Haltestellen, Hindernisse und Carsharing-Stationen der
-   Kacheln mit ihrem Umfeld
+1. `000_input`: Straßen, Parkflächen, Parkplätze, Haltestellen, Hindernisse, Carsharing-Stationen und
+   Ladesäulen der Kacheln mit ihrem Umfeld
 2. `010_road`: Straßen mit gemessener oder angenommener Breite
 3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
 4. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
-5. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
-6. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
-7. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
-8. `050_cutout`: gesperrte Flächen mit Grund
-9. `060_segment`: verbleibende Parkstreifen mit Kapazität
-10. `070_space`: ein Punkt je Stellplatz
-11. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+5. `041_charging`: Stücke der Parkstreifen, die an einer Ladesäule zum Laden reserviert sind
+6. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
+7. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
+8. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
+9. `050_cutout`: gesperrte Flächen mit Grund
+10. `060_segment`: verbleibende Parkstreifen mit Kapazität
+11. `070_space`: ein Punkt je Stellplatz
+12. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
 
 ## Statistik
 
@@ -96,7 +97,13 @@ schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
 | `tiles` | pg_tileserv: Vektorkacheln aus `api` und `processing` |
 | `features` | pg_featureserv: API nach OGC API Features, nur `api` |
 
-Kacheln bleiben 10 Minuten im Zwischenspeicher, neue Ergebnisse erscheinen also mit dieser Verzögerung.
+Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen
+vergleicht `changed_tiles.sql` alte und neue Zeilen. Kartenkacheln mit Unterschieden bekommen in
+`output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder Anfrage liest.
+Alle anderen bleiben gültig, auch wenn sie neu berechnet wurden. Neue Statistik betrifft nur die Kacheln mit
+Kennzahlen, neue Spalten oder eine entfernte Region betreffen alle. Browser fragen mit der Kennung nach (`ETag`) und
+laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welche nachlädt
+([ADR 0023](adr/0023-kachelspeicher.md)).
 Fällt der Kacheldienst aus, liefert der Webserver die gespeicherten Kacheln weiter.
 
 Nach jedem Lauf schreibt `sql/stamp.sql` den Datenstand als Kommentar an die Views in `processing`. Er erscheint

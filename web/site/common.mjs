@@ -7,6 +7,18 @@ export const items = (name) => `${base}api/collections/api.${name}/items.json`
 export const number = (value, digits = 0) =>
   Number(value).toLocaleString('de-DE', { maximumFractionDigits: digits })
 
+/** Anteil erfasster Straßenseiten, mit Nachkommastelle: Sonst stünde bei 99,6 schon 100. */
+export const coverage = (percent) => (percent === undefined || percent === null ? '–' : `${number(percent, 1)} %`)
+
+/** Anteil in ganzen Prozent, der nie fälschlich „alle“ oder „keine“ sagt. */
+export function share(part, whole) {
+  if (!whole) return '–'
+  const percent = (100 * part) / whole
+  if (percent > 99 && percent < 100) return 'über 99 %'
+  if (percent > 0 && percent < 1) return 'unter 1 %'
+  return `${number(percent)} %`
+}
+
 export const element = (tag, properties = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), properties)
   node.append(...children)
@@ -66,6 +78,12 @@ export const background = {
 export const attribution =
   'Parkraum und Grenzen © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, ODbL'
 
+/** Angaben für heruntergeladene Dateien, wie in den Exporten. */
+export const source = {
+  attribution: '© OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright',
+  license: 'Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/',
+}
+
 // MapLibre beschriftet seine Knöpfe sonst englisch.
 export const GERMAN = {
   'AttributionControl.ToggleAttribution': 'Quellen ein- oder ausblenden',
@@ -87,6 +105,7 @@ export const FILES = [
   ['statistics.xlsx', 'Statistik (Excel)'],
   ['segment.gpkg', 'Parkstreifen (GeoPackage)'],
   ['parking_lot.gpkg', 'Parkplätze'],
+  ['QUELLE.txt', 'Quelle, Lizenz und Erläuterung'],
   ['', 'alle Dateien'],
 ]
 export function fileLinks(name) {
@@ -105,14 +124,16 @@ export const MANAGEMENT = {
     paid: ['mit Parkschein', '#c2410c'],
     mixed: ['Parkschein oder Bewohnerausweis', '#d99a00'],
     residents: ['nur Bewohner', '#6d3fc0'],
-    other: ['nicht erfasst', NONE],
+    reserved: ['reserviert oder Halteverbot', '#0b5cad'],
+    other: ['nicht eindeutig erfasst', NONE],
   },
   columns: {
-    free: 'capacity_free',
-    paid: 'capacity_paid',
-    mixed: 'capacity_mixed',
-    residents: 'capacity_residents',
-    other: 'capacity_management_unknown',
+    free: 'capacity_rule_free',
+    paid: 'capacity_rule_paid',
+    mixed: 'capacity_rule_mixed',
+    residents: 'capacity_rule_residents',
+    reserved: 'capacity_rule_reserved',
+    other: 'capacity_rule_unknown',
   },
 }
 

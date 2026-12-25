@@ -31,7 +31,7 @@ Berlin 1 bis 4 s, der Bestand lag gut eine Minute hinter OSM.
 ## Entscheidung
 - **Bestand:** Deutschland wird einmal importiert und mit Diffs fortgeschrieben. Alle Knoten bleiben
   erhalten, sonst fehlen neuen Ways die Koordinaten.
-- **Quelle der Diffs:** Minuten-Diffs von openstreetmap.fr, die nur Deutschland enthalten (in einer Probe
+- **Quelle der Diffs** (ersetzt durch [0024](0024-taegliche-aenderungen.md)): Minuten-Diffs von openstreetmap.fr, die nur Deutschland enthalten (in einer Probe
   1,4 KB statt 73 KB weltweit). Weltweite Diffs würden den Bestand mit fremden Knoten füllen.
 - **Region:** eine Zeile mit Name und Grenze. Eine neue Region stellt ihre Kacheln in die Warteschlange
   und braucht keinen Import.

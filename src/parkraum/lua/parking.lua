@@ -227,6 +227,38 @@ function parking.parse_lot(tags)
     return result
 end
 
+-- Laternen mit Ladepunkt haben selten reservierte Plätze. ubitricity betreibt fast nur solche, oft
+-- ohne ein Tag, das die Laterne nennt (ADR 0022).
+local function is_street_lamp(tags)
+    return tags.highway == "street_lamp" or tags.support == "street_lamp"
+        or (tags.operator or tags.brand or ""):lower() == "ubitricity"
+end
+
+--- Liefert eine Ladesäule, an der jeder mit dem Auto laden darf, sonst nil.
+function parking.parse_charging(tags)
+    if tags.amenity ~= "charging_station" or is_street_lamp(tags) then
+        return nil
+    end
+    local function read(name)
+        return tags[name]
+    end
+    local for_cars = tags.motorcar or tags.motor_vehicle
+    if conditions.classify(read).access_type ~= "public" or for_cars == "no" then
+        return nil
+    elseif for_cars == nil then
+        -- Ohne Angabe zu Autos ist eine Säule für andere Fahrzeuge nur für diese gedacht.
+        for _, vehicle in ipairs({ "bicycle", "scooter", "motorcycle", "boat", "hgv", "bus" }) do
+            if tags[vehicle] == "yes" or tags[vehicle] == "designated" then
+                return nil
+            end
+        end
+    end
+    if tags.indoor == "yes" or (tags.level or ""):find("^%-") then
+        return nil
+    end
+    return { capacity = units.to_count(tags["capacity:motorcar"]) or units.to_count(tags.capacity) }
+end
+
 --- Liefert die Einfahrt einer Tiefgarage oder eines Parkhauses, sonst nil.
 function parking.parse_entrance(tags)
     if tags.amenity ~= "parking_entrance" then

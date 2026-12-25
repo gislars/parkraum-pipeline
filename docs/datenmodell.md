@@ -3,6 +3,7 @@
 Alle Geometrien in `api` sind EPSG:4326, Längen in Metern. Dieselben Namen gelten in der API und in den Kacheln
 von `make serve`. Das Schema `processing` ist nur für alte Anwendungen da
 ([Migration](migration.md#alte-schnittstelle)).
+Wie die Zahlen entstehen, erklärt die [Methodik](methodik.md).
 
 ## IDs
 IDs bleiben über alle Läufe gleich, solange das OSM-Objekt besteht:
@@ -34,7 +35,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt |
 | `way_id`, `side` | OSM-Way und Straßenseite in Zeichenrichtung (`left`, `right`) |
 | `area_id` | OSM-ID der separat erfassten Parkfläche (negativ bei Relationen), sonst leer |
-| `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), sonst leer |
+| `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), oder der Ladesäule, aus der die Plätze abgeleitet sind ([ADR 0022](adr/0022-ladesaeulen.md)), sonst leer |
 | `highway`, `name`, `surface`, `operator_type`, `width_m` | Angaben der Straße; Breite getaggt oder angenommen |
 | `position` | Wo geparkt wird: `lane`, `street_side`, `on_kerb`, `half_on_kerb`, … |
 | `orientation` | `parallel`, `diagonal`, `perpendicular` oder leer |
@@ -47,6 +48,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `access_type` | Für wen der Parkplatz gedacht ist, siehe unten |
 | `is_staggered` | In schmalen Straßen wird mal links, mal rechts geparkt; `capacity` ist schon halbiert ([ADR 0017](adr/0017-versetztes-parken.md)) |
 | `lane_width_m` | Freie Fahrgasse der Straße neben den Parkstreifen, aus derselben Breite wie `width_m` |
+| `parking_rule` | Wie `management`, aber `reserved` für Plätze, die nicht allen offenstehen; siehe unten |
 | `disabled` | Behindertenparkplatz (`designated`, `private`) |
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | Regeln, unverändert aus OSM; hier stehen auch die Zeiten |
 
@@ -59,7 +61,7 @@ angenommen, außer dass Parken an der Straße ohne `access` öffentlich ist.
 | `paid` | Gebühr, keine Parkzone |
 | `mixed` | Gebühr und Parkzone: Parkschein oder Bewohnerausweis |
 | `residents` | Parkzone, nur für Bewohner, ohne Gebühr |
-| `unknown` | Gebühr nicht erfasst oder nur eine Parkzone bekannt |
+| `unknown` | Gebühr nicht erfasst oder nur eine Parkzone bekannt, auch zusammen mit `fee=no` |
 
 | `restrictions`, `restrictions_temporary` | Bedeutung |
 |---|---|
@@ -70,6 +72,15 @@ angenommen, außer dass Parken an der Straße ohne `access` öffentlich ist.
 | `vehicle_restriction` | nur bestimmte Fahrzeuge, zum Beispiel Pkw |
 | `access_restriction` | nur bestimmte Nutzer, soweit keine andere Klasse es genauer sagt |
 | `no_parking`, `no_standing`, `no_stopping` | Halteverbote |
+
+`management` sagt nur etwas über Gebühr und Parkzone: Ein Ladeplatz mit `fee=no` ist `free`. Wer wissen will, wo alle
+kostenlos parken dürfen, nimmt `parking_rule = 'free'`. Dort ist jeder Platz mit einer dauerhaften Einschränkung
+`reserved`, außer bei einer Höchstparkdauer (`time_limited`) oder nur bestimmten Fahrzeugarten wie Pkw
+(`vehicle_restriction`).
+
+`charging` kann auch von einer Ladesäule neben dem Parkstreifen stammen, wenn dort keine Ladeplätze erfasst sind.
+Diese Säulen stehen mit `charging_without_space` in `api.tag_issue`, `node_id` nennt bei mehreren dicht
+beieinander nur eine ([ADR 0022](adr/0022-ladesaeulen.md)).
 
 Plätze mit Einschränkung zählen in `capacity` mit. So lassen sie sich herausrechnen, hier die dauerhaft für
 Carsharing reservierten ([ADR 0019](adr/0019-carsharing.md)):
@@ -170,6 +181,9 @@ Kennzahlen je Region und je Verwaltungsgebiet, das ganz in einer Region liegt
 
 **Eine Kapazität nie ohne `coverage_percent` weitergeben.** Wo wenig erfasst ist, ist auch die Zahl klein.
 
+Die Beschreibung jeder Spalte steht auch in der API, in `statistics.xlsx` auf dem Blatt „Erläuterung“ und für CSV
+in `QUELLE.txt`. Sie kommt aus `core.sql`.
+
 | Spalte | Bedeutung |
 |---|---|
 | `relation_id` | OSM-Relation der Grenze, leer bei Regionen |
@@ -177,11 +191,11 @@ Kennzahlen je Region und je Verwaltungsgebiet, das ganz in einer Region liegt
 | `admin_level` | Verwaltungsebene laut OSM, in Berlin 9 für Bezirke und 10 für Ortsteile; leer bei Regionen |
 | `regions` | Regionen, in denen das Gebiet liegt |
 | `area_km2` | Fläche |
-| `kerb_km` | Länge aller Straßenseiten, ohne Fußgängerzonen ohne Parktags |
-| `kerb_recorded_km`, `coverage_percent` | davon in OSM mit Angaben zum Parken, als Länge und in Prozent |
-| `parking_km` | Länge der Parkstreifen |
+| `kerb_km` | Länge der Straßenseiten, ohne Autobahnen, Schnellstraßen und Baustellen; Fußgängerzonen und Zufahrten nur mit Parktags |
+| `kerb_recorded_km`, `coverage_percent` | davon in OSM mit Angaben zum Parken, als Länge und in Prozent. Auch `separate` zählt dazu, selbst wenn keine Parkfläche zugeordnet ist |
+| `parking_km` | Länge der Parkstreifen nach dem Ausstanzen, deshalb kein Anteil von `kerb_km`; versetztes Parken zählt auf beiden Seiten voll |
 | `parking_km_without_capacity` | davon ohne berechenbare Kapazität, sie fehlen in `capacity` |
-| `capacity` | Stellplätze an der Straße |
+| `capacity` | Stellplätze an der Straße. Private Parkflächen fehlen, private Parkstreifen (`parking:*:access=private`) zählen mit |
 | `capacity_estimated` | davon aus der Länge geschätzt |
 | `capacity_public` | davon mit `access_type` `public` |
 | `capacity_free`, `capacity_paid`, `capacity_mixed`, `capacity_residents`, `capacity_management_unknown` | `capacity` nach `management`, zusammen immer gleich |
@@ -191,7 +205,16 @@ Kennzahlen je Region und je Verwaltungsgebiet, das ganz in einer Region liegt
 | `capacity_orientation_parallel`, `capacity_orientation_diagonal`, `capacity_orientation_perpendicular`, `capacity_orientation_unknown` | `capacity` nach `orientation`, zusammen immer gleich |
 | `lot_capacity`, `lot_capacity_public`, `lot_capacity_estimated` | Stellplätze abseits der Straße aus `api.parking_lot`, kommen zu `capacity` hinzu |
 | `open_cells` | Kacheln, die noch auf eine Berechnung warten oder gescheitert sind; über 0 ist die Zahl vorläufig |
-| `calculated_at` | Zeitpunkt der Berechnung |
+| `calculated_at` | Zeitpunkt der Berechnung, nicht der Stand der OSM-Daten |
+| `is_comparable` | Genug Straßenseiten erfasst, um Gebiete zu vergleichen: ab `statistics_min_coverage` in `parameters.toml`, derzeit 75 %. Die Karte zeichnet andere Gebiete grau |
+| `kerb_parking_km`, `kerb_no_parking_km`, `kerb_separate_km`, `kerb_unknown_km` | `kerb_km` nach `status` in `api.kerb_line`, zusammen bis auf Rundung gleich |
+| `capacity_disabled`, `capacity_disabled_private` | Dauerhafte Behindertenparkplätze (`disabled` oder `disabled_private` in `restrictions`), davon für eine Person |
+| `capacity_loading`, `capacity_charging`, `capacity_car_sharing` | Plätze mit dieser dauerhaften Einschränkung. Ein Platz kann mehrere haben: nicht addieren |
+| `capacity_restricted_temporary` | Nur zu bestimmten Zeiten eingeschränkt (`restrictions_temporary`), ohne die Plätze in `capacity_restricted` |
+| `capacity_loading_temporary` | Nur zu bestimmten Zeiten Ladezone |
+| `capacity_area_m2` | Fläche der Stellplätze: Anzahl mal Fahrzeugabstand mal Streifenbreite je `orientation`, aus `parameters.toml`. Eine Schätzung; Plätze ohne Ausrichtung und besondere Maße fehlen darin |
+| `osm_timestamp` | Stand der OSM-Daten, leer wenn unbekannt |
+| `capacity_rule_free`, `capacity_rule_paid`, `capacity_rule_mixed`, `capacity_rule_residents`, `capacity_rule_reserved`, `capacity_rule_unknown` | `capacity` nach `parking_rule`, zusammen immer gleich |
 
 ## api.street
 Verzeichnis der Straßen mit Namen, je Gebiet eine Zeile. Es entsteht zusammen mit `api.statistics` und ist
@@ -224,4 +247,5 @@ Parkflächen leer. `detail` erklärt den Befund als Text, `code` steht für sein
 | `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig, die Straßenseite ist unbekannt |
 | `lane_too_narrow` | Beidseitiges Parken lässt laut `width` weniger als 2,5 m Fahrgasse frei. Vielleicht fehlt `parking:both:staggered=yes`, oder die Breite stimmt nicht |
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
+| `charging_without_space` | Ladesäule am Parkstreifen, aber kein Ladeplatz in der Nähe erfasst; die Plätze sind aus der Säule abgeleitet |
 | `area_without_road` | Keine Straße im Umkreis der Parkfläche, sie wird nicht verarbeitet |

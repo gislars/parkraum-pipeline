@@ -25,8 +25,8 @@ ParametersOption = Annotated[
     Path, typer.Option("--parameters", help="Eigene Parameterdatei statt der mitgelieferten.")
 ]
 JobsOption = Annotated[int, typer.Option(min=1, help="So viele Kachelstapel gleichzeitig rechnen.")]
-# Minütliche Änderungen, auf Deutschland beschränkt (ADR 0010).
-GERMANY = "https://download.openstreetmap.fr/replication/europe/germany/minute"
+# Tägliche Änderungen, auf Deutschland beschränkt (ADR 0024).
+GERMANY = "https://download.geofabrik.de/europe/germany/updates"
 ServerOption = Annotated[
     str, typer.Option(envvar="REPLICATION_SERVER", help="Quelle der OSM-Änderungen.")
 ]
@@ -88,7 +88,7 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     server: ServerOption = GERMANY,
     parameters: ParametersOption = DEFAULT_PARAMETERS,
     jobs: JobsOption = 1,
-    interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 300,
+    interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 21600,
     downloads_every: Annotated[
         float, typer.Option(min=0, help="Stunden zwischen zwei Downloads-Läufen, 0 = nie.")
     ] = 0,
@@ -108,9 +108,10 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
                     # Neue Regionen auch dann rechnen, wenn der Server nicht erreichbar ist.
                     for failure in _process(conn, values, jobs).failures.values():
                         typer.echo(f"  Fehler: {failure}", err=True)
-                if downloads_every and time.time() >= downloads_at:
+                if downloads_every and started >= downloads_at:
                     _write_downloads(conn, values, DOWNLOADS, url, jobs)
-                    downloads_at = time.time() + downloads_every * 3600
+                    # Ab Beginn gezählt, sonst fiele bei gleichem Takt jeder zweite Lauf aus.
+                    downloads_at = started + downloads_every * 3600
         except ParkraumError as error:
             typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
         time.sleep(max(0, interval - (time.monotonic() - started)))
@@ -152,7 +153,7 @@ def statistics(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
         pipeline.refresh_statistics(conn, values)
         rows = conn.execute(
             "select name, coalesce('Ebene ' || admin_level, 'Region'), capacity,"
-            " coalesce(round(coverage_percent)::text, '–'), open_cells"
+            " coalesce(replace(coverage_percent::text, '.', ','), '–'), open_cells"
             " from api.statistics order by length(admin_level) nulls first, admin_level, name"
         ).fetchall()
     for name, level, capacity, coverage, waiting in rows:

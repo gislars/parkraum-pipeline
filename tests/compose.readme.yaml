@@ -3,4 +3,4 @@ services:
   db:
     restart: "no"
     volumes: !reset []
-    tmpfs: [/var/lib/postgresql/data]
+    tmpfs: [/var/lib/postgresql]

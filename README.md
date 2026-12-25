@@ -75,17 +75,20 @@ make region ARGS="remove altstadt"
 ```
 
 Der nächste Lauf berechnet die neue Region. Eine einzelne exportiert
-`make export ARGS="--region berlin"` nach `output/berlin/`.
+`make export ARGS="--region berlin"` nach `output/berlin/`. Quelle, Lizenz und
+Datenstand stehen in den Dateien und in `QUELLE.txt`.
 
 ## Aktuell bleiben
 
-`make follow` startet einen Dienst, der regelmäßig OSM-Änderungen holt und nur die betroffenen
-Kacheln neu berechnet. Einmal am Tag schreibt er auch die Downloads (`DOWNLOADS_EVERY` in `.env`). `make unfollow` beendet ihn. Einmalig geht es mit `make update` und
-`make process`.
+`make follow` startet einen Dienst, der alle 6 Stunden OSM-Änderungen holt, nur die betroffenen Kacheln neu
+berechnet und danach Statistik und Downloads erneuert. Den Takt legen `FOLLOW_INTERVAL` (Sekunden) und
+`DOWNLOADS_EVERY` (Stunden) in `.env` fest. `make unfollow` beendet ihn. Einmalig geht es mit `make update`,
+`make process` und `make downloads`.
 
-Die Änderungen kommen voreingestellt von openstreetmap.fr und enthalten nur Deutschland. Für andere
-Gebiete die Variable `REPLICATION_SERVER` setzen. Die importierte Datei sollte aktuell sein, denn alle
-Änderungen seit ihrem Stand werden nachgeholt.
+Die Änderungen kommen voreingestellt einmal am Tag von Geofabrik und umfassen ganz Deutschland. Wer nur einen Teil
+importiert hat, setzt `REPLICATION_SERVER` in `.env` auf die Adresse für dieses Gebiet, für Berlin zum Beispiel
+`https://download.geofabrik.de/europe/germany/berlin/updates`. Sonst sammeln sich fremde Daten an. Die
+importierte Datei darf höchstens etwa drei Monate alt sein, ältere Änderungen gibt es dort nicht mehr.
 
 ## Annahmen ändern
 
@@ -95,6 +98,7 @@ neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neue
 
 ## Dokumentation
 
+- [Methodik](docs/methodik.md): wie die Stellplätze berechnet werden, verständlich erklärt
 - [Architektur](docs/architektur.md): Ablauf, Schemas, Fehlerverhalten
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe
 - [Migration](docs/migration.md): Unterschiede zur alten Pipeline und offene Schritte

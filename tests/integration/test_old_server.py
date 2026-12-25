@@ -212,6 +212,7 @@ def test_downloads_keep_names_and_index(conn, command, city, tmp_path):
             dataset = "region" if entry["name"] == "summary" else entry["name"]
             assert (target / name / f"{dataset}_{name}.{entry['file_type']}").stat().st_size > 0
     assert (target / "bad_stadt" / "segment.gpkg").exists()
+    assert "ODbL" in (target / "bad_stadt" / "QUELLE.txt").read_text(encoding="utf-8")
 
     summary = json.loads(
         (target / "bad_stadt" / "region_bad_stadt.geojson").read_text(encoding="utf-8")

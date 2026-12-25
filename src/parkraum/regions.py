@@ -6,6 +6,7 @@ from pathlib import Path
 
 import psycopg
 
+from parkraum import tile_version
 from parkraum.database import (
     LOCK_RESULT,
     SQL_DIR,
@@ -96,7 +97,9 @@ def _add(  # noqa: PLR0913, PLR0917 - kleine Hilfsfunktion für drei Quellen
                 " select name, st_subdivide(geom, 128) from meta.region where name = %s",
                 (name,),
             )
-            return enqueue_missing(conn)
+            queued = enqueue_missing(conn)
+        tile_version.mark_statistics()
+        return queued
     except psycopg.errors.UniqueViolation as error:
         raise ParkraumError(f"Die Region {name} gibt es schon.") from error
     except (psycopg.errors.InternalError_, psycopg.errors.DataError) as error:
@@ -117,6 +120,7 @@ def remove(conn: Connection, name: str) -> None:
         if conn.execute("delete from meta.region where name = %s", (name,)).rowcount == 0:
             raise ParkraumError(f"Die Region {name} gibt es nicht.")
         execute(conn, SQL_DIR / "queue" / "prune.sql")
+    tile_version.renew()
 
 
 def listing(conn: Connection) -> list[tuple[str, str, int, int, int]]:

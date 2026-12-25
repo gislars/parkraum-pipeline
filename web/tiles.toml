@@ -3,8 +3,8 @@ HttpHost = "0.0.0.0"
 HttpPort = 7800
 BasePath = "/tiles"
 CORSOrigins = ["*"]
-# Sekunden, die Browser eine Kachel behalten dürfen
-CacheTTL = 600
+# Sekunden, die der Webserver eine Kachel behält, solange kein neues Ergebnis vorliegt
+CacheTTL = 3600
 DbPoolMaxConns = 8
 DbTimeout = 30
 DefaultMinZoom = 8

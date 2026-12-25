@@ -145,3 +145,25 @@ def test_parking_area(lua):
     assert [issue.code for issue in issues.values()] == ["orientation_assumed", "capacity_unusable"]
     assert parse_area(lua.table_from({**tags, "parking": "surface"}))[0] is None
     assert parse_area(lua.table_from({**tags, "amenity": "bicycle_parking"}))[0] is None
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"capacity": "3"}, {"capacity": 3}),
+        ({"capacity": "6", "capacity:motorcar": "2"}, {"capacity": 2}),
+        ({}, {}),
+        ({"bicycle": "yes", "motorcar": "yes"}, {}),
+        ({"bicycle": "designated"}, None),
+        ({"motor_vehicle": "no"}, None),
+        ({"access": "no"}, None),
+        ({"operator:type": "private"}, {}),
+        ({"brand": "ubitricity"}, None),
+        ({"indoor": "yes"}, None),
+        ({"amenity": "parking"}, None),
+    ],
+)
+def test_charging_station(lua, tags, expected):
+    module = lua.eval('(require("parking"))')
+    found = module.parse_charging(lua.table_from({"amenity": "charging_station", **tags}))
+    assert (None if found is None else dict(found.items())) == expected

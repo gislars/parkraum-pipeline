@@ -1,11 +1,12 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, details, element, extent, fileLinks, getJson, items, number, regionPage, titled,
+  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, coverage, details, element, extent, fileLinks, getJson, items, number, regionPage, share, source as origin, titled,
 } from './common.mjs'
+import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 
 // `other` sammelt alle Werte, die hier nicht einzeln stehen, auch fehlende.
 const THEMES = {
-  management: MANAGEMENT,
+  parking_rule: MANAGEMENT,
   position: {
     label: 'Lage',
     values: {
@@ -126,6 +127,7 @@ const map = new maplibregl.Map({
       statistics: source('statistics', 8),
       place: { type: 'geojson', data: NOTHING, attribution },
       street: { type: 'geojson', data: NOTHING, attribution },
+      area: { type: 'geojson', data: NOTHING },
     },
     layers: [
       { id: 'background', type: 'raster', source: 'background' },
@@ -197,6 +199,32 @@ const map = new maplibregl.Map({
         source: 'place',
         paint: { 'line-color': '#1c2530', 'line-width': 2.5 },
       },
+      {
+        id: 'area',
+        type: 'fill',
+        source: 'area',
+        filter: ['==', ['geometry-type'], 'Polygon'],
+        paint: { 'fill-color': '#1c2530', 'fill-opacity': 0.1 },
+      },
+      {
+        id: 'area_border',
+        type: 'line',
+        source: 'area',
+        filter: ['==', ['geometry-type'], 'LineString'],
+        paint: { 'line-color': '#1c2530', 'line-width': 2, 'line-dasharray': [3, 2] },
+      },
+      {
+        id: 'area_corner',
+        type: 'circle',
+        source: 'area',
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: {
+          'circle-color': '#fff',
+          'circle-radius': ['case', ['get', 'middle'], 3, 5.5],
+          'circle-stroke-color': '#1c2530',
+          'circle-stroke-width': ['case', ['get', 'middle'], 1, 2],
+        },
+      },
     ],
   },
 })
@@ -216,8 +244,9 @@ const loaded = new Promise((resolve) => map.once('style.load', resolve))
 const hidden = Object.fromEntries(Object.keys(THEMES).map((key) => [key, new Set()]))
 let place = null // gewähltes Gebiet aus api.statistics
 let street = null // gesuchte Straße aus api.street
-let visible = null // Parkstreifen im Ausschnitt
-let theme = address.get('thema') in THEMES ? address.get('thema') : 'management'
+let area = null // selbst gezeichnete Fläche als Liste von Punkten
+let visible = null // Parkstreifen im Ausschnitt oder in der gezeichneten Fläche
+let theme = address.get('thema') in THEMES ? address.get('thema') : 'parking_rule'
 for (const entry of listed('ohne')) {
   const [key, value] = entry.split('.')
   if (THEMES[key]?.values[value]) hidden[key].add(value)
@@ -230,13 +259,14 @@ function writeAddress() {
   const parts = {
     gebiet: place?.id,
     strasse: street?.id,
-    thema: theme === 'management' ? undefined : theme,
+    flaeche: area ? toAddress(area) : undefined,
+    thema: theme === 'parking_rule' ? undefined : theme,
     ohne: without.length ? without.join(',') : undefined,
     ebenen: layers.join() === 'segment' ? undefined : layers.join(','),
   }
   const query = Object.entries(parts)
     .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${encodeURIComponent(value).replaceAll('%2F', '/').replaceAll('%2C', ',')}`)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value).replaceAll('%2F', '/').replaceAll('%2C', ',').replaceAll('%3B', ';')}`)
     .join('&')
   history.replaceState(history.state, '', `${location.pathname}${query && `?${query}`}${location.hash}`)
 }
@@ -285,9 +315,10 @@ function requestUrl() {
   if (place) {
     url.searchParams.set('id', place.id)
   } else {
-    url.searchParams.set('bbox', bbox())
+    if (!area) url.searchParams.set('bbox', bbox())
     url.searchParams.set('limit', LIMIT)
-    if (cql()) url.searchParams.set('filter', cql())
+    const filter = [area && `INTERSECTS(geom,${polygonText(area)})`, cql()].filter(Boolean).join(' AND ')
+    if (filter) url.searchParams.set('filter', filter)
   }
   return url
 }
@@ -316,6 +347,20 @@ $('copy').addEventListener('click', () =>
     return 'Markiert, bitte selbst kopieren'
   }),
 )
+// Die API nennt keine Quelle, deshalb kommt sie hier in die Datei.
+$('save').addEventListener('click', async (event) => {
+  event.preventDefault()
+  try {
+    const { type, ...rest } = await getJson(requestUrl())
+    const file = new Blob([JSON.stringify({ type, ...origin, ...rest })], { type: 'application/geo+json' })
+    const link = element('a', { href: URL.createObjectURL(file), download: 'parkraum.geojson' })
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  } catch (error) {
+    console.error(error)
+    $('note').textContent = 'Die API antwortet gerade nicht.'
+  }
+})
 $('share').addEventListener('click', () => {
   writeAddress()
   const url = new URL(location.href)
@@ -343,14 +388,35 @@ function counts() {
   return sums
 }
 
+/** Stellplätze längs, schräg und quer, passend zur Gesamtzahl. Entfällt, wenn schon danach aufgeteilt ist. */
+function orientations() {
+  if (theme === 'orientation' || !(place || visible)) return []
+  const { values, columns } = THEMES.orientation
+  const sums = Object.fromEntries(Object.keys(values).map((key) => [key, place ? (place[columns[key]] ?? 0) : 0]))
+  for (const row of place ? [] : visible) {
+    if (Object.keys(THEMES).some((key) => hidden[key].has(classOf(key, row[key])))) continue
+    sums[classOf('orientation', row.orientation)] += row.capacity ?? 0
+  }
+  const names = { parallel: 'längs', diagonal: 'schräg', perpendicular: 'quer', other: 'Ausrichtung nicht erfasst' }
+  return Object.entries(names)
+    .filter(([key]) => key !== 'other' || sums.other)
+    .map(([key, name]) => [name, number(sums[key])])
+}
+
+const size = (m2) => (m2 < 10000 ? `${number(m2)} m²` : m2 < 1e6 ? `${number(m2 / 1e4, 1)} ha` : `${number(m2 / 1e6, 1)} km²`)
+
 function showNumbers() {
   const sums = counts()
   const { values } = THEMES[theme]
   const shown = sums && Object.keys(values).filter((key) => place || !hidden[theme].has(key))
-  $('total-title').textContent = `Stellplätze ${place ? `in ${place.name}` : 'im Kartenausschnitt'}`
+  $('total-title').textContent = `Stellplätze ${
+    place ? `in ${place.name}` : area ? 'in der gezeichneten Fläche' : 'im Kartenausschnitt'
+  }`
   if (place) {
     $('total').textContent = number(place.capacity)
-    $('note').textContent = `Am Straßenrand, ${number(place.coverage_percent, 0)} % der Straßenseiten sind in OSM erfasst.`
+    $('note').textContent = `Am Straßenrand, ${coverage(place.coverage_percent)} der Straßenseiten sind in OSM erfasst.${
+      place.capacity ? ` ${share(place.capacity_estimated, place.capacity)} der Stellplätze sind aus der Länge geschätzt.` : ''
+    }`
   } else {
     $('total').textContent = sums ? number(shown.reduce((sum, key) => sum + sums[key], 0)) : '–'
   }
@@ -377,21 +443,78 @@ function showNumbers() {
     ? [
         ['öffentlich zugänglich', number(place.capacity_public)],
         ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
-        ['mit Einschränkung, z. B. Ladezone', number(place.capacity_restricted)],
+        ['dauerhaft eingeschränkt, z. B. Ladezone', number(place.capacity_restricted)],
+        ['nur zeitweise eingeschränkt', number(place.capacity_restricted_temporary)],
+        ['Behindertenparkplätze', number(place.capacity_disabled)],
+        ['belegte Fläche, geschätzt', size(place.capacity_area_m2)],
         ['Parkstreifen', `${number(place.parking_km)} km`],
         ['zusätzlich abseits der Straße', number(place.lot_capacity)],
+        ...(place.lot_capacity
+          ? [
+              ['davon als öffentlich ausgewiesen', share(place.lot_capacity_public, place.lot_capacity)],
+              ['davon geschätzt', share(place.lot_capacity_estimated, place.lot_capacity)],
+            ]
+          : []),
       ]
-    : []
+    : area
+      ? [['Größe der Fläche', size(squareMetres(area))]]
+      : []
   $('facts').replaceChildren(
-    ...facts.flatMap(([name, value]) => [
+    ...[...orientations(), ...facts].flatMap(([name, value]) => [
       element('dt', { textContent: name }),
       element('dd', { textContent: value }),
     ]),
   )
 }
 
+const COUNTED = ['id', 'capacity', ...Object.keys(THEMES)].join(',')
+
+/** Zählt in der gezeichneten Fläche. Von Parkstreifen am Rand zählen nur die Stellplätze innerhalb. */
+async function countArea() {
+  running?.abort()
+  running = new AbortController()
+  const { signal } = running
+  const inside = `INTERSECTS(geom,${polygonText(area)})`
+  const load = async (name, filter, properties) => {
+    const url = new URL(items(name))
+    url.search = new URLSearchParams({ filter, properties, limit: LIMIT, transform: 'ST_Centroid' })
+    const { features } = await getJson(url, { signal })
+    return features.map((feature) => feature.properties)
+  }
+  visible = null
+  $('note').textContent = 'Wird gezählt …'
+  showNumbers()
+  try {
+    const [found, border] = await Promise.all([
+      load('segment', inside, COUNTED),
+      load('segment', `INTERSECTS(geom,${borderText(area)})`, 'id'),
+    ])
+    if (found.length >= LIMIT) {
+      $('note').textContent = 'Zu viele Parkstreifen auf einmal, bitte eine kleinere Fläche zeichnen.'
+      return
+    }
+    const cut = new Map(border.map(({ id }) => [id, 0]))
+    const ids = [...cut.keys()]
+    const parts = []
+    for (let start = 0; start < ids.length; start += 50) parts.push(ids.slice(start, start + 50))
+    const spaces = await Promise.all(
+      parts.map((part) => load('space', `segment_id IN (${part.join(',')}) AND ${inside}`, 'segment_id')),
+    )
+    for (const { segment_id: id } of spaces.flat()) cut.set(id, cut.get(id) + 1)
+    visible = found.map((row) => (cut.has(row.id) ? { ...row, capacity: cut.get(row.id) } : row))
+    $('note').textContent = `${number(found.length)} Parkstreifen, am Rand zählen nur Stellplätze innerhalb der Fläche.`
+  } catch (error) {
+    if (signal.aborted) return
+    console.error(error)
+    $('note').textContent = 'Die API antwortet gerade nicht.'
+  }
+  showNumbers()
+}
+
 let running
 async function countVisible() {
+  // Diese Zahlen hängen nicht vom Ausschnitt ab.
+  if (area) return
   running?.abort()
   if (place) return
   if (map.getZoom() < MIN_COUNT_ZOOM) {
@@ -441,6 +564,81 @@ function update() {
   showRequest()
   writeAddress()
 }
+
+// ---- Eigene Fläche
+
+const pen = drawing(map, {
+  show: (points, editable) => map.getSource('area').setData(shape(points, editable)),
+  finished: (points) => chooseArea(points, false),
+  corner(point, remove) {
+    const popup = new maplibregl.Popup({ offset: 8 })
+    const button = element('button', { type: 'button', textContent: 'Eckpunkt entfernen' })
+    button.addEventListener('click', () => {
+      popup.remove()
+      remove()
+    })
+    const content = element('div', {}, remove ? button : 'Drei Eckpunkte sind nötig.')
+    popup.setLngLat(point).setDOMContent(content).addTo(map)
+  },
+  hint: (text) => ($('draw-hint').textContent = text),
+})
+
+function showPen() {
+  $('draw').hidden = pen.active
+  $('draw').textContent = area ? 'Neu zeichnen' : 'Eigene Fläche zeichnen'
+  $('draw-finish').hidden = $('draw-undo').hidden = !pen.active
+  $('draw-hint').hidden = !pen.active && !area
+  $('draw-remove').hidden = !pen.active && !area
+  $('draw-remove').textContent = pen.active ? 'Abbrechen' : 'Fläche entfernen'
+}
+
+function dropArea() {
+  pen.stop()
+  area = null
+  showPen()
+  loaded.then(() => map.getSource('area').setData(NOTHING))
+}
+
+/** Hebt jede Auswahl auf, danach zählt wieder der Ausschnitt. */
+async function clearChoice() {
+  place = street = null
+  $('place').value = ''
+  $('clear').hidden = true
+  dropArea()
+  update()
+  await loaded
+  map.getSource('place').setData(NOTHING)
+  map.getSource('street').setData(NOTHING)
+}
+
+async function chooseArea(points, move) {
+  await clearChoice()
+  area = points
+  pen.edit(points)
+  showPen()
+  update()
+  if (move) map.fitBounds(extent(points), FIT)
+  await countArea()
+}
+
+$('draw').addEventListener('click', async () => {
+  await clearChoice()
+  pen.start()
+  showPen()
+  countVisible()
+  // Auf dem Handy steht die Karte über den Knöpfen.
+  map.getContainer().scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+})
+$('draw-finish').addEventListener('click', () => pen.finish())
+$('draw-undo').addEventListener('click', () => pen.undo())
+$('draw-remove').addEventListener('click', () => {
+  dropArea()
+  update()
+  countVisible()
+})
+addEventListener('keydown', ({ key }) => {
+  if (key === 'Escape' && pen.active) $('draw-remove').click()
+})
 
 for (const [key, { label }] of Object.entries(THEMES)) $('theme').add(new Option(label, key))
 $('theme').value = theme
@@ -526,6 +724,7 @@ async function choosePlace(id, move = true) {
   if (!features.length) return
   street = null
   place = features[0].properties
+  dropArea()
   $('place').value = place.name
   $('clear').hidden = false
   update()
@@ -541,6 +740,7 @@ async function chooseStreet(id, move = true) {
   const [{ geometry, properties }] = features
   place = null
   street = properties
+  dropArea()
   $('place').value = `${street.name}, ${street.place}`
   $('clear').hidden = false
   update()
@@ -553,13 +753,7 @@ async function chooseStreet(id, move = true) {
 
 $('clear').addEventListener('click', async () => {
   const wasPlace = place
-  place = street = null
-  $('place').value = ''
-  $('clear').hidden = true
-  update()
-  await loaded
-  map.getSource('place').setData(NOTHING)
-  map.getSource('street').setData(NOTHING)
+  await clearChoice()
   if (wasPlace && map.getZoom() < MIN_COUNT_ZOOM) map.jumpTo({ zoom: MIN_COUNT_ZOOM })
   countVisible()
 })
@@ -670,6 +864,21 @@ const RESTRICTIONS = {
   no_standing: 'Halten nur zum Ein- und Aussteigen',
   no_stopping: 'absolutes Halteverbot',
 }
+const LIMITS = {
+  loading: 'Ladezone',
+  charging: 'nur zum Laden von Elektroautos',
+  disabled: 'Behindertenparkplatz',
+  disabled_private: 'Behindertenparkplatz für eine Person',
+  taxi: 'nur Taxis',
+  car_sharing: 'nur Carsharing',
+  time_limited: 'Höchstparkdauer',
+  vehicle_restriction: 'nur bestimmte Fahrzeuge',
+  access_restriction: 'nur bestimmte Nutzer',
+  ...RESTRICTIONS,
+}
+// Listen kommen in Kacheln als Text an: {charging,time_limited}
+const listOf = (text) => (text ?? '').replace(/[{}"]/g, '').split(',').filter(Boolean)
+const limits = (text) => listOf(text).map((name) => LIMITS[name] ?? name).join(', ')
 const KINDS = {
   bus: 'Bus',
   tram: 'Straßenbahn',
@@ -698,7 +907,13 @@ const rows = {
     'Stellplätze',
     missing(capacity) ? 'unbekannt' : `${number(capacity)} (${SOURCES[from] ?? 'laut OSM'})`,
   ],
-  management: (p) => ['Bewirtschaftung', named('management', p.management)],
+  management: (p) => [
+    'Bewirtschaftung',
+    // „Kostenlos“ wäre bei einem reservierten Platz missverständlich.
+    p.management === 'free' && listOf(p.restrictions).length ? 'ohne Parkgebühr' : named('parking_rule', p.management),
+  ],
+  restrictions: (p) => ['Einschränkung', limits(p.restrictions)],
+  temporary: (p) => ['zeitweise', limits(p.restrictions_temporary)],
   position: (p) => ['Lage', POSITIONS[p.position] ?? named('position', p.position)],
   orientation: (p) => ['Ausrichtung', named('orientation', p.orientation)],
   zone: (p) => ['Parkzone', p.zone],
@@ -711,16 +926,16 @@ const pick = (p, ...names) => names.map((name) => rows[name](p))
 const DETAILS = {
   segment: (p) => [
     p.name ?? 'Straße ohne Namen',
-    pick(p, 'capacity', 'management', 'zone', 'maxstay', 'position', 'orientation', 'length', 'side'),
+    pick(p, 'capacity', 'management', 'restrictions', 'temporary', 'zone', 'maxstay', 'position', 'orientation', 'length', 'side'),
   ],
   space: (p) => ['Stellplatz', pick(p, 'position', 'orientation', 'side')],
   parking_area: (p) => [
     'Parkfläche an der Straße',
-    pick(p, 'capacity', 'management', 'zone', 'maxstay', 'position', 'orientation'),
+    pick(p, 'capacity', 'management', 'restrictions', 'temporary', 'zone', 'maxstay', 'position', 'orientation'),
   ],
   parking_lot: (p) => [
     p.name ?? LOTS[p.kind] ?? 'Parkplatz',
-    [['Art', LOTS[p.kind] ?? p.kind], ...pick(p, 'capacity', 'management', 'zone', 'maxstay')],
+    [['Art', LOTS[p.kind] ?? p.kind], ...pick(p, 'capacity', 'management', 'restrictions', 'temporary', 'zone', 'maxstay')],
   ],
   kerb_line: (p) => [
     p.name ?? 'Straße ohne Namen',
@@ -733,6 +948,7 @@ const DETAILS = {
 }
 
 map.on('click', (event) => {
+  if (pen.click(event)) return
   const reach = 4
   const { x, y } = event.point
   const box = [[x - reach, y - reach], [x + reach, y + reach]]
@@ -810,10 +1026,11 @@ async function showRegions() {
 
 $('qgis').textContent = `${base}api/`
 // Vor update(), das die Adresse neu schreibt
-const wanted = { place: address.get('gebiet'), street: address.get('strasse') }
+const wanted = { place: address.get('gebiet'), street: address.get('strasse'), area: fromAddress(address.get('flaeche')) }
 update()
 countVisible()
 loadPlaces().catch(console.error)
 if (wanted.place) choosePlace(wanted.place, !hasPosition).catch(console.error)
 else if (wanted.street) chooseStreet(wanted.street, !hasPosition).catch(console.error)
+else if (wanted.area) chooseArea(wanted.area, !hasPosition).catch(console.error)
 showRegions()

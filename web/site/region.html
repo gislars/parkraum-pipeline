@@ -19,8 +19,18 @@
     <dl id="tiles"></dl>
     <section>
       <h2>Bewirtschaftung der Stellplätze am Straßenrand</h2>
-      <div id="shares" aria-hidden="true"></div>
-      <ul id="legend"></ul>
+      <div id="management" class="shares" aria-hidden="true"></div>
+      <ul id="management-legend" class="key"></ul>
+    </section>
+    <section>
+      <h2>Straßenseiten</h2>
+      <div id="kerb" class="shares" aria-hidden="true"></div>
+      <ul id="kerb-legend" class="key"></ul>
+    </section>
+    <section>
+      <h2>Besondere Stellplätze am Straßenrand</h2>
+      <ul id="special" class="key"></ul>
+      <p class="muted">Die Gruppen können sich überschneiden. Behindertenparkplätze, Ladezonen und Plätze für Elektroautos oder Carsharing gelten hier dauerhaft.</p>
     </section>
     <section id="areas" hidden>
       <h2>Bezirke und Stadtteile im Vergleich</h2>
@@ -36,7 +46,8 @@
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p class="muted">* Anteil an den Stellplätzen, bei denen die Gebühr bekannt ist.</p>
+      <p class="muted">* Anteil an den Stellplätzen, bei denen die Bewirtschaftung bekannt ist. Reservierte Plätze, etwa zum Laden, gelten nicht als kostenlos. „Unklar“ sind Plätze ohne Angabe zur Gebühr oder nur mit einer Parkzone.</p>
+      <p class="muted">** Stellplätze je km erfasster Straßenseite. Für Vergleiche besser geeignet als je km², denn Wald und Wasser zählen hier nicht mit.</p>
     </section>
     <section>
       <h2>Downloads und API</h2>
@@ -44,7 +55,7 @@
       <p><a id="api">Diese Zahlen als JSON</a></p>
     </section>
   </div>
-  <p class="muted">„Erfasst“ ist der Anteil der Straßenseiten, für die in OpenStreetMap steht, ob und wie dort geparkt wird. Ist wenig erfasst, sind die Stellplatzzahlen zu klein. <a href="https://wiki.openstreetmap.org/wiki/DE:Key:parking:both">So trägst du Parken in OSM ein</a>.</p>
+  <p class="muted">„Erfasst“ ist der Anteil der Straßenseiten, für die in OpenStreetMap steht, ob und wie dort geparkt wird. Ist wenig erfasst, sind die Stellplatzzahlen zu klein. „Geschätzt“ heißt, dass OpenStreetMap keine Anzahl nennt: Am Straßenrand ergibt sie sich aus der Länge des Parkstreifens, abseits der Straße aus der Fläche. Die belegte Fläche ergibt sich aus der Zahl der Stellplätze und üblichen Maßen je Ausrichtung. Ohne Angabe zum Zugang gelten Plätze abseits der Straße nicht als öffentlich. Beim Parken auf dem Gehweg geht es um erfasste Parkstreifen, nicht um Verstöße. <a href="https://wiki.openstreetmap.org/wiki/DE:Key:parking:both">So trägst du Parken in OSM ein</a>.</p>
   <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a></footer>
 </main>
 <script type="module" src="region.mjs"></script>

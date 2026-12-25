@@ -20,12 +20,16 @@ stand_capacity = 2        # Fahrräder je Bügel
 max_stands = 5            # mehr zählt bei einem Punkt nicht, größere Anlagen sind Flächen
 min_lane_m = 2.5          # beidseitiges Parken, das weniger Fahrgasse frei lässt, wird gemeldet
 car_sharing_reach_m = 15  # so nah an einer Carsharing-Station gilt ein Carsharing-Platz als ihr Platz
+charging_reach_m = 10     # so nah an einer Ladesäule gilt ein erfasster Ladeplatz als ihr Platz
+charging_capacity = 2     # Ladeplätze je Säule ohne Angabe, häufigster Wert in Berlin
+charging_max_capacity = 10 # mehr je Säule ist am Straßenrand meist die Leistung in kW, etwa 11 oder 22
 lot_road_m = 40           # so nah muss eine Straße sein, damit ihre Parkstreifen auf dem Parkplatz liegen können
 lot_small_m2 = 200        # Parkplatz bis zu dieser Größe: meist ohne eigene Zufahrtswege
 lot_medium_m2 = 500       # bis zu dieser Größe: mit wenigen Zufahrtswegen
 lot_mapped_share = 0.3    # ab diesem Flächenanteil zählen eingezeichnete Stellplätze statt der Schätzung
 lot_overlap_share = 0.5   # so weit überdeckt, gilt ein Parkplatz als doppelt erfasst
 statistics_min_cover = 0.99 # so weit muss ein Gebiet in einer Region liegen, um in der Statistik zu stehen
+statistics_min_coverage = 0.75 # ab diesem Anteil erfasster Straßenseiten gelten Gebiete als vergleichbar
 label_offset_m = 3.6      # Beschriftung in Karten so weit neben dem Parkstreifen
 context_m = 120           # so weit beeinflusst ein Objekt andere; größer als alle Reichweiten oben
 

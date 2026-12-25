@@ -237,6 +237,26 @@ create table core.statistics (
     lot_capacity_estimated integer not null,
     open_cells integer not null,
     calculated_at timestamptz not null,
+    is_comparable boolean not null,
+    kerb_parking_km double precision not null,
+    kerb_no_parking_km double precision not null,
+    kerb_separate_km double precision not null,
+    kerb_unknown_km double precision not null,
+    capacity_disabled integer not null,
+    capacity_disabled_private integer not null,
+    capacity_loading integer not null,
+    capacity_charging integer not null,
+    capacity_car_sharing integer not null,
+    capacity_restricted_temporary integer not null,
+    capacity_loading_temporary integer not null,
+    capacity_area_m2 double precision not null,
+    osm_timestamp timestamptz,
+    capacity_rule_free integer not null,
+    capacity_rule_paid integer not null,
+    capacity_rule_mixed integer not null,
+    capacity_rule_residents integer not null,
+    capacity_rule_reserved integer not null,
+    capacity_rule_unknown integer not null,
     -- Straßenlänge nach Parkposition, nur für processing.boundaries_stats
     road_km double precision not null,
     road_lane_km double precision not null,
@@ -302,6 +322,14 @@ select
     geom
 from core.kerb_line;
 
+-- Bewirtschaftung, wie sie für alle gilt: Reservierte Plätze sind auch ohne Gebühr nicht kostenlos.
+create function core.parking_rule(management text, restrictions text[]) returns text
+language sql immutable parallel safe
+return case
+    when restrictions <@ array['time_limited', 'vehicle_restriction'] then management
+    else 'reserved'
+end;
+
 create view api.segment as
 select
     id,
@@ -336,6 +364,7 @@ select
     access_type,
     is_staggered,
     lane_width_m,
+    core.parking_rule(management, restrictions) as parking_rule,
     geom
 from core.segment;
 
@@ -481,6 +510,26 @@ select
     lot_capacity_estimated,
     open_cells,
     calculated_at,
+    is_comparable,
+    kerb_parking_km,
+    kerb_no_parking_km,
+    kerb_separate_km,
+    kerb_unknown_km,
+    capacity_disabled,
+    capacity_disabled_private,
+    capacity_loading,
+    capacity_charging,
+    capacity_car_sharing,
+    capacity_restricted_temporary,
+    capacity_loading_temporary,
+    capacity_area_m2,
+    osm_timestamp,
+    capacity_rule_free,
+    capacity_rule_paid,
+    capacity_rule_mixed,
+    capacity_rule_residents,
+    capacity_rule_reserved,
+    capacity_rule_unknown,
     geom
 from core.statistics;
 
@@ -549,6 +598,120 @@ comment on function api.search_street is
 'Straßen suchen, auch mit Ort: karl marx str britz';
 comment on view api.region is 'Berechnete Regionen';
 comment on view api.tag_issue is 'Auffällige OSM-Tags für die Datenpflege';
+
+-- Beschreiben die Spalten in der API und im Export der Statistik.
+comment on column api.statistics.id is
+'Kennung: region/ und Name der Region oder relation/ und Nummer der OSM-Relation';
+comment on column api.statistics.relation_id is
+'OSM-Relation der Grenze, leer bei Regionen';
+comment on column api.statistics.name is
+'Name des Gebiets oder der Region';
+comment on column api.statistics.admin_level is
+'Verwaltungsebene laut OSM, in Berlin 9 für Bezirke und 10 für Ortsteile, leer bei Regionen';
+comment on column api.statistics.regions is
+'Regionen, in denen das Gebiet liegt';
+comment on column api.statistics.area_km2 is
+'Fläche in km², auch Wald und Wasser';
+comment on column api.statistics.kerb_km is
+'Länge der Straßenseiten in km, ohne Autobahnen, Schnellstraßen und Baustellen';
+comment on column api.statistics.kerb_recorded_km is
+'davon in OSM mit Angaben zum Parken';
+comment on column api.statistics.coverage_percent is
+'Anteil erfasster Straßenseiten in Prozent, leer ohne Straßen';
+comment on column api.statistics.parking_km is
+'Länge der Parkstreifen in km';
+comment on column api.statistics.parking_km_without_capacity is
+'davon ohne berechenbare Kapazität, sie fehlen in capacity';
+comment on column api.statistics.capacity is
+'Stellplätze am Straßenrand';
+comment on column api.statistics.capacity_estimated is
+'davon aus der Länge geschätzt, weil OSM keine Anzahl nennt';
+comment on column api.statistics.capacity_public is
+'davon öffentlich zugänglich';
+comment on column api.statistics.capacity_free is
+'davon ohne Gebühr und Parkzone, auch reservierte; ohne diese siehe capacity_rule_free';
+comment on column api.statistics.capacity_paid is
+'davon mit Gebühr, ohne Parkzone';
+comment on column api.statistics.capacity_mixed is
+'davon mit Parkschein oder Bewohnerausweis';
+comment on column api.statistics.capacity_residents is
+'davon nur für Bewohner';
+comment on column api.statistics.capacity_management_unknown is
+'davon ohne Angabe zur Gebühr oder nur mit einer Parkzone';
+comment on column api.statistics.capacity_restricted is
+'davon dauerhaft eingeschränkt, zum Beispiel Ladezone; zeitweise Regeln zählen nicht';
+comment on column api.statistics.capacity_on_kerb is
+'davon ganz oder halb auf dem Gehweg, laut OSM und nicht als Verstoß gezählt';
+comment on column api.statistics.capacity_position_lane is
+'Stellplätze am Straßenrand auf der Fahrbahn';
+comment on column api.statistics.capacity_position_street_side is
+'Stellplätze am Straßenrand in Parkbuchten';
+comment on column api.statistics.capacity_position_half_on_kerb is
+'Stellplätze am Straßenrand halb auf dem Gehweg';
+comment on column api.statistics.capacity_position_on_kerb is
+'Stellplätze am Straßenrand ganz auf dem Gehweg';
+comment on column api.statistics.capacity_position_shoulder is
+'Stellplätze am Straßenrand auf dem Seitenstreifen';
+comment on column api.statistics.capacity_position_other is
+'Stellplätze am Straßenrand mit anderer oder fehlender Lage';
+comment on column api.statistics.capacity_orientation_parallel is
+'Stellplätze am Straßenrand längs zur Straße';
+comment on column api.statistics.capacity_orientation_diagonal is
+'Stellplätze am Straßenrand schräg zur Straße';
+comment on column api.statistics.capacity_orientation_perpendicular is
+'Stellplätze am Straßenrand quer zur Straße';
+comment on column api.statistics.capacity_orientation_unknown is
+'Stellplätze am Straßenrand ohne Angabe zur Ausrichtung';
+comment on column api.statistics.lot_capacity is
+'Stellplätze abseits der Straße, kommen zu capacity hinzu';
+comment on column api.statistics.lot_capacity_public is
+'davon als öffentlich ausgewiesen, ohne Angabe zum Zugang zählen sie nicht dazu';
+comment on column api.statistics.lot_capacity_estimated is
+'davon geschätzt, meist aus der Fläche';
+comment on column api.statistics.open_cells is
+'Kacheln, die noch auf eine Berechnung warten; über 0 sind die Zahlen vorläufig';
+comment on column api.statistics.calculated_at is
+'Zeitpunkt der Berechnung, nicht der Stand der OSM-Daten';
+comment on column api.statistics.is_comparable is
+'Genug Straßenseiten erfasst, um das Gebiet mit anderen zu vergleichen';
+comment on column api.statistics.kerb_parking_km is
+'Teil von kerb_km, an dem Parken am Straßenrand erfasst ist';
+comment on column api.statistics.kerb_no_parking_km is
+'Teil von kerb_km, an dem laut OSM nicht geparkt wird';
+comment on column api.statistics.kerb_separate_km is
+'Teil von kerb_km, dessen Parkplätze in OSM als eigene Flächen eingezeichnet sind';
+comment on column api.statistics.kerb_unknown_km is
+'Teil von kerb_km ohne Angaben zum Parken';
+comment on column api.statistics.capacity_disabled is
+'Behindertenparkplätze am Straßenrand, dauerhaft';
+comment on column api.statistics.capacity_disabled_private is
+'davon für eine bestimmte Person';
+comment on column api.statistics.capacity_loading is
+'Stellplätze in dauerhaften Ladezonen am Straßenrand';
+comment on column api.statistics.capacity_charging is
+'Stellplätze am Straßenrand nur zum Laden von Elektrofahrzeugen, dauerhaft';
+comment on column api.statistics.capacity_car_sharing is
+'Stellplätze am Straßenrand nur für Carsharing, dauerhaft';
+comment on column api.statistics.capacity_restricted_temporary is
+'Stellplätze am Straßenrand, die nur zu bestimmten Zeiten eingeschränkt sind; nicht in capacity_restricted enthalten';
+comment on column api.statistics.capacity_loading_temporary is
+'Stellplätze am Straßenrand, die nur zu bestimmten Zeiten Ladezone sind';
+comment on column api.statistics.capacity_area_m2 is
+'Fläche der Stellplätze am Straßenrand in m², geschätzt aus Ausrichtung und üblichen Maßen';
+comment on column api.statistics.osm_timestamp is
+'Stand der OSM-Daten, leer wenn unbekannt';
+comment on column api.statistics.capacity_rule_free is
+'Stellplätze am Straßenrand, kostenlos für alle';
+comment on column api.statistics.capacity_rule_paid is
+'Stellplätze am Straßenrand, mit Gebühr';
+comment on column api.statistics.capacity_rule_mixed is
+'Stellplätze am Straßenrand, mit Parkschein oder Bewohnerausweis';
+comment on column api.statistics.capacity_rule_residents is
+'Stellplätze am Straßenrand, nur für Bewohner';
+comment on column api.statistics.capacity_rule_reserved is
+'Stellplätze am Straßenrand, reserviert, zum Beispiel zum Laden, oder mit Halteverbot';
+comment on column api.statistics.capacity_rule_unknown is
+'Stellplätze am Straßenrand, ohne eindeutige Angabe zur Gebühr';
 
 -- Alte Schnittstelle: Namen, Spalten und Typen wie auf dem bisherigen Kartenserver (ADR 0021).
 -- `numeric` ist Absicht, denn solche Werte kommen in Kacheln als Text an.

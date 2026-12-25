@@ -10,7 +10,7 @@ x-logging: &logging
 services:
   db:
     logging: *logging
-    image: postgis/postgis:17-3.5-alpine
+    image: postgis/postgis:19-3.7-alpine
     restart: unless-stopped
     shm_size: 512mb
     environment:
@@ -21,7 +21,8 @@ services:
       postgres -c shared_buffers=1GB -c work_mem=64MB -c maintenance_work_mem=512MB
       -c max_wal_size=4GB -c jit=off
     volumes:
-      - db:/var/lib/postgresql/data
+      # Eigenes Volume je Hauptversion, die Daten der vorigen bleiben liegen (ADR 0025).
+      - db19:/var/lib/postgresql
     ports:
       - 127.0.0.1:${DB_PORT:-5440}:5432
     healthcheck:
@@ -51,7 +52,10 @@ services:
       # Damit setzt die Pipeline das Passwort der Leserolle
       READER_PASSWORD: ${READER_PASSWORD:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
-      REPLICATION_SERVER: ${REPLICATION_SERVER:-https://download.openstreetmap.fr/replication/europe/germany/minute}
+      # Neue Ergebnisse machen damit die gespeicherten Kacheln des Webservers ungültig
+      TILE_VERSION_DIR: /app/output/downloads
+      TILE_CATALOG_URL: http://tiles:7800/tiles/index.json
+      REPLICATION_SERVER: ${REPLICATION_SERVER:-https://download.geofabrik.de/europe/germany/updates}
     volumes:
       - ./data:/app/data:ro
       - ./output:/app/output
@@ -62,8 +66,8 @@ services:
     profiles: [follow]
     restart: unless-stopped
     init: true
-    command: [follow, --interval, "${FOLLOW_INTERVAL:-300}", --jobs, "${FOLLOW_JOBS:-2}",
-              --downloads-every, "${DOWNLOADS_EVERY:-24}"]
+    command: [follow, --interval, "${FOLLOW_INTERVAL:-21600}", --jobs, "${FOLLOW_JOBS:-2}",
+              --downloads-every, "${DOWNLOADS_EVERY:-6}"]
 
   # Kacheln, API, Downloads und Startseite: make serve
   tiles:
@@ -125,4 +129,4 @@ services:
       start_interval: 1s
 
 volumes:
-  db:
+  db19:

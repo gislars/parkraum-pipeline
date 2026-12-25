@@ -11,12 +11,19 @@ RUN wget -q -O maplibre.tgz https://registry.npmjs.org/maplibre-gl/-/maplibre-gl
         package/dist/maplibre-gl-shared.mjs package/dist/maplibre-gl-worker.mjs /out/ \
     && chmod -R a+rX /out
 
+# Nur wegen des Skriptmoduls, das dem kleinen Image fehlt. Beide Versionen müssen gleich sein.
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS modules
+
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
 # Das Basisimage erscheint seltener als die Sicherheitsupdates von Alpine.
 USER root
-# hadolint ignore=DL3017
-RUN apk upgrade --no-cache
+# hadolint ignore=DL3017,DL3018
+RUN apk upgrade --no-cache \
+    && apk add --no-cache libxml2 xz-libs \
+    && sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf
+COPY --from=modules /usr/lib/nginx/modules/ngx_http_js_module.so /usr/lib/nginx/modules/
 USER 101
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY tiles.js /etc/nginx/js/tiles.js
 COPY site /srv/site
 COPY --from=maplibre /out /srv/site/maplibre

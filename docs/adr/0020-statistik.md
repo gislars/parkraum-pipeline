@@ -17,6 +17,9 @@ liegen mit `boundary=administrative` schon im OSM-Bestand.
 - **Datenlage** steht neben jeder Zahl: `coverage_percent` für die erfassten Straßenseiten,
   `parking_km_without_capacity` für Parkstreifen ohne berechenbare Kapazität und `open_cells` für Kacheln, die
   noch auf eine Berechnung warten.
+- **Vergleichbar** (`is_comparable`) ist ein Gebiet erst, wenn 75 % der Straßenseiten erfasst sind
+  (`statistics_min_coverage`). Darunter wirkt es parkplatzarm, obwohl nur Angaben fehlen. Der Wert ist gesetzt,
+  nicht hergeleitet: In Berlin liegen alle Ortsteile über 85 %.
 - **Straße und Parkplätze** bleiben getrennt ([ADR 0015](0015-parkplaetze.md)).
 - **Berechnet** wird bei jedem Export und mit `parkraum statistics`, nicht bei jedem Lauf. Für Berlin dauert das
   rund 13 s, bei Aktualisierungen im Minutentakt wäre das zu viel.

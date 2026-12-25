@@ -31,5 +31,6 @@ In Berlin (Dezember 2026) sind es 34 Punkte mit 39 Stellplätzen, davon 20 für 
 Punkt kann im Parkstreifen etwa ein normaler Stellplatz entfallen. Punkte ohne Bordstein in der Nähe meldet
 `api.tag_issue` als `area_without_road`.
 
-Nicht ausgewertet: `capacity:disabled` und Ladesäulen neben dem Parkstreifen. Punkte mit `parking=surface`
+Ladesäulen neben dem Parkstreifen behandelt [ADR 0022](0022-ladesaeulen.md). Nicht ausgewertet:
+`capacity:disabled`. Punkte mit `parking=surface`
 oder ohne Lage bleiben Stellplätze abseits der Straße.

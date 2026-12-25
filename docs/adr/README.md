@@ -24,3 +24,7 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 19. [Carsharing-Plätze zählen mit, Stationen nicht](0019-carsharing.md)
 20. [Statistik je Gebiet, berechnet auf Abruf](0020-statistik.md)
 21. [Ein Webserver für die alte und die neue Schnittstelle](0021-webserver.md)
+22. [Ladesäulen reservieren den Parkstreifen neben sich](0022-ladesaeulen.md)
+23. [Nur geänderte Kacheln verlieren ihre Gültigkeit](0023-kachelspeicher.md)
+24. [Tägliche OSM-Änderungen von Geofabrik](0024-taegliche-aenderungen.md)
+25. [PostgreSQL 19 mit eigenem Volume je Hauptversion](0025-postgresql-19.md)

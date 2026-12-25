@@ -1,36 +1,211 @@
 -- Tauscht das Ergebnis dieser Kacheln aus. Läuft in einer Transaktion: Leser sehen
--- entweder den alten oder den neuen Stand.
-delete from core.kerb_line as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
-delete from core.segment as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
-delete from core.space as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
-delete from core.cutout as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
-delete from core.parking_area as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
-delete from core.parking_lot as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
-delete from core.parking_entrance as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
+-- entweder den alten oder den neuen Stand. Die alten Zeilen bleiben zum Vergleich in `old_row`,
+-- daraus ergeben sich die geänderten Kacheln der Karte (changed_tiles.sql).
+create table old_row (
+    source text not null,
+    id bigint not null,
+    hash integer not null,
+    area_id bigint,
+    geom geometry
+);
+
+with gone as (
+    delete from core.kerb_line as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'kerb_line',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.segment as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'segment',
+    id,
+    hash_record(gone),
+    area_id,
+    st_collect(geom, label_geom)
+from gone;
+
+with gone as (
+    delete from core.space as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'space',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.cutout as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'cutout',
+    strip_id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.parking_area as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'parking_area',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.parking_lot as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'parking_lot',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.parking_entrance as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row
+select
+    'parking_entrance',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
 delete from core.tag_issue as t using cell as c
 where t.cell_x = c.x and t.cell_y = c.y;
 
 -- Beginnt ein Objekt jetzt in einer anderen Kachel, liegt sein altes Ergebnis noch dort.
-delete from core.kerb_line as t using input_road as i
-where t.way_id = i.way_id and i.is_output;
-delete from core.segment as t using strip as s
-where t.strip_id = s.id and s.is_output;
-delete from core.space as t using strip as s
-where t.strip_id = s.id and s.is_output;
+with gone as (
+    delete from core.kerb_line as t using input_road as i
+    where t.way_id = i.way_id and i.is_output
+    returning t.*
+)
 
-delete from core.parking_area as t using input_area as i
-where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output;
-delete from core.parking_lot as t using input_lot as i
-where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output;
-delete from core.parking_entrance as t using input_entrance as i
-where t.id = i.node_id;
+insert into old_row
+select
+    'kerb_line',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.segment as t using strip as s
+    where t.strip_id = s.id and s.is_output
+    returning t.*
+)
+
+insert into old_row
+select
+    'segment',
+    id,
+    hash_record(gone),
+    area_id,
+    st_collect(geom, label_geom)
+from gone;
+
+with gone as (
+    delete from core.space as t using strip as s
+    where t.strip_id = s.id and s.is_output
+    returning t.*
+)
+
+insert into old_row
+select
+    'space',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.parking_area as t using input_area as i
+    where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output
+    returning t.*
+)
+
+insert into old_row
+select
+    'parking_area',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.parking_lot as t using input_lot as i
+    where t.osm_type = i.osm_type and t.osm_id = i.osm_id and i.is_output
+    returning t.*
+)
+
+insert into old_row
+select
+    'parking_lot',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
+
+with gone as (
+    delete from core.parking_entrance as t using input_entrance as i
+    where t.id = i.node_id
+    returning t.*
+)
+
+insert into old_row
+select
+    'parking_entrance',
+    id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
 
 insert into
     core.kerb_line (
@@ -355,7 +530,19 @@ cross join
         limit 1
     ) as near
 inner join road as r on near.way_id = r.way_id
-where r.is_output;
+where r.is_output
+union all
+select
+    s.cell_x,
+    s.cell_y,
+    'N',
+    c.node_id,
+    null,
+    'charging_without_space',
+    'Ladesäule am Parkstreifen, kein Ladeplatz in der Nähe erfasst'
+from charging_station as c
+inner join strip as s on c.parent_id = s.id
+where s.is_output;
 
 insert into
     core.parking_area (

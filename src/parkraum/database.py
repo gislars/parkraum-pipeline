@@ -32,11 +32,12 @@ def connect() -> Connection:
         ) from error
 
 
-def setup(conn: Connection, *, renew_result: bool = False) -> None:
+def setup(conn: Connection, *, renew_result: bool = False) -> bool:
     """Legt Steuerung und Ergebnistabellen an, falls sie fehlen.
 
     Haben sich die Ergebnistabellen geändert, werden sie nur mit `renew_result`
-    geleert und neu angelegt, damit das nicht bei einer Abfrage passiert.
+    geleert und neu angelegt, damit das nicht bei einer Abfrage passiert. Meldet, ob das
+    geschehen ist.
     """
     with conn.transaction():
         conn.execute("select pg_advisory_xact_lock(%s)", (LOCK_SETUP,))
@@ -51,6 +52,8 @@ def setup(conn: Connection, *, renew_result: bool = False) -> None:
             if setting_changed(conn, "core", version) or missing:
                 execute(conn, path)
                 enqueue_all(conn)
+                return True
+    return False
 
 
 def enqueue_all(conn: Connection) -> None:

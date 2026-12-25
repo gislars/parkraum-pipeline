@@ -3,13 +3,13 @@ name: parkraum-test
 
 services:
   db:
-    image: postgis/postgis:17-3.5-alpine
+    image: postgis/postgis:19-3.7-alpine
     environment:
       POSTGRES_USER: test
       POSTGRES_DB: test
       POSTGRES_HOST_AUTH_METHOD: trust
     command: postgres -c jit=off -c fsync=off -c synchronous_commit=off -c full_page_writes=off
-    tmpfs: [/var/lib/postgresql/data]
+    tmpfs: [/var/lib/postgresql]
     healthcheck:
       test: [CMD, pg_isready, -h, 127.0.0.1, -U, test]
       interval: 1s

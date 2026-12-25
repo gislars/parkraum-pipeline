@@ -74,7 +74,7 @@ from (
 create index on area_part using gist (geom);
 analyze area_part;
 
-create table moment (calculated_at timestamptz);
+create table moment (calculated_at timestamptz, osm_timestamp timestamptz);
 create table kerb_point (
     id bigint,
     way_id bigint,
@@ -90,7 +90,9 @@ create table segment_point (
     capacity_source text,
     access_type text,
     management text,
-    is_restricted boolean,
+    parking_rule text,
+    restrictions text[],
+    restrictions_temporary text[],
     position text,
     orientation text,
     geom geometry
@@ -109,7 +111,13 @@ create table open_cell (x integer, y integer, geom geometry);
 -- berechnet werden. Danach wird `core` nicht mehr gelesen.
 with moment_copy as (
     insert into moment
-    select statement_timestamp()
+    select
+        statement_timestamp(),
+        (
+            select p.value::timestamptz
+            from osm.osm2pgsql_properties as p
+            where p.property = 'current_timestamp'
+        )
 ),
 
 kerb_copy as (
@@ -134,7 +142,9 @@ segment_copy as (
         capacity_source,
         access_type,
         management,
-        restrictions != '{}',
+        core.parking_rule(management, restrictions),
+        restrictions,
+        restrictions_temporary,
         position,
         orientation,
         st_centroid(geom)
@@ -249,7 +259,11 @@ kerb as (
     select
         area_id,
         sum(length_m) / 1000 as kerb_km,
-        sum(length_m) filter (where status != 'unknown') / 1000 as kerb_recorded_km
+        sum(length_m) filter (where status != 'unknown') / 1000 as kerb_recorded_km,
+        sum(length_m) filter (where status = 'parking') / 1000 as parking_km,
+        sum(length_m) filter (where status = 'no_parking') / 1000 as no_parking_km,
+        sum(length_m) filter (where status = 'separate') / 1000 as separate_km,
+        sum(length_m) filter (where status = 'unknown') / 1000 as unknown_km
     from area_kerb
     group by area_id
 ),
@@ -323,7 +337,28 @@ space as (
         sum(a.total) filter (where s.management = 'mixed') as mixed,
         sum(a.total) filter (where s.management = 'residents') as residents,
         sum(a.total) filter (where s.management = 'unknown') as management_unknown,
-        sum(a.total) filter (where s.is_restricted) as restricted,
+        sum(a.total) filter (where s.restrictions != '{}') as restricted,
+        sum(a.total) filter (
+            where s.restrictions = '{}' and s.restrictions_temporary != '{}'
+        ) as restricted_temporary,
+        sum(a.total) filter (
+            where s.restrictions && array['disabled', 'disabled_private']
+        ) as disabled,
+        sum(a.total) filter (where 'disabled_private' = any(s.restrictions)) as disabled_private,
+        sum(a.total) filter (where 'loading' = any(s.restrictions)) as loading,
+        sum(a.total) filter (
+            where 'loading' = any(s.restrictions_temporary) and 'loading' != all(s.restrictions)
+        ) as loading_temporary,
+        sum(a.total) filter (where 'charging' = any(s.restrictions)) as charging,
+        sum(a.total) filter (where 'car_sharing' = any(s.restrictions)) as car_sharing,
+        sum(a.total) filter (where s.parking_rule = 'free') as rule_free,
+        sum(a.total) filter (where s.parking_rule = 'paid') as rule_paid,
+        sum(a.total) filter (where s.parking_rule = 'mixed') as rule_mixed,
+        sum(a.total) filter (where s.parking_rule = 'residents') as rule_residents,
+        sum(a.total) filter (where s.parking_rule = 'reserved') as rule_reserved,
+        sum(a.total) filter (where s.parking_rule = 'unknown') as rule_unknown,
+        -- Rechteck je Stellplatz: Abstand der Fahrzeuge mal Breite des Streifens
+        sum(a.total * v.spacing_m * w.width_m) as area_m2,
         sum(a.total) filter (where s.position in ('on_kerb', 'half_on_kerb')) as on_kerb,
         sum(a.total) filter (where s.position = 'lane') as position_lane,
         sum(a.total) filter (where s.position = 'street_side') as position_street_side,
@@ -341,6 +376,8 @@ space as (
         sum(a.total) filter (where s.orientation is null) as orientation_unknown
     from area_space as a
     inner join segment_point as s on a.segment_id = s.id
+    left join param_vehicle as v on s.orientation = v.orientation
+    left join param_strip_width as w on s.orientation = w.orientation
     group by a.area_id
 ),
 
@@ -402,6 +439,28 @@ select
     coalesce(lot.estimated, 0) as lot_capacity_estimated,
     coalesce(open_total.total, 0) as open_cells,
     moment.calculated_at,
+    coalesce(
+        kerb.kerb_recorded_km / nullif(kerb.kerb_km, 0) >= param.statistics_min_coverage, false
+    ) as is_comparable,
+    coalesce(round(kerb.parking_km::numeric, 3), 0) as kerb_parking_km,
+    coalesce(round(kerb.no_parking_km::numeric, 3), 0) as kerb_no_parking_km,
+    coalesce(round(kerb.separate_km::numeric, 3), 0) as kerb_separate_km,
+    coalesce(round(kerb.unknown_km::numeric, 3), 0) as kerb_unknown_km,
+    coalesce(space.disabled, 0) as capacity_disabled,
+    coalesce(space.disabled_private, 0) as capacity_disabled_private,
+    coalesce(space.loading, 0) as capacity_loading,
+    coalesce(space.charging, 0) as capacity_charging,
+    coalesce(space.car_sharing, 0) as capacity_car_sharing,
+    coalesce(space.restricted_temporary, 0) as capacity_restricted_temporary,
+    coalesce(space.loading_temporary, 0) as capacity_loading_temporary,
+    coalesce(round(space.area_m2::numeric), 0) as capacity_area_m2,
+    moment.osm_timestamp,
+    coalesce(space.rule_free, 0) as capacity_rule_free,
+    coalesce(space.rule_paid, 0) as capacity_rule_paid,
+    coalesce(space.rule_mixed, 0) as capacity_rule_mixed,
+    coalesce(space.rule_residents, 0) as capacity_rule_residents,
+    coalesce(space.rule_reserved, 0) as capacity_rule_reserved,
+    coalesce(space.rule_unknown, 0) as capacity_rule_unknown,
     coalesce(road_total.total_km, 0) as road_km,
     coalesce(road.lane_km, 0) as road_lane_km,
     coalesce(road.street_side_km, 0) as road_street_side_km,
@@ -411,6 +470,7 @@ select
     st_multi(place.geom) as geom
 from place
 cross join moment
+cross join param
 left join kerb on place.area_id = kerb.area_id
 left join road on place.area_id = road.area_id
 left join road_total on place.area_id = road_total.area_id

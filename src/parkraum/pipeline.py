@@ -10,6 +10,7 @@ from time import perf_counter
 
 import psycopg
 
+from parkraum import tile_version
 from parkraum.config import Parameters
 from parkraum.database import (
     LOCK_RESULT,
@@ -32,6 +33,7 @@ STREETS = "street.sql"
 STAMP = "stamp.sql"
 
 Cells = list[tuple[int, int]]
+Tile = tuple[int, int, int]  # Zoom, x, y
 
 
 @dataclass
@@ -42,11 +44,13 @@ class Result:
     stages: dict[str, float] = field(default_factory=dict)
     failures: dict[tuple[int, int], str] = field(default_factory=dict)
     run_id: int | None = None
+    tiles: set[Tile] = field(default_factory=set)  # geänderte Kacheln der Karte
 
     def add(self, other: "Result") -> None:
         """Zählt ein Teilergebnis hinzu."""
         self.cells += other.cells
         self.failures.update(other.failures)
+        self.tiles |= other.tiles
         for stage, seconds in other.stages.items():
             self.add_time(stage, seconds)
 
@@ -69,7 +73,9 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
     Jeder Stapel Kacheln ist eine Transaktion. Scheitert eine Kachel, bleibt dort
     das alte Ergebnis stehen, und die übrigen laufen weiter.
     """
-    setup(conn, renew_result=True)
+    if setup(conn, renew_result=True):
+        tile_version.renew()
+    tile_version.prepare()
     busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
     with lock(conn, LOCK_RESULT, busy, shared=True):
         require_raw_data(conn)
@@ -125,6 +131,7 @@ def refresh_statistics(conn: Connection, parameters: Parameters) -> None:
             _load_parameters(conn, parameters, srid=0)
             execute(conn, SQL_DIR / STATISTICS)
             execute(conn, SQL_DIR / STREETS)
+        tile_version.mark_statistics()
         conn.execute("discard temp")
 
 
@@ -138,6 +145,8 @@ def _run_jobs(
             while cells := _next_cells(conn):
                 done = _process_cells(conn, parameters, cells)
                 with guard:
+                    tile_version.mark(done.tiles)
+                    done.tiles.clear()
                     result.add(done)
                     report(result)
 
@@ -221,6 +230,9 @@ def _compute(conn: Connection, parameters: Parameters, srid: int, result: Result
     _check(conn)
     execute(conn, SQL_DIR / "publish.sql")
     result.add_time("publish", perf_counter() - started)
+    started = perf_counter()
+    result.tiles.update(execute(conn, SQL_DIR / "changed_tiles.sql").fetchall())
+    result.add_time("changed_tiles", perf_counter() - started)
     row = conn.execute("select count(*) from cell").fetchone()
     result.cells = row[0] if row else 0
 

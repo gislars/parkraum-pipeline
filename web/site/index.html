@@ -33,6 +33,13 @@
     <h2 id="total-title">Stellplätze im Kartenausschnitt</h2>
     <p id="total" aria-live="polite">–</p>
     <p id="note" class="muted"></p>
+    <p class="links">
+      <button id="draw" type="button">Eigene Fläche zeichnen</button>
+      <button id="draw-finish" type="button" hidden>Fertig</button>
+      <button id="draw-undo" type="button" hidden>Letzten Punkt entfernen</button>
+      <button id="draw-remove" type="button" hidden>Fläche entfernen</button>
+    </p>
+    <p id="draw-hint" class="muted" role="status" hidden></p>
     <label class="field">Aufteilen nach
       <select id="theme"></select>
     </label>
@@ -57,6 +64,7 @@
 
   <section>
     <h2>Regionen herunterladen</h2>
+    <p class="muted">Bei Nutzung und Weitergabe bitte nennen: „© OpenStreetMap-Mitwirkende, ODbL“.</p>
     <ul id="regions"><li>Wird geladen …</li></ul>
   </section>
 

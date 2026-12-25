@@ -12,6 +12,7 @@
 | Einzeln erfasste Stellplätze direkt an der Straße (#2) | neu ([ADR 0016](adr/0016-einzelne-stellplaetze.md)) |
 | Versetztes Parken in schmalen Straßen (#21) | neu ([ADR 0017](adr/0017-versetztes-parken.md)) |
 | Fußgängerzonen ohne Parktags (#101) | neu ([ADR 0018](adr/0018-fussgaengerzonen.md)) |
+| Ladesäulen neben dem Parkstreifen | neu, Plätze gelten als zum Laden reserviert ([ADR 0022](adr/0022-ladesaeulen.md)) |
 | Carsharing (#98) | Plätze übernommen, Meldung für Stationen neu ([ADR 0019](adr/0019-carsharing.md)) |
 | Haltestellen (Bus, Tram) | übernommen, neu umgesetzt ([ADR 0011](adr/0011-haltestellen.md)) |
 | Hindernisse, Rampen, Fahrradständer, Sperrflächen | übernommen, neu umgesetzt ([ADR 0012](adr/0012-hindernisse.md)) |

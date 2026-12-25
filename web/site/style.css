@@ -22,6 +22,10 @@ button { padding: 0; font: inherit; color: var(--link); background: none; border
 #hits .muted { cursor: default; }
 #total { margin: 0; font-size: 2.2rem; font-weight: 700; line-height: 1.15; }
 #note { margin: .15rem 0 .8rem; font-size: .9rem; }
+#draw-hint { margin: .4rem 0 0; font-size: .9rem; }
+#note + .links { margin: 0 0 .8rem; }
+.handle .maplibregl-canvas { cursor: move !important; }
+.drawing .maplibregl-canvas { cursor: crosshair !important; }
 .field { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .6rem; }
 #classes { margin-top: .6rem; }
 #classes label { display: grid; grid-template-columns: auto 1fr auto; gap: 0 .5rem; align-items: center; cursor: pointer; }
@@ -74,19 +78,22 @@ th button { font-weight: 700; color: inherit; text-align: inherit; }
 th[aria-sort="ascending"] button::after { content: " ↑"; }
 th[aria-sort="descending"] button::after { content: " ↓"; }
 .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+thead th { vertical-align: bottom; }
+th.number { white-space: normal; }
 td small { display: block; color: var(--muted); }
 
 /* Statistik einer Region */
-#tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; margin: 1.4rem 0 0; }
+#tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin: 1.4rem 0 0; }
 #tiles div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 #tiles dt { color: var(--muted); }
+#tiles small { display: block; margin-top: .2rem; }
 #tiles dd { margin: 0; font-size: 1.7rem; font-weight: 700; line-height: 1.2; }
-#shares { display: flex; gap: 2px; height: 1.4rem; }
-#shares i { flex-basis: 0; min-width: 2px; }
-#shares i:first-child { border-radius: 4px 0 0 4px; }
-#shares i:last-child { border-radius: 0 4px 4px 0; }
-#legend, #scale { display: flex; flex-wrap: wrap; gap: .1rem 1.2rem; margin-top: .4rem; }
-#legend i, #scale i { display: inline-block; width: .9rem; height: .9rem; margin-right: .4rem; border-radius: 2px; vertical-align: -.1rem; }
+.shares { display: flex; gap: 2px; height: 1.4rem; }
+.shares i { flex-basis: 0; min-width: 2px; }
+.shares i:first-child { border-radius: 4px 0 0 4px; }
+.shares i:last-child { border-radius: 0 4px 4px 0; }
+.key, #scale { display: flex; flex-wrap: wrap; gap: .1rem 1.2rem; margin-top: .4rem; }
+.key i, #scale i { display: inline-block; width: .9rem; height: .9rem; margin-right: .4rem; border-radius: 2px; vertical-align: -.1rem; }
 .controls { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; }
 .controls select { width: auto; }
 #areas #map { margin: .8rem 0 .4rem; }

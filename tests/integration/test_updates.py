@@ -55,6 +55,8 @@ def build_town(osm, rng):
         add_space(osm, 400, row * 300 + rng.choice([-5, 5]), disabled="designated")
         add_space(osm, 150, row * 300 + 6, capacity="2")
         osm.node((450, row * 300 + 6), amenity="car_sharing")
+        for x in (330, 745, 1210):  # auch an der Grenze zweier Ways und mit Parkfläche
+            add_station(osm, x, row * 300 + rng.choice([-6, 6]))
         osm.node((1050, row * 300), highway="crossing", crossing="marked")
         osm.node((300, row * 300), highway="bus_stop")
         add_platform(osm, 290, row * 300 + rng.choice([-8, 8]))
@@ -81,6 +83,10 @@ def add_space(osm, x, y, **tags):
 
 def add_platform(osm, x, y):
     return osm.way((x, y), (x + 20, y), highway="footway", public_transport="platform")
+
+
+def add_station(osm, x, y, **tags):
+    osm.node((x, y), amenity="charging_station", **{"capacity": "2", **tags})
 
 
 def add_tree(osm, x, y):
@@ -116,6 +122,10 @@ def edit_town(osm, rng, streets, areas):
     osm.node((x + 80, y + 6), amenity="car_sharing")
     if rng.random() < 0.5:
         add_space(osm, x + 85, y + 6, access="no", car_sharing="designated")
+    add_station(osm, x + 100, y + rng.choice([-6, 6]), capacity="3")
+    add_station(osm, x + 106, y + rng.choice([-6, 6]))
+    if rng.random() < 0.5:
+        add_space(osm, x + 95, y + 6, restriction="charging_only")
     add_lot(osm, x + 20, y - rng.choice([2, 20]), 70, 20)
     add_lot(osm, x + 30, y - 15, 2.5, 5, amenity="parking_space")
     osm.node((x + 30, y + 60), amenity="parking_entrance")
@@ -224,6 +234,29 @@ def test_follow_continues_after_errors(run, osm, command, monkeypatch, diff_serv
     pauses.clear()
     output = command("follow", "--server", diff_server.url)[1]
     assert "Fehler" not in output
+
+
+def test_follow_writes_downloads_in_every_run(run, osm, command, monkeypatch, diff_server):
+    """Bei gleichem Takt darf die Dauer des Schreibens keinen Lauf auslassen."""
+    osm.way((0, 0), (100, 0), parking__both="lane")
+    run()
+    sleep = cli.time.sleep
+    pauses, written = [], []
+
+    def pause(seconds):
+        pauses.append(seconds)
+        if len(pauses) == 3:
+            raise SystemExit(0)
+        sleep(seconds)
+
+    def write(*_):
+        written.append(len(pauses))
+        sleep(0.5)
+
+    monkeypatch.setattr(cli.time, "sleep", pause)
+    monkeypatch.setattr(cli, "_write_downloads", write)
+    command("follow", "--server", diff_server.url, "--interval", 1, "--downloads-every", 1 / 3600)
+    assert written == [0, 1, 2]
 
 
 def test_update_needs_an_import(conn, command):

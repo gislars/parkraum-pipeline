@@ -49,8 +49,20 @@ for path in / /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /re
     head=$(curl -fsS -m 30 -D - -o /dev/null "http://localhost:$WEB_PORT$path") || { echo "Scheitert: $path"; exit 1; }
     test "$(grep -ci '^access-control-allow-origin: \*' <<< "$head")" = 1 || { echo "CORS falsch: $path"; exit 1; }
 done
+# Gespeicherte Kacheln gelten, bis sich ihre Daten ändern. Neue Kennzahlen betreffen nur deren Kacheln.
+tile_url() { echo "http://localhost:$WEB_PORT/tiles/$1/$tile"; }
+tile_status() { curl -sS -o /dev/null -w '%{http_code}' -H "If-None-Match: $2" "$(tile_url "$1")"; }
+# Ohne die Stunde am Ende, die unabhängig von den Daten wechselt
+tile_tag() { curl -fsS -D - -o /dev/null "$(tile_url "$1")" | tr -d '\r' | sed -n 's/^etag: //Ip'; }
+tile_version() { tile_tag "$1" | sed 's/\.[0-9]*"$//'; }
+tag=$(tile_tag api.segment)
+test -n "$tag" && test "$(tile_status api.segment "$tag")" = 304 || { echo "Kachel wird unverändert erneut geschickt"; exit 1; }
+segments=$(tile_version api.segment) statistics=$(tile_version api.statistics)
+make statistics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
+test "$(tile_version api.segment)" = "$segments" || { echo "Unveränderte Kacheln werden verworfen"; exit 1; }
+test "$(tile_version api.statistics)" != "$statistics" || { echo "Nach neuen Kennzahlen kommen alte Kacheln"; exit 1; }
 # Fremde Tabellen dürfen nicht erreichbar sein.
-for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial; do
+for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial /export/.tile-version/; do
     if curl -fsS -o /dev/null "http://localhost:$WEB_PORT$path" 2> /dev/null; then echo "Offen: $path"; exit 1; fi
 done
 echo "Anleitung funktioniert."

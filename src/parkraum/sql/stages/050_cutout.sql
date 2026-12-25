@@ -48,7 +48,12 @@ select
     'parking_area',
     st_buffer(ak.geom, 0.5, 'endcap=flat')
 from area_kerb as ak
-inner join strip as s on ak.kerb_line_id = s.kerb_line_id and s.area_key is null;
+inner join strip as s on ak.kerb_line_id = s.kerb_line_id and s.area_key is null
+left join charging_place as own on s.id = own.strip_id
+left join charging_place as other on ak.area_key = other.area_key
+where
+    -- Plätze an einer Ladesäule weichen erfassten Flächen, untereinander gilt die kleinere Nummer.
+    own.strip_id is null or other.strip_id is null or other.strip_id < own.strip_id;
 
 -- Querungen und Ampeln: Radius um den nächsten Punkt am Bordstein.
 with hit as (

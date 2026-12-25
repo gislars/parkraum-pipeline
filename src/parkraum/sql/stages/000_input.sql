@@ -315,6 +315,72 @@ where
     )
 order by r.way_id;
 
+-- Ladesäulen an den berechneten Straßen, zu denen kein Ladeplatz erfasst ist.
+create table input_charging as
+with station as (
+    select distinct on (c.node_id)
+        c.node_id,
+        c.capacity,
+        c.geom,
+        meta.web_meters(p.charging_reach_m, c.geom) as reach
+    from input_road as i
+    cross join param as p
+    inner join osm.charging_station as c
+        on st_dwithin(c.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+    where i.is_computed
+    order by c.node_id
+)
+
+select
+    s.node_id,
+    s.capacity,
+    s.geom
+from station as s
+where
+    not exists (
+        select 1 from osm.parking_area as a
+        where
+            st_dwithin(a.geom, s.geom, s.reach)
+            and 'charging' = any(a.restrictions || a.restrictions_temporary)
+    )
+    and not exists (
+        -- Auf einem Parkplatz abseits der Straße gehört die Säule dorthin.
+        select 1 from osm.parking_lot as l
+        where
+            st_dwithin(l.geom, s.geom, s.reach)
+            and (
+                'charging' = any(l.restrictions || l.restrictions_temporary)
+                or st_intersects(l.geom, s.geom)
+            )
+    )
+    and not exists (
+        select 1 from osm.road as r
+        inner join osm.parking_side as ps on r.way_id = ps.way_id
+        where
+            st_dwithin(r.geom, s.geom, s.reach)
+            and 'charging' = any(ps.restrictions || ps.restrictions_temporary)
+    );
+
+-- Alle Straßen, an denen die Säulen liegen könnten.
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from input_charging as c
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, c.geom, meta.web_meters(p.context_m, c.geom))
+where
+    not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
 -- Straßen, die mit den bisherigen eine Kreuzung bilden. `offset 0` gibt die Reihenfolge vor: von
 -- den bekannten Straßen über den Index. Sonst liest PostgreSQL hier den ganzen Bestand.
 insert into input_road

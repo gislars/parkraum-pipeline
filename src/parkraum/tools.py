@@ -1,11 +1,13 @@
 """Aufrufe der externen Programme osm2pgsql, osm2pgsql-replication und ogr2ogr."""
 
+import csv
 import json
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from parkraum.database import (
     LOCK_RAW_DATA,
@@ -36,6 +38,19 @@ EXPORT_LAYERS = (
 EXPORT_DRIVERS = {"gpkg": "GPKG", "geojson": "GeoJSON"}
 # Die Statistik gibt es immer auch ohne Geometrie für die Tabellenkalkulation.
 TABLE_DRIVERS = {"csv": "CSV", "xlsx": "XLSX"}
+
+# Quellenangabe in allen Exporten
+ATTRIBUTION = "© OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright"
+DATA_LICENSE = "Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/"
+SOURCE_NOTE = "QUELLE.txt"
+
+# Steht in den Tabellen vor den Spalten, deren Beschreibung aus `core.sql` kommt.
+TABLE_HINTS = (
+    "Gebiete überlappen sich, zum Beispiel Stadt, Bezirk und Ortsteil:"
+    " nur innerhalb einer Ebene summieren (admin_level).",
+    "Zahlen nie ohne coverage_percent weitergeben: Wo wenig erfasst ist, sind auch sie zu klein.",
+    "Stellplätze sind meist geschätzt, siehe capacity_estimated und lot_capacity_estimated.",
+)
 
 # Dateien der alten Schnittstelle (ADR 0021)
 OLD_TABLES = ("parking_lanes", "parking_spaces", "parking_segments")
@@ -159,27 +174,23 @@ def export(
         statistics_condition = f" where '{region}' = any(t.regions)"
         target = target / region
     target.mkdir(parents=True, exist_ok=True)
-    written = []
+    source = _source(conn)
+    columns = _statistics_columns(conn)
+    written = [_write_note(target, source, columns)]
     for layer in EXPORT_LAYERS:
         if layer == "statistics":
             where = statistics_condition
         else:
             where = _inside(f"api.{layer}", region) if region else ""
         query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
-        written.append(_write(target, layer, file_format, EXPORT_DRIVERS[file_format], query))
-    columns = ", ".join(
-        f"t.{name}"
-        for (name,) in conn.execute(
-            "select column_name from information_schema.columns where table_schema = 'api'"
-            " and table_name = 'statistics' and column_name != 'geom' order by ordinal_position"
-        )
-    )
+        written.append(_write(target / f"{layer}.{file_format}", query, source))
+    names = ", ".join(f"t.{name}" for name in columns)
     query = (
-        f"select {columns} from api.statistics as t{statistics_condition}"  # noqa: S608
+        f"select {names} from api.statistics as t{statistics_condition}"  # noqa: S608
         " order by length(t.admin_level) nulls first, t.admin_level, t.name"
     )
-    for extension, driver in TABLE_DRIVERS.items():
-        written.append(_write(target, "statistics", extension, driver, query))
+    for extension in TABLE_DRIVERS:
+        written.append(_write(target / f"statistics.{extension}", query, source, columns))
     return written
 
 
@@ -221,10 +232,11 @@ def _write_region(target: Path, region: str) -> list[Path]:
     with connect() as conn:
         written = export(conn, target, "gpkg", region)
         row = conn.execute(_REGION_SUMMARY, {"region": region}).fetchone()
+        source = _source(conn)
     for table in OLD_TABLES:
         where = _inside(f"processing.{table}", region)
         query = f"select t.* from processing.{table} as t{where}"  # noqa: S608
-        written.append(_write(folder, f"{table}_{region}", "gpkg", "GPKG", query))
+        written.append(_write(folder / f"{table}_{region}.gpkg", query, source))
     summary = json.dumps(row[0] if row else None, ensure_ascii=False)
     # Zwei Namen für dieselbe Datei, wie auf dem alten Server.
     for name in (f"summary_{region}", f"region_{region}"):
@@ -245,6 +257,77 @@ def _inside(view: str, region: str) -> str:
     )
 
 
+def _source(conn: Connection) -> dict[str, str]:
+    """Herkunft, Lizenz und Stand der Daten."""
+    row = conn.execute(
+        "select value from osm.osm2pgsql_properties where property = 'current_timestamp'"
+    ).fetchone()
+    source = {"Quelle": ATTRIBUTION, "Lizenz": DATA_LICENSE}
+    if row and row[0]:
+        source["Datenstand"] = row[0]
+    return source
+
+
+def _statistics_columns(conn: Connection) -> dict[str, str]:
+    """Spalten der Statistik ohne Geometrie, mit ihrer Beschreibung."""
+    return dict(
+        conn.execute(
+            "select attname, coalesce(col_description(attrelid, attnum), '') from pg_attribute"
+            " where attrelid = 'api.statistics'::regclass and attnum > 0 and not attisdropped"
+            " and attname != 'geom' order by attnum"
+        ).fetchall()
+    )
+
+
+def _write_note(target: Path, source: dict[str, str], columns: dict[str, str]) -> Path:
+    """Angaben zum Mitgeben, vor allem für CSV: Dort hätten sie keinen Platz."""
+    lines = [f"{name}: {value}" for name, value in source.items()]
+    text = (
+        "Parkraum-Daten, berechnet aus OpenStreetMap\n\n" + "\n".join(lines) + "\n\n"
+        "Wer die Daten nutzt oder weitergibt, muss Quelle und Lizenz nennen, zum Beispiel so:\n"
+        "Daten: © OpenStreetMap-Mitwirkende, ODbL\n"
+        "Wer eine veränderte Datenbank veröffentlicht, muss sie unter derselben Lizenz anbieten.\n"
+        "\nZur Statistik (statistics.csv und statistics.xlsx):\n"
+        + "".join(f"- {hint}\n" for hint in TABLE_HINTS)
+        + "\n"
+        + "".join(f"{name}: {meaning}\n" for name, meaning in columns.items())
+    )
+    return _replace(target / SOURCE_NOTE, text)
+
+
+def _source_options(driver: str, source: dict[str, str]) -> list[str]:
+    """Quellenangabe in der Form, die das Dateiformat vorsieht."""
+    text = ". ".join(f"{name}: {value}" for name, value in source.items())
+    if driver == "GPKG":
+        entries = [f"{name.upper()}={value}" for name, value in source.items()]
+        return [
+            "-lco",
+            f"DESCRIPTION={text}",
+            *(part for entry in entries for part in ("-mo", entry)),
+        ]
+    if driver == "GeoJSON":
+        members = {"attribution": source["Quelle"], "license": source["Lizenz"]}
+        if "Datenstand" in source:
+            members["timestamp_osm"] = source["Datenstand"]
+        return ["-lco", f"FOREIGN_MEMBERS_COLLECTION={json.dumps(members, ensure_ascii=False)}"]
+    return []
+
+
+def _add_sheets(path: Path, source: dict[str, str], columns: dict[str, str]) -> None:
+    """Weitere Tabellenblätter: was die Spalten bedeuten und woher die Daten kommen."""
+    hints = [("Hinweis", hint) for hint in TABLE_HINTS]
+    sheets = {
+        "Erläuterung": [("Spalte", "Bedeutung"), *hints, *columns.items()],
+        "Quelle": [("Angabe", "Wert"), *source.items()],
+    }
+    with TemporaryDirectory() as folder:
+        table = Path(folder) / "sheet.csv"
+        for name, rows in sheets.items():
+            with table.open("w", encoding="utf-8", newline="") as file:
+                csv.writer(file).writerows(rows)
+            _run(["ogr2ogr", "-f", "XLSX", "-update", str(path), str(table), "-nln", name])
+
+
 def _replace(path: Path, content: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(f".{path.name}.partial")
@@ -253,13 +336,18 @@ def _replace(path: Path, content: str) -> Path:
     return path
 
 
-def _write(target: Path, layer: str, extension: str, driver: str, query: str) -> Path:
+def _write(
+    path: Path, query: str, source: dict[str, str], columns: dict[str, str] | None = None
+) -> Path:
     """Schreibt erst vollständig und ersetzt dann: keine halben Dateien."""
-    path = target / f"{layer}.{extension}"
-    partial = target / f".{layer}.partial.{extension}"
+    driver = {**EXPORT_DRIVERS, **TABLE_DRIVERS}[path.suffix[1:]]
+    partial = path.with_name(f".{path.stem}.partial{path.suffix}")
     partial.unlink(missing_ok=True)
-    source = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
-    _run(["ogr2ogr", "-f", driver, str(partial), source, "-sql", query, "-nln", layer])
+    database = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
+    options = ["-sql", query, "-nln", path.stem, *_source_options(driver, source)]
+    _run(["ogr2ogr", "-f", driver, str(partial), database, *options])
+    if driver == "XLSX":
+        _add_sheets(partial, source, columns or {})
     partial.replace(path)
     return path
 

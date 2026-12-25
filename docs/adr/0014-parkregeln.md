@@ -15,6 +15,9 @@ Pipeline kannte keine zeitweisen Regeln, und `free` fehlte, sobald `access` nich
   Lücken in OSM nicht zu erkennen.
 - **Einschränkungen** sind Listen mit den Werten aus #80. Zeitweise geltende stehen in einer eigenen Spalte.
   Die Zeiten selbst werden nicht ausgewertet.
+- **Reservierte Plätze** sind in `management` nicht erkennbar: Ein Ladeplatz mit `fee=no` ist dort `free`.
+  `parking_rule` in `api.segment` fasst beides zusammen und nennt sie `reserved`. Karte und Statistikseite nutzen
+  diese Spalte.
 - **Zugang** ist genau ein Wert nach #86. `access=private` ohne nähere Angabe heißt `private`, nicht Bewohner.
 - **`access=no` mit Freigabe** für Pkw, Behinderte oder Carsharing ist kein Parkverbot. Freigaben nur für
   Busse, Lkw oder Taxis bleiben eines.

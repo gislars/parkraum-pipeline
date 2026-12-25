@@ -14,7 +14,8 @@ Spalten gebunden sein.
   Text. Er ruft zehn `buffer_*`-Layer in einer Anfrage ab, fehlt einer, scheitern alle.
 - **Fertige Dienste:** pg_tileserv für Kacheln wie bisher, pg_featureserv für die API nach dem Standard OGC API
   Features. QGIS kann beide direkt einbinden. Beide lesen mit einer Rolle, die nur diese Schemas sieht.
-- **nginx davor** fasst alles unter einer Adresse zusammen und speichert Kacheln 10 Minuten zwischen.
+- **nginx davor** fasst alles unter einer Adresse zusammen und speichert Kacheln zwischen, bis sich
+  ihre Daten ändern ([ADR 0023](0023-kachelspeicher.md)).
 - **Eigene Startseite** ohne Build-Schritt, MapLibre liegt mit Prüfsumme im Image. Sie nutzt nur `api` und die
   Downloads, zeigt also zugleich, was damit geht.
 

@@ -9,7 +9,7 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
 
 **Beim Aktualisieren:** Die OSM-Datei muss neu importiert werden (`make import`), danach `make process`.
-Regionen bleiben erhalten.
+Wegen des Wechsels auf PostgreSQL 19 müssen die Regionen dabei einmalig neu angelegt werden.
 
 ### Hinzugefügt
 - Parkstreifen, Kapazität und Stellplätze entlang der Straße, mit freigehaltenen Kreuzungen, Zufahrten,
@@ -39,15 +39,45 @@ Regionen bleiben erhalten.
   geparkt wird, lässt sich drehen und wieder einnorden, zeigt den eigenen Standort und führt zum Bearbeiten nach
   OpenStreetMap. Eine Übersicht zeigt alle Regionen, je Region gibt es eine Statistik mit Bezirken und
   Stadtteilen. Die alten Adressen von vts.mapwebbing.eu funktionieren dort weiter ([ADR 0021](docs/adr/0021-webserver.md)).
+- Alle exportierten Dateien nennen Quelle, Lizenz und Datenstand: GeoPackage und GeoJSON in den Metadaten, Excel auf
+  einem eigenen Blatt „Quelle“. Für CSV liegt eine `QUELLE.txt` daneben.
+- In der Karte lassen sich Stellplätze in einer selbst gezeichneten Fläche zählen. Am Rand zählen nur die Stellplätze
+  innerhalb. Die Eckpunkte lassen sich danach verschieben, ergänzen und entfernen. Der Link zur Ansicht enthält die
+  Fläche. Wie viele Stellplätze längs, schräg und quer liegen, steht bei jeder Zählung dabei.
+- Ein [Methodikbericht](docs/methodik.md) erklärt für Nutzer der Daten, wie die Zahlen entstehen und wie genau sie sind.
 - `api.cutout` enthält die Flächen, die aus den Parkstreifen ausgestanzt werden, mit ihrem Grund. Die Karte zeigt
   sie als eigene Ebene, nach Grund eingefärbt.
 - `api.statistics` teilt die Stellplätze auch nach Lage (`capacity_position_*`) und Ausrichtung
   (`capacity_orientation_*`) auf, die Karte zeigt beides je Gebiet.
+- Statistikseite und Karte nennen, wie viele Stellplätze geschätzt und wie viele öffentlich zugänglich sind. Neu ist
+  „Stellplätze je km erfasster Straßenseite“ zum Vergleich von Gebieten. Der Anteil erfasster Straßenseiten hat
+  überall eine Nachkommastelle, auch bei `make statistics`: 99,6 % erscheint nicht mehr als 100 %. Ein neuer Import
+  ist nicht nötig.
+- `api.statistics` hat die neue Spalte `is_comparable`: ab 75 % erfassten Straßenseiten gilt ein Gebiet als
+  vergleichbar, einstellbar mit `statistics_min_coverage`. Die Karte der Statistikseite zeichnet andere Gebiete grau.
+  Beim nächsten `process` wird einmalig alles neu berechnet, ein neuer Import ist nicht nötig.
+- Neue Kennzahlen in `api.statistics` und auf der Statistikseite: Straßenseiten nach Status (`kerb_*_km`),
+  Behindertenparkplätze, Ladezonen, Plätze zum Laden und für Carsharing, zeitweise eingeschränkte Plätze
+  (`capacity_restricted_temporary`), die geschätzte Fläche der Stellplätze (`capacity_area_m2`) und der Stand der
+  OSM-Daten (`osm_timestamp`). Auch dafür ist kein neuer Import nötig.
+- Reservierte Plätze, etwa zum Laden, für Behinderte oder Lieferverkehr, gelten in Karte und Statistikseite nicht mehr
+  als kostenlos, sondern bilden eine eigene Klasse. Dafür gibt es `parking_rule` in `api.segment` und
+  `capacity_rule_*` in `api.statistics`, `management` bleibt unverändert. Ein Klick auf einen Parkstreifen nennt jetzt
+  auch die Einschränkungen. Ein neuer Import ist nicht nötig.
+- Ladesäulen am Straßenrand reservieren die Plätze neben sich, wenn in OSM dort keine Ladeplätze erfasst sind. Sie
+  tragen `charging` in `restrictions`, die Säule steht in `node_id`. `api.tag_issue` nennt sie unter
+  `charging_without_space`. Laternen mit Ladepunkt zählen nicht. **Dafür ist ein neuer Import nötig**
+  ([ADR 0022](docs/adr/0022-ladesaeulen.md)).
+- Neue Ergebnisse erscheinen sofort auf der Karte, beim Neuladen oder Verschieben. Bisher blieben alte
+  Kacheln mindestens 10 Minuten in Webserver und Browser. Neu erzeugt werden nur Kacheln, deren Daten sich geändert
+  haben. Dafür das Image des Webservers mit `make serve` neu bauen.
+- `statistics.xlsx` erklärt alle Spalten auf dem Blatt „Erläuterung“ und warnt davor, über mehrere Verwaltungsebenen
+  zu summieren. Für CSV steht dasselbe in `QUELLE.txt`, die Beschreibungen erscheinen auch in der API.
 - Straßensuche: `api.street` verzeichnet alle Straßen je Gebiet, `api.search_street` findet sie auch bei anderer
   Schreibweise und mit Ort. Die Karte sucht damit nach Straßen. Ihre Adresse enthält jetzt auch Auswahl, Filter
   und Ebenen und lässt sich so weitergeben. Beim nächsten `process` wird einmalig alles neu berechnet, ein neuer
   Import ist nicht nötig.
-- `make downloads` schreibt alle Regionen für den Webserver, `make follow` erledigt das einmal am Tag.
+- `make downloads` schreibt alle Regionen für den Webserver, `make follow` erledigt das bei jedem Lauf.
 - `api.parking_area` enthält separat erfasste Parkflächen an der Straße in ihrer Form aus OSM, `api.segment` die
   neue Spalte `lane_width_m`.
 - `parking_space=disabled` und `parking_space=charging` zählen als Einschränkung.
@@ -61,6 +91,17 @@ Regionen bleiben erhalten.
 - `api.tag_issue` meldet Haltestellen, deren Straßenseite unklar ist (`stop_without_side`).
 
 ### Geändert
+- Die Datenbank läuft mit PostgreSQL 19 und PostGIS 3.7 statt 17 und 3.5, die Ergebnisse bleiben gleich.
+  **Sie beginnt leer:** Regionen vorher mit `make region` notieren, danach `make import` ausführen, die Regionen neu
+  anlegen und `make process` starten. Das alte Volume bleibt liegen, bis man es selbst löscht
+  ([ADR 0025](docs/adr/0025-postgresql-19.md)).
+- `make follow` aktualisiert Karte, Statistik und Downloads gemeinsam alle 6 Stunden, bisher Karte alle 5 Minuten und
+  den Rest einmal am Tag. Wer `FOLLOW_INTERVAL` oder `DOWNLOADS_EVERY` in `.env` gesetzt hat, passt sie dort an. Ein
+  neuer Import ist nicht nötig.
+- OSM-Änderungen kommen jetzt einmal am Tag von Geofabrik statt minütlich von openstreetmap.fr. Eine eigene Adresse
+  in `REPLICATION_SERVER` gilt weiter. Der Wechsel geschieht beim nächsten `make update` oder `make follow`, ein
+  neuer Import ist nur nötig, wenn der Bestand älter als etwa drei Monate ist
+  ([ADR 0024](docs/adr/0024-taegliche-aenderungen.md)).
 - Berechnung und Downloads sind schneller. `make downloads ARGS="--jobs 2"` schreibt mehrere Regionen
   gleichzeitig, `make follow` nutzt dafür `FOLLOW_JOBS`. Der nächste Aufruf von `make process` berechnet einmalig
   alles neu, die Ergebnisse ändern sich dadurch nicht. Ein neuer Import ist dafür nicht nötig.

@@ -188,6 +188,12 @@ local car_sharing = osm2pgsql.define_table({
     columns = { geometry("geometry") },
 })
 
+-- Ladesäulen für Autos, als Punkt erfasst (ADR 0022).
+local charging_station = osm2pgsql.define_node_table("charging_station", {
+    { column = "capacity", type = "integer" },
+    geometry("point"),
+}, { schema = SCHEMA })
+
 local function insert_car_sharing(tags, geom)
     if tags.amenity == "car_sharing" and not geom:is_null() then
         car_sharing:insert({ geom = geom })
@@ -255,6 +261,11 @@ function osm2pgsql.process_node(object)
     end
     insert_obstacle(tags, object:as_point())
     insert_car_sharing(tags, object:as_point())
+    local charging = parking.parse_charging(tags)
+    if charging then
+        charging.geom = object:as_point()
+        charging_station:insert(charging)
+    end
     local kind = stop_kind(tags)
     if kind then
         stop:insert({ kind = kind, geom = object:as_point() })

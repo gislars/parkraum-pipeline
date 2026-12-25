@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, attribution, background, base, boundsOf, element, fileLinks, loadRegions, number, regionPage, showTable,
+  $, GERMAN, attribution, background, base, boundsOf, coverage, element, fileLinks, loadRegions, number, regionPage, showTable,
 } from './common.mjs'
 
 const COLUMNS = [
@@ -8,7 +8,7 @@ const COLUMNS = [
   { key: 'capacity', title: 'Stellplätze', numeric: true },
   { key: 'coverage_percent', title: 'erfasst', numeric: true },
   { key: 'density', title: 'je km²', numeric: true },
-  { key: 'calculated_at', title: 'Stand' },
+  { key: 'calculated_at', title: 'Berechnet am' },
   { title: 'Downloads' },
 ]
 
@@ -25,7 +25,7 @@ function row(region) {
     {},
     name,
     cell(number(region.capacity)),
-    cell(`${number(region.coverage_percent)} %`),
+    cell(coverage(region.coverage_percent)),
     cell(number(region.density)),
     element('td', { textContent: known ? new Date(region.calculated_at).toLocaleDateString('de-DE') : '–' }),
     element('td', {}, region.hasFiles ? fileLinks(region.name) : '–'),
