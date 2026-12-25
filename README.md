@@ -128,6 +128,23 @@ Nach einem Fehler kommt der Alarm nach drei gescheiterten Prüfungen in Folge. H
 lösen keinen aus. Ist die Website öffentlich, gehört eine Prüfung ihrer Adresse und ihres Zertifikats von außen dazu
 ([ADR 0026](docs/adr/0026-monitoring.md)).
 
+### Diagramme
+
+`make metrics` startet zusätzlich Prometheus und Grafana, `make unmetrics` beendet sie. Das Dashboard auf
+<http://localhost:3000> zeigt den Verlauf von Anfragen, Antwortzeiten, Fehlern, Datenstand, Datenbank und Server. Vorher
+einmal `make serve` ausführen, damit der Webserver mitzählt. Den Port legt `GRAFANA_PORT` in `.env` fest.
+
+Grafana ist nur auf dem Server selbst erreichbar. Vom eigenen Rechner geht es mit einem SSH-Tunnel, solange dieser Befehl
+läuft:
+
+```bash
+ssh -N -L 3000:localhost:3000 mein-server
+```
+
+Mit `PROMETHEUS_URL=http://prometheus:9090` in `.env` und erneutem `make metrics` meldet der Prüfdienst auch Alarme von
+dort: viele Fehler, wenig Arbeitsspeicher, eine nicht erreichbare öffentliche Adresse oder ein Zertifikat, das bald abläuft
+([ADR 0029](docs/adr/0029-diagramme.md)).
+
 ## Annahmen ändern
 
 Fahrzeugmaße, Straßenbreiten und Abstände stehen in

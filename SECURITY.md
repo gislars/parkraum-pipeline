@@ -22,5 +22,6 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
   `parkraum`.
 - `HEALTHCHECK_URL` wie ein Passwort behandeln: Wer sie kennt, kann „alles in Ordnung“ melden. Der externe Dienst
   erfährt kurze Befunde wie „Downloads: 31 h alt“, aber keine Fehlermeldungen.
+- Grafana (`make metrics`) verlangt keine Anmeldung. Den Port nie nach außen freigeben, sondern einen SSH-Tunnel nutzen.
 - Die Kartenansicht der API lädt OpenLayers von openlayers.org, die Karten laden den Hintergrund von basemap.de.
   Beide Anbieter sehen dadurch die IP-Adressen der Besucher.

@@ -1,8 +1,10 @@
 """Zustandsprüfung mit Datenbank und das Protokoll der Durchgänge von follow."""
 
+import re
+
 import pytest
 
-from parkraum import cli, health
+from parkraum import cli, health, metrics
 from parkraum.database import setup
 from parkraum.health import Level, Settings
 
@@ -112,3 +114,25 @@ def test_monitor_command_starts_watching(command, monkeypatch):
     monkeypatch.setattr(health, "watch", seen.append)
     assert command("monitor")[0] == 0
     assert isinstance(seen[0], Settings)
+
+
+def test_metrics_need_no_import_but_a_database(conn, monkeypatch):
+    text = metrics.collect()
+    assert "parkraum_database_up{} 1.0" in text
+    assert "parkraum_cells{" not in text
+    monkeypatch.setenv("PGPORT", "1")
+    assert "parkraum_database_up{} 0.0" in metrics.collect()
+
+
+def test_metrics_show_data_and_rounds(conn, run, osm, follow, diff_server):
+    osm.way((0, 0), (100, 0), parking__both="lane")
+    run()
+    follow(diff_server.url)
+    conn.execute("update meta.cell set error = 'x', queued_at = null")
+    text = metrics.collect()
+    names = set(re.findall(r"^(parkraum_\w+)\{", text, re.MULTILINE))
+    assert names == {name for name, _, _ in metrics.QUERIES} | {"parkraum_database_up"}
+    assert 'parkraum_run_stage_seconds{stage="publish"}' in text
+    assert 'parkraum_cells{state="waiting"} 0.0' in text
+    assert 'parkraum_cells{state="failed"} 0.0' not in text
+    assert "/tiles/api.segment/15/" in health.targets(Settings())

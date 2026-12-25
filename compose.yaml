@@ -63,6 +63,7 @@ services:
       WEB_URL: http://web:8080
       TILES_URL: http://tiles:7800
       HEALTHCHECK_URL: ${HEALTHCHECK_URL:-}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
     volumes:
       - ./data:/app/data:ro
       - ./output:/app/output
@@ -85,13 +86,85 @@ services:
   # Überwachung mit Meldung nach außen: make monitor
   monitor:
     <<: *pipeline
-    profiles: [monitor]
+    profiles: [monitor, metrics]
     restart: unless-stopped
     init: true
     mem_limit: 256m
     # Muss gerade dann laufen und melden, wenn die Datenbank fehlt.
     depends_on: []
     command: [monitor]
+
+  # Verlauf und Diagramme: make metrics. Alle mit Speichergrenze, damit für die Datenbank genug bleibt.
+  prometheus:
+    logging: *logging
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    profiles: [metrics]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus,
+              --storage.tsdb.retention.time=90d, --storage.tsdb.retention.size=5GB]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+
+  # Ohne Anmeldung, aber nur zum Ansehen und nur auf 127.0.0.1. Das Dashboard liegt im Repository.
+  grafana:
+    logging: *logging
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    profiles: [metrics]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, "/var/lib/grafana:uid=472"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/parkraum.json
+      GF_USERS_DEFAULT_LANGUAGE: de-DE
+      # Nichts nach außen schicken oder nachladen
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    ports:
+      - 127.0.0.1:${GRAFANA_PORT:-3000}:3000
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+
+  node:
+    logging: *logging
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    profiles: [metrics]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    command: [--path.rootfs=/host, --collector.disable-defaults, --collector.cpu, --collector.meminfo,
+              --collector.filesystem]
+    volumes:
+      - /:/host:ro,rslave
+
+  blackbox:
+    logging: *logging
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
+    profiles: [metrics]
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
 
   # Kacheln, API, Downloads und Startseite: make serve
   tiles:
@@ -154,3 +227,4 @@ services:
 
 volumes:
   db19:
+  prometheus:

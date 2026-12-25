@@ -1,0 +1,37 @@
+# Nur, was `parkraum health` nicht selbst sieht. Der Prüfdienst meldet die Texte nach außen (ADR 0029).
+groups:
+  - name: parkraum
+    rules:
+      - alert: WebErrors
+        # Erst ab 20 Anfragen, sonst genügte nachts ein einzelner Fehler.
+        expr: >-
+          sum(increase(parkraum_http_requests_total{status="5xx"}[10m]))
+          / sum(increase(parkraum_http_requests_total[10m])) > 0.02
+          and sum(increase(parkraum_http_requests_total[10m])) > 20
+        for: 5m
+        annotations: {summary: Mehr als 2 % der Anfragen scheitern}
+
+      - alert: PublicAddress
+        expr: probe_success{instance="Öffentliche Adresse"} == 0
+        for: 10m
+        annotations: {summary: Die öffentliche Adresse antwortet nicht}
+
+      - alert: Certificate
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 1h
+        annotations: {summary: Das Zertifikat läuft in weniger als 14 Tagen ab}
+
+      - alert: Memory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 15m
+        annotations: {summary: Weniger als 10 % Arbeitsspeicher verfügbar}
+
+      - alert: Connections
+        expr: parkraum_database_connections / parkraum_database_max_connections > 0.8
+        for: 10m
+        annotations: {summary: Mehr als 80 % der Datenbankverbindungen belegt}
+
+      - alert: Metrics
+        expr: up == 0
+        for: 15m
+        annotations: {summary: "Messwerte fehlen: {{ $labels.job }}"}

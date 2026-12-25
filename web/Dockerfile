@@ -24,6 +24,6 @@ RUN apk upgrade --no-cache \
 COPY --from=modules /usr/lib/nginx/modules/ngx_http_js_module.so /usr/lib/nginx/modules/
 USER 101
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY tiles.js /etc/nginx/js/tiles.js
+COPY tiles.js metrics.js /etc/nginx/js/
 COPY site /srv/site
 COPY --from=maplibre /out /srv/site/maplibre

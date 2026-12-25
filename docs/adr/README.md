@@ -30,3 +30,4 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 25. [PostgreSQL 19 mit eigenem Volume je Hauptversion](0025-postgresql-19.md)
 26. [Ein Prüfdienst, der sich regelmäßig nach außen meldet](0026-monitoring.md)
 27. [Verlauf der Erfassung aus der OSM-Historie](0027-verlauf.md)
+29. [Prometheus und Grafana für den Verlauf](0029-diagramme.md)

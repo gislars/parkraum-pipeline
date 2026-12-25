@@ -51,6 +51,7 @@ def watch(monkeypatch, settings, results):
             raise SystemExit(0)
 
     monkeypatch.setattr(health, "check", lambda _: remaining.pop(0))
+    monkeypatch.setattr(health.metrics, "serve", lambda _: None)
     monkeypatch.setattr(health, "time", SimpleNamespace(sleep=pause))
     with pytest.raises(SystemExit):
         health.watch(settings)
