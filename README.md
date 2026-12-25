@@ -42,7 +42,7 @@ Die Statistik je Region und Verwaltungsgebiet gibt es dort auch als Tabelle (`st
 
 | Adresse | Inhalt |
 |---|---|
-| `/` | Startseite: worum es geht, Wege zu Regionen, Karte und Daten |
+| `/` | Startseite: worum es geht, wie gerechnet wird, Wege zu Regionen, Karte und Daten |
 | `/regionen.html` | Alle Regionen auf einer Karte und als Tabelle |
 | `/region.html?name=berlin` | Statistik einer Region mit Bezirken und Stadtteilen, Downloads |
 | `/karte.html` | Karte mit Suche und Filtern, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf |
@@ -99,6 +99,7 @@ neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neue
 
 ## Dokumentation
 
+- [Konzept](docs/konzept.md): was das Projekt will und wie gerechnet wird, kurz und ohne Vorwissen
 - [Methodik](docs/methodik.md): wie die Stellplätze berechnet werden, verständlich erklärt
 - [Architektur](docs/architektur.md): Ablauf, Schemas, Fehlerverhalten
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe

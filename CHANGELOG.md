@@ -91,10 +91,11 @@ Wegen des Wechsels auf PostgreSQL 19 müssen die Regionen dabei einmalig neu ang
 - `api.tag_issue` meldet Haltestellen, deren Straßenseite unklar ist (`stop_without_side`).
 
 ### Geändert
-- Die Website hat eine Startseite, die Karte liegt jetzt unter `/karte.html`. Alte Links zur Karte leiten dorthin
-  weiter. Jede Seite zeigt nur noch, was man dort braucht, und nennt bei wenig erfassten Regionen deutlich, dass es
-  mehr Stellplätze gibt. Alle übrigen Zahlen stehen weiter in `api.statistics` und `statistics.xlsx`. Dafür das Image
-  des Webservers mit `make serve` neu bauen, ein neuer Import ist nicht nötig.
+- Die Website hat eine Startseite, die auch kurz erklärt, wie gerechnet wird. Die Karte liegt jetzt unter
+  `/karte.html`, alte Links zur Karte leiten dorthin weiter. Jede Seite zeigt nur noch, was man dort braucht, und
+  nennt bei wenig erfassten Regionen deutlich, dass es mehr Stellplätze gibt. Alle übrigen Zahlen stehen weiter in
+  `api.statistics` und `statistics.xlsx`. Dafür das Image des Webservers mit `make serve` neu bauen, ein neuer Import
+  ist nicht nötig.
 - Die Datenbank läuft mit PostgreSQL 19 und PostGIS 3.7 statt 17 und 3.5, die Ergebnisse bleiben gleich.
   **Sie beginnt leer:** Regionen vorher mit `make region` notieren, danach `make import` ausführen, die Regionen neu
   anlegen und `make process` starten. Das alte Volume bleibt liegen, bis man es selbst löscht

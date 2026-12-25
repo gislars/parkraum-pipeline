@@ -80,6 +80,12 @@ nav [aria-current] { font-weight: 700; color: inherit; text-decoration: none; }
 .actions { display: flex; flex-wrap: wrap; gap: .8rem; }
 .button { padding: .6rem 1.1rem; font-size: 1rem; font-weight: 600; color: #fff; background: var(--link); border: 1px solid var(--link); border-radius: 4px; text-decoration: none; }
 .button.plain { color: var(--link); background: #fff; }
+.landing ol { margin: .8rem 0 0; padding-left: 1.3rem; }
+figure { margin: 1.4rem 0; }
+figcaption { margin-top: .5rem; color: var(--muted); }
+/* Auf dem Handy seitlich schieben, sonst ist die Schrift im Bild zu klein. */
+.scroll { overflow-x: auto; }
+.scroll img { display: block; width: 100%; min-width: 38rem; height: auto; }
 .points li { padding: .35rem 0; }
 .warning { padding: .7rem .9rem; background: #fff4d6; border-left: 4px solid #d99a00; }
 

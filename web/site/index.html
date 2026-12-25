@@ -22,6 +22,24 @@
     <p>Parkraum berechnet aus OpenStreetMap, wo am Straßenrand geparkt werden kann und wie viele Autos dort Platz haben. Offene Daten für alle, die Straßen neu aufteilen wollen.</p>
     <p class="actions"><a class="button" href="regionen.html">Region auswählen</a> <a class="button plain" href="karte.html">Karte öffnen</a></p>
   </header>
+  <section id="berechnung">
+    <h2>So wird gerechnet</h2>
+    <p>Wir messen, wo am Straßenrand geparkt werden darf, ziehen alles ab, was frei bleiben muss, und zählen, wie viele Autos auf den Rest passen.</p>
+    <ol>
+      <li><b>Nachsehen, wo geparkt wird.</b> In OpenStreetMap steht für viele Straßenseiten, ob und wie dort geparkt wird.</li>
+      <li><b>Abziehen, was frei bleiben muss:</b> Kreuzungen, Zufahrten, Zebrastreifen, Ampeln, Haltestellen und eingetragene Hindernisse.</li>
+      <li><b>Autos zählen.</b> Ein längs geparktes Auto braucht mit Abstand 5,2 m Bordstein, ein quer geparktes 2,5 m. Steht in OpenStreetMap schon eine Anzahl, gilt diese.</li>
+      <li><b>Regeln zuordnen:</b> kostenlos, mit Parkschein oder nur für Bewohner.</li>
+      <li><b>Zusammenzählen</b> für jede Region, jeden Bezirk und jeden Stadtteil.</li>
+    </ol>
+    <figure>
+      <div class="scroll" tabindex="0" role="group" aria-label="Rechenbeispiel als Bild">
+        <img src="rechenbeispiel.svg" width="920" height="300" loading="lazy" alt="Straßenseite von 100 m: Zwei Querstraßen, eine Zufahrt und ein Baum bleiben frei. Auf den drei Abschnitten dazwischen stehen 5, 5 und 3 Autos.">
+      </div>
+      <figcaption>Ein Beispiel: Von 100 m Straßenseite bleiben 72 m zum Parken. Darauf passen 13 Autos, ohne die Abzüge wären es 19.</figcaption>
+    </figure>
+    <p><a href="https://github.com/gislars/parkraum-pipeline/blob/main/docs/methodik.md">Alle Maße und Regeln im Einzelnen</a></p>
+  </section>
   <section>
     <h2>Gut zu wissen</h2>
     <ul class="points">

@@ -298,6 +298,8 @@ async function start() {
     osmDate ? `Stand: ${osmDate}. ` : '',
     region.open_cells ? 'Noch nicht vollständig berechnet, Zahlen vorläufig. ' : '',
     element('a', { href: mapLink(region.place), textContent: 'Auf der Karte ansehen' }),
+    ' · ',
+    element('a', { href: './#berechnung', textContent: 'So wird gerechnet' }),
   )
   $('content').hidden = false
   showSummary(region)

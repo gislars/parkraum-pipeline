@@ -32,7 +32,7 @@ flowchart TD
 Eine Straßenseite ist zwischen den Mitten zweier Querstraßen 100 m lang. In OSM steht, dass hier längs auf der
 Fahrbahn geparkt wird. Dazwischen liegen eine Grundstückszufahrt und ein Baum, der als Hindernis eingetragen ist.
 
-![Straßenseite von 100 m: Rot bleibt frei, auf den drei blauen Abschnitten stehen 5, 5 und 3 Fahrzeuge](bilder/rechenbeispiel.svg)
+![Straßenseite von 100 m: Rot bleibt frei, auf den drei blauen Abschnitten stehen 5, 5 und 3 Fahrzeuge](../web/site/rechenbeispiel.svg)
 
 | Was abgezogen wird | Länge |
 |---|---|
@@ -227,7 +227,7 @@ dokumentiert.
 | Parkhäuser, Berlin | Schätzung 13 % zu niedrig |
 | Tiefgaragen, Berlin | Schätzung 25 % zu niedrig, nur 19 Vergleichsfälle |
 
-Zur Einordnung, Berlin im Dezember 2026: Für 95 % der Straßenseiten liegen Angaben zum Parken vor. Abseits der Straße
+Zur Einordnung, Berlin im Dezember 2026: Für 98 % der Straßenseiten liegen Angaben zum Parken vor. Abseits der Straße
 sind 85 % der Stellplätze geschätzt und nur 15 % öffentlich zugänglich.
 
 ### Was die Zahl zu hoch oder zu niedrig macht
