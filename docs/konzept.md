@@ -50,7 +50,7 @@ privat.
 
 Zitieren lässt sich eine Zahl zum Beispiel so:
 
-> In Berlin gibt es am Straßenrand rund 1,15 Millionen Stellplätze, überwiegend berechnet. Erfasst sind 98 % der
+> In Berlin gibt es am Straßenrand rund 1,14 Millionen Stellplätze, überwiegend berechnet. Erfasst sind 98 % der
 > Straßenseiten. Quelle: Parkraum, © OpenStreetMap-Mitwirkende, ODbL, Stand 24.12.2026.
 
 ## Regionen
