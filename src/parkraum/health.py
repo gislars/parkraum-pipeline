@@ -4,6 +4,7 @@ Die Schwellen betreffen den Betrieb, nicht das Ergebnis. In `parameters.toml` w�
 alles neu berechnen.
 """
 
+import json
 import os
 import shutil
 import sys
@@ -18,6 +19,7 @@ from urllib.request import Request, urlopen
 
 import psycopg
 
+from parkraum import metrics
 from parkraum.database import Connection, connect
 from parkraum.errors import ParkraumError
 
@@ -29,6 +31,8 @@ TIMEOUT_SECONDS = 10
 PAUSE_SECONDS = 300
 PATIENCE = 3  # so viele Prüfungen in Folge müssen scheitern, bevor die Meldung hinausgeht
 KEEP_ROUNDS = "90 days"
+# Daran erkennt der Webserver eigene Abfragen und zählt sie nicht als Besuch (metrics.js).
+HEADERS = {"User-Agent": "parkraum-monitor"}
 
 Tile = tuple[int, int, int]  # Zoom, x, y
 
@@ -64,6 +68,8 @@ class Settings:
     web_url: str = "http://localhost:8080"
     tiles_url: str = "http://localhost:7800"
     ping_url: str = ""
+    public_url: str = ""
+    prometheus_url: str = ""  # leer = keine Alarme aus Prometheus
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -77,6 +83,8 @@ class Settings:
             web_url=os.environ.get("WEB_URL") or cls.web_url,
             tiles_url=os.environ.get("TILES_URL") or cls.tiles_url,
             ping_url=ping_url,
+            public_url=os.environ.get("PUBLIC_URL", ""),
+            prometheus_url=os.environ.get("PROMETHEUS_URL", "").rstrip("/"),
         )
 
 
@@ -107,6 +115,7 @@ def check(settings: Settings) -> list[Finding]:
         *check_downloads(settings),
         *check_web(settings, tile),
         *check_disk(settings),
+        *check_alerts(settings),
     ]
 
 
@@ -151,21 +160,37 @@ def check_downloads(settings: Settings) -> list[Finding]:
     return [Finding("Downloads", _late(hours, limit), _age(hours))]
 
 
-def check_web(settings: Settings, tile: Tile | None) -> list[Finding]:
+def pages(settings: Settings, tile: Tile | None) -> dict[str, str]:
     """Startseite und API über den Webserver, eine Kachel an seinem Speicher vorbei."""
-    pages = {
+    found = {
         "Startseite": f"{settings.web_url}/",
         "API": f"{settings.web_url}/api/collections/api.segment/items.json?limit=1",
     }
     if tile:
         # Der Webserver lieferte bei einem Ausfall des Kacheldienstes die gespeicherte Kachel.
         path = "/".join(map(str, tile))
-        pages["Kachel"] = f"{settings.tiles_url}/tiles/api.segment/{path}.pbf"
+        found["Kachel"] = f"{settings.tiles_url}/tiles/api.segment/{path}.pbf"
+    return found
+
+
+def targets(settings: Settings) -> str:
+    """Adressen für Prometheus, mit der öffentlichen auch deren Zertifikat."""
+    tile = None
+    with suppress(ParkraumError, psycopg.Error), connect() as conn:
+        tile = _any_tile(conn)
+    found = pages(settings, tile)
+    if settings.public_url.startswith("https://"):
+        found["Öffentliche Adresse"] = settings.public_url
+    return json.dumps([{"targets": [url], "labels": {"page": name}} for name, url in found.items()])
+
+
+def check_web(settings: Settings, tile: Tile | None) -> list[Finding]:
+    """Ob die Dienste antworten."""
     return [
         Finding(name, Level.OK, "antwortet")
-        if _answers(Request(url))  # noqa: S310 - Adressen aus compose.yaml
+        if _answers(Request(url, headers=HEADERS))  # noqa: S310 - Adressen aus compose.yaml
         else Finding(name, Level.PROBLEM, "antwortet nicht")
-        for name, url in pages.items()
+        for name, url in pages(settings, tile).items()
     ]
 
 
@@ -185,10 +210,34 @@ def check_disk(settings: Settings) -> list[Finding]:
     return [Finding("Festplatte", level, f"{percent:.0f} % belegt")]
 
 
+def check_alerts(settings: Settings) -> list[Finding]:
+    """Alarme aus Prometheus, damit alles auf demselben Weg nach außen geht."""
+    if not settings.prometheus_url:
+        return []
+    request = Request(f"{settings.prometheus_url}/api/v1/alerts")  # noqa: S310 - aus .env
+    try:
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - aus .env
+            alerts = json.load(response)["data"]["alerts"]
+    except (OSError, HTTPException, ValueError, KeyError):
+        return [Finding("Prometheus", Level.PROBLEM, "antwortet nicht")]
+    firing = [alert["annotations"]["summary"] for alert in alerts if alert["state"] == "firing"]
+    if not firing:
+        return [Finding("Prometheus", Level.OK, "kein Alarm")]
+    return [Finding("Prometheus", Level.PROBLEM, "; ".join(sorted(set(firing))))]
+
+
 def watch(settings: Settings) -> None:
     """Prüft dauerhaft und meldet das Ergebnis, bis zum Abbruch."""
     if not settings.ping_url:
         print("HEALTHCHECK_URL ist nicht gesetzt: Probleme stehen nur in diesem Protokoll.")
+    # Ohne Prüfung bleibt die Liste leer, die Werte aus der Datenbank gibt es trotzdem.
+    findings: list[Finding] = []
+    metrics.serve(
+        {
+            "/metrics": lambda: metrics.collect() + _render(findings),
+            "/targets": lambda: targets(settings),
+        }
+    )
     failed = 0
     known: set[tuple[str, Level]] | None = None
     while True:
@@ -202,6 +251,12 @@ def watch(settings: Settings) -> None:
             known = state
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S}", *findings, sep="\n  ", flush=True)
         time.sleep(PAUSE_SECONDS)
+
+
+def _render(findings: list[Finding]) -> str:
+    values = {Level.OK: 0, Level.HINT: 1, Level.PROBLEM: 2}
+    samples = [({"name": finding.name}, float(values[finding.level])) for finding in findings]
+    return metrics.render("parkraum_check", "0 = ok, 1 = Hinweis, 2 = Problem", samples)
 
 
 def _ping(url: str, problems: list[Finding]) -> None:

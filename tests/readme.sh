@@ -10,7 +10,7 @@ test -f "$source" || { echo "$source fehlt, siehe README"; exit 1; }
 steps=$(awk '/^## /{here = $0 == "## Loslegen"} here && /^```/{if (code) exit; code = 1; next} code' README.md)
 test -n "$steps" || { echo "Im README fehlt der Befehlsblock unter Loslegen"; exit 1; }
 
-export COMPOSE_PROJECT_NAME=parkraum-readme DB_PORT=5449 WEB_PORT=8099
+export COMPOSE_PROJECT_NAME=parkraum-readme DB_PORT=5449 WEB_PORT=8099 GRAFANA_PORT=3099
 export COMPOSE_FILE=compose.yaml:tests/compose.readme.yaml
 copy=$(mktemp -d -t parkraum-readme.XXXXXX)
 git ls-files -co --exclude-standard | while IFS= read -r file; do
@@ -19,7 +19,7 @@ done
 cp "$source" "$copy/data/"
 cd "$copy"
 echo "Kopie: $copy"
-trap 'docker compose --profile web down > /dev/null 2>&1' EXIT
+trap 'docker compose --profile web --profile metrics down --volumes > /dev/null 2>&1' EXIT
 
 while IFS= read -r step; do
     echo "== $step"
@@ -72,4 +72,8 @@ grep -q "^PROBLEM  *Aktualisierung:" <<< "$health" || { echo "$health"; exit 1; 
 for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial /export/.tile-version/; do
     if curl -fsS -o /dev/null "http://localhost:$WEB_PORT$path" 2> /dev/null; then echo "Offen: $path"; exit 1; fi
 done
+echo "== make metrics"
+make metrics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
+python3 tests/dashboard.py "http://localhost:$GRAFANA_PORT"
+if curl -fsS -o /dev/null "http://localhost:$WEB_PORT/metrics" 2> /dev/null; then echo "Offen: /metrics"; exit 1; fi
 echo "Anleitung funktioniert."

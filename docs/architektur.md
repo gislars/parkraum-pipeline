@@ -133,3 +133,7 @@ einen Import während einer Berechnung.
 `parkraum follow` hält jeden Durchgang in `meta.follow` fest und versucht es nach einem Fehler nach einer Stunde erneut.
 `parkraum health` prüft den Zustand (`health.py`), `parkraum monitor` tut das dauerhaft und meldet ihn nach außen
 ([ADR 0026](adr/0026-monitoring.md)).
+
+`make metrics` ergänzt den Verlauf: Prometheus fragt den Prüfdienst (`metrics.py`), den Webserver (`web/metrics.js`),
+den Server und die Antwortzeiten ab, Grafana zeigt sie. Die Einstellungen liegen in `monitoring/`
+([ADR 0029](adr/0029-diagramme.md)).

@@ -4,11 +4,12 @@ PYTEST := pytest -p no:cacheprovider -n auto --maxprocesses 8 --dist loadgroup
 REFERENCE = $(COMPOSE_TEST) build --quiet tests && $(COMPOSE_TEST) run --rm --user $(UID):$(GID) -v "$(CURDIR)/tests/reference:/app/tests/reference" tests
 # Per Prüfsumme festgelegt: 2026 waren Trivy-Veröffentlichungen zeitweise manipuliert.
 TRIVY := ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+PROMETHEUS = $(shell sed -n "s/^ *image: \(prom.prometheus.*\)/\1/p" compose.yaml)
 PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup reader up down import region history history-save history-load process update follow unfollow health monitor unmonitor export downloads serve unserve statistics status lint format unit test reference bench readme security check
+.PHONY: help setup reader up down import region history history-save history-load process update follow unfollow health monitor unmonitor metrics unmetrics export downloads serve unserve statistics status lint format unit test reference bench readme security check
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -68,6 +69,12 @@ monitor: ## Im Hintergrund dauerhaft prüfen und an HEALTHCHECK_URL melden
 unmonitor: ## Überwachung beenden
 	docker compose stop monitor
 
+metrics: ## Verlauf und Diagramme auf http://localhost:3000
+	docker compose --profile metrics up -d --build
+
+unmetrics: ## Verlauf und Diagramme beenden, die Überwachung läuft weiter
+	docker compose stop grafana prometheus node blackbox
+
 export: up ## GeoPackages nach output/ schreiben; eine Region mit ARGS="--region berlin"
 	$(PIPELINE) export $(ARGS)
 
@@ -95,6 +102,8 @@ lint: ## Stil, Typen, SQL, Lua und Dockerfile prüfen
 	docker run --rm -v "$(CURDIR):/data:ro" ghcr.io/lunarmodules/luacheck:v1.2.0 --no-cache src/parkraum/lua
 	docker run --rm -i hadolint/hadolint:v2.12.0-alpine hadolint --ignore DL3008 - < Dockerfile
 	docker run --rm -i hadolint/hadolint:v2.12.0-alpine < web/Dockerfile
+	docker run --rm -v "$(CURDIR)/monitoring:/etc/prometheus:ro" --entrypoint promtool $(PROMETHEUS) check config /etc/prometheus/prometheus.yml
+	docker run --rm -v "$(CURDIR)/monitoring:/etc/prometheus:ro" --entrypoint promtool $(PROMETHEUS) test rules /etc/prometheus/alerts.test.yml
 
 format: ## Python und SQL automatisch formatieren
 	uv run ruff check --fix .
