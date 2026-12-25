@@ -1,4 +1,4 @@
-"""Verbrauch der Container und des Netzwerks aus /sys, dazu ausstehende Updates (ADR 0029).
+"""Verbrauch der Container und des Netzwerks aus /sys, dazu Updates und Sperren (ADR 0029).
 
 So braucht es keinen weiteren Dienst und keinen Zugriff auf Docker, der so viel darf wie root.
 """
@@ -13,6 +13,8 @@ from pathlib import Path
 SYS = Path("/host/sys")  # so eingehängt in compose.yaml
 STATUS = Path("output/server.txt")  # schreibt monitoring/server.sh
 STATUS_MAX_HOURS = 24  # ältere Angaben gelten nicht mehr
+BANS = Path("output/bans.txt")  # schreibt proxy/fail2ban/bans.sh
+BANS_MAX_MINUTES = 5
 OWN_NAME = "monitor"
 SHORT_ID = 12  # unter der gekürzten Nummer kennt das Docker-Netz jeden Container
 
@@ -68,6 +70,15 @@ def updates(status: Path = STATUS) -> dict[str, list[Sample]]:
             pending = [({"kind": kind}, values[kind]) for kind in ("updates", "security")]
             reboot = [({}, values["reboot"])]
     return {"parkraum_server_updates": pending, "parkraum_server_reboot_required": reboot}
+
+
+def bans(status: Path = BANS) -> dict[str, list[Sample]]:
+    """Gerade gesperrte Adressen je Regel von fail2ban. Leer ohne aktuelle Angaben."""
+    samples: list[Sample] = []
+    with suppress(OSError, ValueError):
+        if time.time() - status.stat().st_mtime < BANS_MAX_MINUTES * 60:
+            samples = [({"jail": jail}, count) for jail, count in _table(status).items()]
+    return {"parkraum_banned_addresses": samples}
 
 
 @lru_cache(maxsize=1000)

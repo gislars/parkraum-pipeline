@@ -110,6 +110,7 @@ test "$(answer -A 'l9scan/2.0' "$web/")" = 403 || { echo "Scanner nicht gesperrt
 monitoring/server.sh
 echo "== make metrics"
 make metrics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
+echo "parkraum-scan 0" > output/bans.txt
 python3 tests/dashboard.py "http://localhost:$GRAFANA_PORT"
 if curl -fsS -o /dev/null "http://localhost:$WEB_PORT/metrics" 2> /dev/null; then echo "Offen: /metrics"; exit 1; fi
 echo "Anleitung funktioniert."

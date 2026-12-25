@@ -15,6 +15,13 @@ Pfade, Port und Namen der Protokolle vorher anpassen.
 | `filter-parkraum-limit.conf` | `filter.d/parkraum-limit.conf` |
 | `jail-parkraum.conf` | `jail.d/parkraum.conf` |
 
+4. Für das Diagramm „Gesperrte IP-Adressen“ in Grafana `fail2ban/bans.sh` nach `/usr/local/sbin/parkraum-bans`
+   kopieren und als root diese Zeile nach `/etc/cron.d/parkraum-bans` schreiben, Pfad angepasst:
+
+   ```
+   * * * * * root /usr/local/sbin/parkraum-bans /pfad/zu/parkraum-pipeline/output/bans.txt
+   ```
+
 - Was ein Filter treffen würde, ohne zu sperren:
   `fail2ban-regex /var/log/nginx/vts_access.log /etc/fail2ban/filter.d/parkraum-scan.conf`
 - Prüfen und laden: `fail2ban-client -t`, dann `fail2ban-client reload`

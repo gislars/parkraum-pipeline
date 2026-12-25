@@ -20,7 +20,9 @@ Dienstes war nur eine begrenzt. Die Daten sind offen und sollen es bleiben, auch
   bekommen 403, Scanner auf jeder Seite.
 - **Sperren mit fail2ban** auf dem Server (`proxy/fail2ban`) für Suchen nach Sicherheitslücken und für dauerndes
   Überschreiten der Limits. Viele 404 allein genügen nicht, das trifft auch veraltete Einbindungen.
-- **Messwerte:** 403 und 429 werden einzeln gezählt, viele davon lösen einen Alarm aus.
+- **Messwerte:** 403 und 429 werden einzeln gezählt, viele davon lösen einen Alarm aus. Wie viele Adressen fail2ban
+  gerade sperrt, schreibt `proxy/fail2ban/bans.sh` jede Minute nach `output/`, nur die Anzahl je Regel. Nur root darf
+  fail2ban fragen, deshalb läuft das nicht im Prüfdienst.
 
 ## Folgen
 - Ohne `X-Real-IP` begrenzt der Webserver nicht. Sein Port darf nur für den Proxy erreichbar sein, sonst ließe sich die
