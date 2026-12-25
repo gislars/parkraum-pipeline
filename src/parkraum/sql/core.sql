@@ -183,9 +183,13 @@ create table core.cutout (
     kind text,
     -- Straße des Streifens, nicht die Straße, die ihn sperrt
     name text,
-    geom geometry (geometry, 4326) not null
+    -- ganze Fläche der Regel, für die alte Schnittstelle
+    geom geometry (geometry, 4326) not null,
+    -- nur das Stück, das vom Streifen abgeht; leer, wenn die Fläche ihn nicht trifft
+    trimmed_geom geometry (geometry, 4326)
 );
 create index on core.cutout using gist (geom);
+create index on core.cutout using gist (trimmed_geom);
 create index on core.cutout (cell_x, cell_y);
 
 create table core.tag_issue (
@@ -453,15 +457,17 @@ select
     geom
 from core.parking_entrance;
 
--- Dieselbe Fläche sperrt oft mehrere Streifen, hier steht sie nur einmal.
+-- Je Streifen nur das Stück, das wirklich abgeht: Die ganze Fläche einer Kreuzung läge auch auf
+-- Streifen, für die sie nicht gilt. Doppelte Einträge stehen hier nur einmal.
 create view api.cutout as
 select
     reason,
     kind,
     string_agg(distinct name, ', ' order by name) as streets,
-    geom
+    trimmed_geom as geom
 from core.cutout
-group by reason, kind, geom;
+where trimmed_geom is not null
+group by reason, kind, trimmed_geom;
 
 create view api.tag_issue as
 select

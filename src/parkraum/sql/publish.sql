@@ -66,7 +66,7 @@ select
     strip_id,
     hash_record(gone),
     null,
-    geom
+    st_collect(geom, trimmed_geom)
 from gone;
 
 with gone as (
@@ -404,7 +404,8 @@ insert into
         reason,
         kind,
         name,
-        geom
+        geom,
+        trimmed_geom
     )
 select
     t.cell_x,
@@ -413,9 +414,15 @@ select
     c.reason,
     c.kind,
     r.name,
-    st_transform(c.geom, 4326)
+    st_transform(c.geom, 4326),
+    case
+        when st_length(removed.geom) > 0
+            then st_transform(st_buffer(removed.geom, p.cutout_width_m / 2, 'endcap=flat'), 4326)
+    end
 from cutout as c
+cross join param as p
 inner join strip as t on c.strip_id = t.id
+cross join lateral st_intersection(t.geom, c.geom) as removed (geom)
 inner join kerb_line as k on t.kerb_line_id = k.id
 inner join road as r on k.way_id = r.way_id
 where t.is_output;

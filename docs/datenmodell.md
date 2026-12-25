@@ -156,14 +156,15 @@ Vollständige Bordsteinlinie jeder Straßenseite, auch ohne Parken. `status`:
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional` | wie in `api.segment` |
 
 ## api.cutout
-Flächen, die beim Berechnen aus den Parkstreifen ausgestanzt werden, zum Prüfen des Ergebnisses. Enthalten sind
-nur Flächen, die einen Streifen treffen.
+Stellen, die beim Berechnen aus den Parkstreifen ausgestanzt werden, zum Prüfen des Ergebnisses. Jede Fläche ist ein
+2 m breites Band auf dem Streifen und genau so lang wie das Stück, das dort abgeht. Gelten mehrere Gründe für
+dieselbe Stelle, liegen ihre Flächen übereinander.
 
 | Spalte | Bedeutung |
 |---|---|
 | `reason` | Grund, siehe unten |
 | `kind` | genauere Art bei `obstacle`, `stop` und `turning`, zum Beispiel `tree` oder `bus`, sonst leer |
-| `streets` | Straßen, deren Parkstreifen die Fläche sperrt; leer, wenn sie keinen Namen haben. Andere Streifen dürfen hindurchlaufen, an Kreuzungen etwa die der querenden Straße |
+| `streets` | Straße, deren Parkstreifen hier gesperrt ist, auch mehrere; leer, wenn sie keinen Namen hat |
 
 | Grund | Bedeutung |
 |---|---|
