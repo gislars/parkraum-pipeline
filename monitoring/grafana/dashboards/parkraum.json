@@ -465,7 +465,8 @@
   {
    "id": 10,
    "type": "timeseries",
-   "title": "Fehler",
+   "title": "Fehler und Abgewiesene",
+   "description": "403: gesperrter Bot. 429: zu viele Anfragen. 4xx: andere, meist Suche nach Sicherheitslücken. 5xx: eigene Störung oder zu viele Besucher zugleich.",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -479,7 +480,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (status) (rate(parkraum_http_requests_total{status=~\"4xx|5xx\"}[5m])) * 60",
+     "expr": "sum by (status) (rate(parkraum_http_requests_total{status=~\"403|429|4xx|5xx\"}[5m])) * 60",
      "legendFormat": "{{status}} je Minute"
     }
    ],

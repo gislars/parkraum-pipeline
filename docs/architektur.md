@@ -115,6 +115,9 @@ laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welc
 ([ADR 0023](adr/0023-kachelspeicher.md)).
 Fällt der Kacheldienst aus, liefert der Webserver die gespeicherten Kacheln weiter.
 
+Anfragen begrenzt der Webserver je Besucher und für alle zusammen, sobald ein Reverse Proxy ihm die Adresse der
+Besucher nennt. Bekannte Bots bekommen keine Daten (`web/limits.conf`, [ADR 0030](adr/0030-missbrauch.md)).
+
 Nach jedem Lauf schreibt `sql/stamp.sql` den Datenstand als Kommentar an die Views in `processing`. Er erscheint
 als `description` in `/processing.parking_segments.json`.
 

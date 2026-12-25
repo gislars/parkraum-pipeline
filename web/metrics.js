@@ -22,7 +22,8 @@ function count(r) {
   const store = ngx.shared.metrics
   const label = `kind="${kind(r.uri)}"`
   const seconds = Number(v.request_time)
-  const status = `${String(v.status)[0]}xx`
+  // Gesperrte Bots und überschrittene Limits einzeln (ADR 0030)
+  const status = /^(403|429)$/.test(v.status) ? v.status : `${String(v.status)[0]}xx`
   const cache = v.upstream_cache_status || (v.status === '304' ? 'BROWSER' : 'NONE')
   store.incr(`parkraum_http_requests_total{${label},status="${status}",cache="${cache}"}`, 1, 0)
   store.incr(`parkraum_http_sent_bytes_total{${label}}`, Number(v.bytes_sent), 0)

@@ -24,6 +24,7 @@ Spalten gebunden sein.
 - `processing.boundaries_stats` kennt wie früher nur die Ebenen 4, 9 und 10, `api.statistics` alle.
 - Einzelne Objekte liefert die API nicht unter `/items/<id>`, weil Views keinen Primärschlüssel haben. Es geht
   über den Filter `?id=`.
-- TLS und eine Begrenzung der Anfragen gehören in einen Reverse Proxy davor ([Sicherheit](../../SECURITY.md)).
+- TLS gehört in einen Reverse Proxy davor ([Sicherheit](../../SECURITY.md)). Anfragen begrenzt der Webserver selbst
+  ([ADR 0030](0030-missbrauch.md)).
 
 Verworfen: eine selbst geschriebene API. Sie müsste gepflegt werden und könnte zunächst nicht mehr.
