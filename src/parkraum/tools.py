@@ -221,7 +221,7 @@ def write_downloads(conn: Connection, target: Path, url: str, jobs: int = 1) -> 
         "license": LICENSE,
     }
     written.append(
-        _replace(target / "exports.json", json.dumps(index, ensure_ascii=False, indent=2))
+        write_text(target / "exports.json", json.dumps(index, ensure_ascii=False, indent=2))
     )
     return written
 
@@ -240,7 +240,7 @@ def _write_region(target: Path, region: str) -> list[Path]:
     summary = json.dumps(row[0] if row else None, ensure_ascii=False)
     # Zwei Namen für dieselbe Datei, wie auf dem alten Server.
     for name in (f"summary_{region}", f"region_{region}"):
-        written.append(_replace(folder / f"{name}.geojson", summary))
+        written.append(write_text(folder / f"{name}.geojson", summary))
     return written
 
 
@@ -292,7 +292,7 @@ def _write_note(target: Path, source: dict[str, str], columns: dict[str, str]) -
         + "\n"
         + "".join(f"{name}: {meaning}\n" for name, meaning in columns.items())
     )
-    return _replace(target / SOURCE_NOTE, text)
+    return write_text(target / SOURCE_NOTE, text)
 
 
 def _source_options(driver: str, source: dict[str, str]) -> list[str]:
@@ -328,7 +328,8 @@ def _add_sheets(path: Path, source: dict[str, str], columns: dict[str, str]) -> 
             _run(["ogr2ogr", "-f", "XLSX", "-update", str(path), str(table), "-nln", name])
 
 
-def _replace(path: Path, content: str) -> Path:
+def write_text(path: Path, content: str) -> Path:
+    """Schreibt die Datei vollständig und ersetzt sie dann."""
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(f".{path.name}.partial")
     partial.write_text(content, encoding="utf-8")

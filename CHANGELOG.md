@@ -35,6 +35,8 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
   ([ADR 0024](docs/adr/0024-taegliche-aenderungen.md)).
 - **Überwachung** mit `make health` und `make monitor`, auf Wunsch mit Meldung nach außen
   ([ADR 0026](docs/adr/0026-monitoring.md)).
+- **Verlauf der Erfassung** seit 2021 auf der Seite jeder Region. Die Vergangenheit liest `make history` einmalig aus
+  einer OSM-Historie, ein neuer Import ist nicht nötig ([ADR 0027](docs/adr/0027-verlauf.md)).
 - **Fehler in OSM-Daten** in `api.tag_issue`, etwa widersprüchliche Tags oder zu schmale Fahrgassen.
 - **Quelle, Lizenz und Datenstand** in allen exportierten Dateien, dazu ein [Methodikbericht](docs/methodik.md).
 

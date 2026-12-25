@@ -8,10 +8,10 @@ PIPELINE := docker compose run --rm pipeline
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup reader up down import region process update follow unfollow health monitor unmonitor export downloads serve unserve statistics status lint format unit test reference bench readme security check
+.PHONY: help setup reader up down import region history history-save history-load process update follow unfollow health monitor unmonitor export downloads serve unserve statistics status lint format unit test reference bench readme security check
 
 help: ## Diese Übersicht
-	@awk -F ':.*## ' '/^[a-z]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Einmalig: .env mit Zufallspasswort und Entwicklungsumgebung
 	@test -f .env || { umask 077; sed "s/^DB_PASSWORD=.*/DB_PASSWORD=$$(openssl rand -hex 24)/" .env.example > .env; }
@@ -35,6 +35,17 @@ import: up ## OSM-Datei laden: make import FILE=data/berlin.osm.pbf
 
 region: up ## Regionen verwalten: make region ARGS="add berlin --relation 62422"
 	$(PIPELINE) region $(or $(ARGS),list)
+
+history: up ## Früheren Verlauf der Erfassung lesen: make history FILE=data/berlin.osh.pbf
+	@test -n "$(FILE)" || { echo "Bitte Datei angeben: make history FILE=data/berlin.osh.pbf"; exit 2; }
+	docker compose run --rm history history $(FILE) $(ARGS)
+
+history-save: up ## Verlauf als CSV sichern, nach output/history.csv oder FILE=...
+	$(PIPELINE) history-save $(or $(FILE),output/history.csv)
+
+history-load: up ## Gesicherten Verlauf ergänzen: make history-load FILE=data/history.csv
+	@test -n "$(FILE)" || { echo "Bitte Datei angeben: make history-load FILE=data/history.csv"; exit 2; }
+	$(PIPELINE) history-load $(FILE)
 
 process: up ## Neues und Geändertes berechnen; alles mit ARGS=--all
 	$(PIPELINE) process $(ARGS)

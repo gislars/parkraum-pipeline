@@ -39,13 +39,14 @@ done
 buffers=$(for name in amenity_parking_points amenity_parking_poly driveways highways kerb_intersections \
     obstacle pedestrian_crossings pt_bus pt_tram ramps; do printf ',processing.buffer_%s' "$name"; done)
 tile=15/17606/10752.pbf
-for path in / /rechenbeispiel.svg /karte.html /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /region.mjs /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
+for path in / /rechenbeispiel.svg /karte.html /app.mjs /common.mjs /regionen.html /regionen.mjs /region.html /region.mjs /history.mjs /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
     "/processing.parking_segments,processing.parking_segments_label/$tile" "/processing.parking_poly/$tile" \
     "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" /tiles/ \
     /api/api.html "/api/collections/api.segment/items.json?limit=1" \
     "/api/functions/api.search_street/items.json?query=a" \
     "/api/collections/api.statistics/items.json?limit=1&transform=ST_PointOnSurface" /export/exports.json \
-    /export/neukoelln/parking_segments_neukoelln.gpkg /export/neukoelln/region_neukoelln.geojson; do
+    /export/neukoelln/parking_segments_neukoelln.gpkg /export/neukoelln/region_neukoelln.geojson \
+    /export/neukoelln/history.json; do
     head=$(curl -fsS -m 30 -D - -o /dev/null "http://localhost:$WEB_PORT$path") || { echo "Scheitert: $path"; exit 1; }
     test "$(grep -ci '^access-control-allow-origin: \*' <<< "$head")" = 1 || { echo "CORS falsch: $path"; exit 1; }
 done

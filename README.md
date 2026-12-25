@@ -93,6 +93,24 @@ importierte Datei darf höchstens etwa drei Monate alt sein, ältere Änderungen
 
 Scheitert ein Durchgang, folgt nach einer Stunde der nächste Versuch.
 
+## Verlauf der Erfassung
+
+Auf der Seite einer Region zeigt ein Diagramm, wie sich die Erfassung seit 2021 entwickelt hat. Die Vergangenheit wird
+einmal eingelesen, danach schreibt `make follow` sie fort:
+
+1. Mit einem OSM-Konto bei [Geofabrik](https://osm-internal.download.geofabrik.de/) die Datei mit der Endung
+   `.osh.pbf` für das Gebiet laden und in `data/` ablegen. Sie enthält Namen von Mappern: nicht weitergeben.
+2. `make history FILE=data/berlin-internal.osh.pbf` ausführen, für einzelne Regionen mit `ARGS="--region berlin"`.
+   Aus der Datei für ganz Deutschland braucht das je Region rund 7,5 GB Arbeitsspeicher und gut zwei Minuten.
+3. `make downloads` ausführen, dann erscheint das Diagramm. Die Datei wird nicht mehr gebraucht.
+
+Hat der Server dafür zu wenig Speicher, auf einem anderen Rechner mit denselben Regionen einlesen und nur das Ergebnis
+übertragen: dort `make history-save`, die Datei `output/history.csv` nach `data/` auf dem Server kopieren und dort
+`make history-load FILE=data/history.csv` ausführen. Auch als Sicherung geeignet, denn die Vergangenheit lässt sich aus
+dem laufenden Bestand nicht neu berechnen.
+
+Eine später hinzugefügte Region braucht einen eigenen Durchgang ([ADR 0027](docs/adr/0027-verlauf.md)).
+
 ## Überwachen
 
 `make health` prüft einmal, ob Daten und Downloads aktuell sind, Webserver, API und Kacheln antworten und die

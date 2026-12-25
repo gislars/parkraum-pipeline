@@ -67,6 +67,12 @@ services:
       - ./data:/app/data:ro
       - ./output:/app/output
 
+  # Früheren Verlauf einlesen: make history. Reicht der Speicher nicht, endet nur dieser Container.
+  history:
+    <<: *pipeline
+    mem_limit: 12g
+    memswap_limit: 12g
+
   # Dauerhafte Aktualisierung: make follow
   follow:
     <<: *pipeline

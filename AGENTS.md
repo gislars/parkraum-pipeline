@@ -16,6 +16,8 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
 - `src/parkraum/sql/queue/`: welche Kacheln neu berechnet werden müssen.
 - `src/parkraum/parameters.toml`: alle fachlichen Zahlen.
+- `src/parkraum/history.py` und `src/parkraum/sql/history*.sql`: Verlauf der Erfassung, ohne Einfluss auf das
+  Ergebnis (ADR 0027). Die Vergangenheit in `meta.history` lässt sich nicht neu berechnen: nie leeren.
 - `src/parkraum/health.py`: Überwachung mit ihren Schwellen, keine fachlichen Zahlen (ADR 0026).
 
 ## Regeln

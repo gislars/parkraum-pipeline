@@ -728,13 +728,13 @@ name = "parkraum-pipeline"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "lupa" },
     { name = "psycopg", extra = ["binary"] },
     { name = "typer" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "lupa" },
     { name = "mypy" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -746,13 +746,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "lupa", specifier = ">=2.4" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "typer", specifier = ">=0.15" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "lupa", specifier = ">=2.4" },
     { name = "mypy", specifier = ">=1.14" },
     { name = "pre-commit", specifier = ">=4" },
     { name = "pytest", specifier = ">=8.3" },

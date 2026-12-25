@@ -119,3 +119,11 @@ multi_storey = 28.2
 underground = 31.3
 garage = 16.8
 carport = 16.8
+
+# Verlauf der Erfassung (ADR 0027), ohne Einfluss auf Stellplätze
+[history]
+start_year = 2021         # so weit zurück wird die OSM-Historie ausgewertet
+rise_points = 2           # ab diesem Anstieg in Prozentpunkten gilt die Erfassung als begonnen
+lead_months = 6           # so lange vorher beginnt das Diagramm, abgerundet auf den 1. Januar
+side_offset_m = 4         # so weit neben der Straßenmitte entscheidet sich, in welchem Gebiet eine Seite liegt
+min_years = 2             # so viele Kalenderjahre zeigt es mindestens

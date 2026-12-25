@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, titled,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, titled,
 } from './common.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 
@@ -397,8 +397,6 @@ function counts() {
   return sums
 }
 
-const size = (m2) => (m2 < 10000 ? `${number(m2)} m²` : m2 < 1e6 ? `${number(m2 / 1e4, 1)} ha` : `${number(m2 / 1e6, 1)} km²`)
-
 function showNumbers() {
   const sums = counts()
   const { values } = THEMES[theme]
@@ -437,10 +435,10 @@ function showNumbers() {
   const facts = place
     ? [
         ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
-        ['Platzbedarf, berechnet', size(place.capacity_area_m2)],
+        ['Platzbedarf, berechnet', areaSize(place.capacity_area_m2)],
       ]
     : area
-      ? [['Größe der Fläche', size(squareMetres(area))]]
+      ? [['Größe der Fläche', areaSize(squareMetres(area))]]
       : []
   $('facts').replaceChildren(
     ...facts.flatMap(([name, value]) => [element('dt', { textContent: name }), element('dd', { textContent: value })]),

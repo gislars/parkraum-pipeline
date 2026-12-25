@@ -17,6 +17,9 @@ export function coverageCell(percent) {
   return cell
 }
 
+/** Fläche in m² oder km², Hektar sind vielen nicht geläufig. */
+export const areaSize = (m2) => (m2 < 1e5 ? `${number(m2)} m²` : `${number(m2 / 1e6, m2 < 1e7 ? 2 : 1)} km²`)
+
 /** Anteil in ganzen Prozent, der nie fälschlich „alle“ oder „keine“ sagt. */
 export function share(part, whole) {
   if (!whole) return '–'

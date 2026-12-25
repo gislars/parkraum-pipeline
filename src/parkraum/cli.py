@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 
 from parkraum import health as monitoring
+from parkraum import history as past
 from parkraum import pipeline, regions, tools
 from parkraum.config import DEFAULT_PARAMETERS, Parameters, load_parameters
 from parkraum.database import Connection, connect
@@ -183,6 +184,46 @@ def statistics(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
 
 
 @app.command()
+def history(
+    source: Annotated[Path, typer.Argument(help="OSM-Historie, z. B. data/berlin.osh.pbf")],
+    region: Annotated[
+        list[str] | None, typer.Option(help="Nur diese Region, mehrfach möglich.")
+    ] = None,
+    parameters: ParametersOption = DEFAULT_PARAMETERS,
+) -> None:
+    """Den früheren Verlauf der Erfassung einmalig aus einer OSM-Historie lesen."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        pipeline.refresh_statistics(conn, values)
+        # Nacheinander: osmium braucht je Region viele GB Arbeitsspeicher.
+        for name in region or [entry[0] for entry in regions.listing(conn)]:
+            started = time.monotonic()
+            days = past.read(conn, source, name, values.history)
+            typer.echo(f"  {name}: {days} Monate, {time.monotonic() - started:.0f} s")
+        past.record(conn, values.history)
+    typer.echo("Verlauf gelesen. Auf der Website erscheint er mit: parkraum downloads")
+
+
+@app.command("history-save")
+def history_save(
+    target: Annotated[Path, typer.Argument(help="Zieldatei, z. B. output/history.csv")],
+) -> None:
+    """Den Verlauf als CSV sichern, auch zum Übertragen auf einen anderen Server."""
+    with connect() as conn:
+        typer.echo(f"{past.save(conn, target)} Werte in {target}")
+
+
+@app.command("history-load")
+def history_load(
+    source: Annotated[Path, typer.Argument(help="Datei von history-save")],
+) -> None:
+    """Einen gesicherten Verlauf ergänzen; vorhandene Tage werden ersetzt."""
+    with connect() as conn:
+        count = past.load(conn, source)
+    typer.echo(f"{count} Werte gelesen. Auf der Website erscheinen sie mit: parkraum downloads")
+
+
+@app.command()
 def status() -> None:
     """Letzte Läufe, Regionen und Kennzahlen des Ergebnisses zeigen."""
     with connect() as conn:
@@ -269,7 +310,9 @@ def _write_downloads(
     conn: Connection, parameters: Parameters, target: Path, url: str, jobs: int
 ) -> None:
     pipeline.refresh_statistics(conn, parameters)
+    past.record(conn, parameters.history)
     written = tools.write_downloads(conn, target, url, jobs)
+    written += past.write(conn, target, parameters.history)
     typer.echo(f"  {len(written)} Dateien in {target}")
 
 

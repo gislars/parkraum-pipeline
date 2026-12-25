@@ -213,6 +213,10 @@ Fußgängerzonen ohne Angaben bleiben dabei außen vor.
 Vor jeder Veröffentlichung wird automatisch geprüft, ob die Zahl der Punkte zu den Stellplätzen passt, ob kein
 Parkstreifen in eine freizuhaltende Stelle ragt und ob eingetragene Zahlen unverändert geblieben sind.
 
+Wie sich die Erfassung seit 2021 entwickelt hat, zeigt die Seite jeder Region, für die die OSM-Historie eingelesen ist.
+Dort zählt auch das frühere Schema `parking:lane`, das die übrigen Zahlen nicht auswerten
+([ADR 0027](adr/0027-verlauf.md)).
+
 ## Wie genau sind die Zahlen?
 
 Am zuverlässigsten sind Summen für größere Gebiete mit hoher Erfassung. Für einen einzelnen Straßenabschnitt ist die
