@@ -95,7 +95,7 @@ Wegen des Wechsels auf PostgreSQL 19 müssen die Regionen dabei einmalig neu ang
   **Sie beginnt leer:** Regionen vorher mit `make region` notieren, danach `make import` ausführen, die Regionen neu
   anlegen und `make process` starten. Das alte Volume bleibt liegen, bis man es selbst löscht
   ([ADR 0025](docs/adr/0025-postgresql-19.md)).
-- `make follow` aktualisiert Karte, Statistik und Downloads gemeinsam alle 6 Stunden, bisher Karte alle 5 Minuten und
+- `make follow` aktualisiert Karte, Statistik und Downloads gemeinsam einmal am Tag, bisher Karte alle 5 Minuten und
   den Rest einmal am Tag. Wer `FOLLOW_INTERVAL` oder `DOWNLOADS_EVERY` in `.env` gesetzt hat, passt sie dort an. Ein
   neuer Import ist nicht nötig.
 - OSM-Änderungen kommen jetzt einmal am Tag von Geofabrik statt minütlich von openstreetmap.fr. Eine eigene Adresse
