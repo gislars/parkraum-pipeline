@@ -98,9 +98,9 @@ function showSummary(region) {
     [
       `Stellplätze am Straßenrand${enough ? '' : ', bisher erfasst'}`,
       number(region.capacity),
-      region.capacity && `${share(region.capacity_estimated, region.capacity)} geschätzt`,
+      region.capacity && `${share(region.capacity_estimated, region.capacity)} berechnet`,
     ],
-    ['Platzbedarf dieser Stellplätze', `${number(region.capacity_area_m2 / 1e4)} ha`, 'geschätzt'],
+    ['Platzbedarf dieser Stellplätze', `${number(region.capacity_area_m2 / 1e4)} ha`, 'berechnet'],
     [
       'davon ganz oder halb auf dem Gehweg',
       share(region.capacity_on_kerb, region.capacity),
@@ -115,7 +115,7 @@ function showSummary(region) {
     ...SPECIAL.map(([label, key]) => element('li', {}, `${label} `, element('b', { textContent: number(region[key]) }))),
   )
   $('lots').textContent = region.lot_capacity
-    ? `Dazu kommen ${number(region.lot_capacity)} Stellplätze abseits der Straße, etwa auf Parkplätzen und in Garagen. ${share(region.lot_capacity_estimated, region.lot_capacity)} davon sind geschätzt.`
+    ? `Dazu kommen ${number(region.lot_capacity)} Stellplätze abseits der Straße, etwa auf Parkplätzen und in Garagen. ${share(region.lot_capacity_estimated, region.lot_capacity)} davon sind berechnet.`
     : ''
 }
 

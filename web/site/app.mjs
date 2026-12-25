@@ -437,7 +437,7 @@ function showNumbers() {
   const facts = place
     ? [
         ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
-        ['Platzbedarf, geschätzt', size(place.capacity_area_m2)],
+        ['Platzbedarf, berechnet', size(place.capacity_area_m2)],
       ]
     : area
       ? [['Größe der Fläche', size(squareMetres(area))]]
@@ -894,11 +894,11 @@ const KINDS = {
 const TYPES = { N: 'node', W: 'way', R: 'relation' }
 const named = (key, value) => THEMES[key].values[classOf(key, value)][0]
 const missing = (value) => value === undefined || value === null
-const SOURCES = { estimated: 'geschätzt', spaces: 'gezählt' }
+const SOURCES = { estimated: 'berechnet', spaces: 'gezählt' }
 const rows = {
   capacity: ({ capacity, capacity_source: from }) => [
     'Stellplätze',
-    missing(capacity) ? 'unbekannt' : `${number(capacity)} (${SOURCES[from] ?? 'laut OSM'})`,
+    missing(capacity) ? 'unbekannt' : `${number(capacity)} (${SOURCES[from] ?? 'OSM'})`,
   ],
   management: (p) => [
     'Bewirtschaftung',

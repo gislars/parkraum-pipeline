@@ -216,8 +216,21 @@ Parkstreifen in eine freizuhaltende Stelle ragt und ob eingetragene Zahlen unver
 ## Wie genau sind die Zahlen?
 
 Am zuverlässigsten sind Summen für größere Gebiete mit hoher Erfassung. Für einen einzelnen Straßenabschnitt ist die
-Zahl ein Richtwert. Verglichen wurde bisher nur mit Angaben aus OSM. Ein Abgleich mit einer Zählung vor Ort ist nicht
-dokumentiert.
+Zahl ein Richtwert.
+
+### Vergleich mit gezählten Stellplätzen
+
+Das Parkraumprojekt hat berechnete Stellplätze am Straßenrand zweimal mit Zählungen verglichen:
+
+| Untersuchung | Gezählt | Abweichung der Berechnung |
+|---|---|---|
+| [Neukölln](https://parkraum.osm-verkehrswende.org/project-prototype-neukoelln/report), sehr genau erfasst | über 70 Straßenabschnitte, vor Ort | insgesamt unter 1 %; längs 1,1 % zu hoch, schräg und quer 8 bis 9 % zu niedrig |
+| [Friedrichshain-Kreuzberg 2022](https://parkraum.osm-verkehrswende.org/posts/2022-09-09-stichprobenpruefung), grob erfasst | 30 zufällig gewählte Straßen mit 1.497 Stellplätzen, auf Straßenfotos | 18 % zu hoch |
+| dieselben 30 Straßen, danach genau erfasst | wie oben | unter 1 % |
+
+Beide Vergleiche gelten für frühere Fassungen der Berechnung nach demselben Grundsatz.
+
+### Vergleich mit Angaben aus OSM
 
 | Geprüft | Ergebnis |
 |---|---|

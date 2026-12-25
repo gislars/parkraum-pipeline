@@ -31,8 +31,9 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Jede Regeländerung beginnt mit einem Test aus OSM-Tags in `tests/integration/`.
 - Spalten in `api` nur ergänzen. Umbenennen oder Entfernen braucht ein ADR.
 - Abweichungen von der alten Pipeline in `docs/migration.md` eintragen.
-- Was Nutzer der Daten oder Befehle bemerken, in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen, im selben
-  Commit. Dazu gehört, ob ein neuer Import nötig ist.
+- Nur größere Änderungen für Nutzer der Daten oder Befehle in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen,
+  kurz und knapp, im selben Commit. Kleines wie geänderte Texte weglassen. Ist ein neuer Import nötig, gehört das
+  immer hinein.
 - Bezeichner englisch, Kommentare und Dokumentation deutsch.
 - Keine OSM-Daten, Exporte oder Zugangsdaten einchecken.
 
