@@ -42,9 +42,10 @@ Die Statistik je Region und Verwaltungsgebiet gibt es dort auch als Tabelle (`st
 
 | Adresse | Inhalt |
 |---|---|
-| `/` | Demo der API: Karte mit Suche und Filtern, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf, Downloads |
-| `/regionen.html` | Alle Regionen auf einer Karte und als Tabelle, mit Datenstand und Downloads |
-| `/region.html?name=berlin` | Statistik einer Region: Kennzahlen, Bezirke und Stadtteile als Karte und Tabelle |
+| `/` | Startseite: worum es geht, wie gerechnet wird, Wege zu Regionen, Karte und Daten |
+| `/regionen.html` | Alle Regionen auf einer Karte und als Tabelle |
+| `/region.html?name=berlin` | Statistik einer Region mit Bezirken und Stadtteilen, Downloads |
+| `/karte.html` | Karte mit Suche und Filtern, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf |
 | `/api/` | API nach OGC API Features mit Dokumentation (`/api/api.html`) und Kartenansicht |
 | `/tiles/` | Vektorkacheln mit Vorschau, zum Beispiel `/tiles/api.segment/{z}/{x}/{y}.pbf` |
 | `/export/` | Dateien je Region, geschrieben von `make downloads` |
@@ -98,6 +99,7 @@ neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neue
 
 ## Dokumentation
 
+- [Konzept](docs/konzept.md): was das Projekt will und wie gerechnet wird, kurz und ohne Vorwissen
 - [Methodik](docs/methodik.md): wie die Stellplätze berechnet werden, verständlich erklärt
 - [Architektur](docs/architektur.md): Ablauf, Schemas, Fehlerverhalten
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe

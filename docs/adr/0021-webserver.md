@@ -16,7 +16,7 @@ Spalten gebunden sein.
   Features. QGIS kann beide direkt einbinden. Beide lesen mit einer Rolle, die nur diese Schemas sieht.
 - **nginx davor** fasst alles unter einer Adresse zusammen und speichert Kacheln zwischen, bis sich
   ihre Daten ändern ([ADR 0023](0023-kachelspeicher.md)).
-- **Eigene Startseite** ohne Build-Schritt, MapLibre liegt mit Prüfsumme im Image. Sie nutzt nur `api` und die
+- **Eigene Website** ohne Build-Schritt, MapLibre liegt mit Prüfsumme im Image. Sie nutzt nur `api` und die
   Downloads, zeigt also zugleich, was damit geht.
 
 ## Folgen

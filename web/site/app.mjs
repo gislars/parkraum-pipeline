@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, coverage, details, element, extent, fileLinks, getJson, items, number, regionPage, share, source as origin, titled,
+  $, GERMAN, MANAGEMENT, NONE, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, titled,
 } from './common.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 
@@ -53,7 +53,7 @@ const LAYERS = {
   },
   no_parking: { label: 'Kein Parken laut OSM', color: '#4a5058', ids: ['no_parking'] },
   kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: '#d6247a', ids: ['kerb_line'] },
-  cutout: { label: 'Ausgestanzte Flächen', ids: ['cutout', 'cutout_border'], from: 15 },
+  cutout: { label: 'Freigehaltene Flächen', ids: ['cutout', 'cutout_border'], from: 15 },
 }
 // Gründe aus api.cutout
 const REASONS = {
@@ -243,7 +243,14 @@ const loaded = new Promise((resolve) => map.once('style.load', resolve))
 
 const hidden = Object.fromEntries(Object.keys(THEMES).map((key) => [key, new Set()]))
 let place = null // gewähltes Gebiet aus api.statistics
+const regionNames = new Map() // Region je Kennung in api.statistics
 let street = null // gesuchte Straße aus api.street
+// Auswahl aus der Adresse, bis sie geladen ist
+let wanted = {
+  place: address.get('gebiet') ?? undefined,
+  street: address.get('strasse') ?? undefined,
+  area: fromAddress(address.get('flaeche')) ?? undefined,
+}
 let area = null // selbst gezeichnete Fläche als Liste von Punkten
 let visible = null // Parkstreifen im Ausschnitt oder in der gezeichneten Fläche
 let theme = address.get('thema') in THEMES ? address.get('thema') : 'parking_rule'
@@ -254,12 +261,14 @@ for (const entry of listed('ohne')) {
 
 /** Hält Auswahl, Filter und Ebenen in der Adresse fest. Die Position schreibt MapLibre dahinter. */
 function writeAddress() {
+  if (place || street || area) wanted = {}
   const layers = Object.keys(LAYERS).filter((key) => LAYERS[key].on)
   const without = Object.entries(hidden).flatMap(([key, values]) => [...values].map((value) => `${key}.${value}`))
   const parts = {
-    gebiet: place?.id,
-    strasse: street?.id,
-    flaeche: area ? toAddress(area) : undefined,
+    // Was noch lädt oder gescheitert ist, bleibt stehen, damit Neuladen hilft.
+    gebiet: place?.id ?? wanted.place,
+    strasse: street?.id ?? wanted.street,
+    flaeche: area ? toAddress(area) : wanted.area && toAddress(wanted.area),
     thema: theme === 'parking_rule' ? undefined : theme,
     ohne: without.length ? without.join(',') : undefined,
     ebenen: layers.join() === 'segment' ? undefined : layers.join(','),
@@ -388,21 +397,6 @@ function counts() {
   return sums
 }
 
-/** Stellplätze längs, schräg und quer, passend zur Gesamtzahl. Entfällt, wenn schon danach aufgeteilt ist. */
-function orientations() {
-  if (theme === 'orientation' || !(place || visible)) return []
-  const { values, columns } = THEMES.orientation
-  const sums = Object.fromEntries(Object.keys(values).map((key) => [key, place ? (place[columns[key]] ?? 0) : 0]))
-  for (const row of place ? [] : visible) {
-    if (Object.keys(THEMES).some((key) => hidden[key].has(classOf(key, row[key])))) continue
-    sums[classOf('orientation', row.orientation)] += row.capacity ?? 0
-  }
-  const names = { parallel: 'längs', diagonal: 'schräg', perpendicular: 'quer', other: 'Ausrichtung nicht erfasst' }
-  return Object.entries(names)
-    .filter(([key]) => key !== 'other' || sums.other)
-    .map(([key, name]) => [name, number(sums[key])])
-}
-
 const size = (m2) => (m2 < 10000 ? `${number(m2)} m²` : m2 < 1e6 ? `${number(m2 / 1e4, 1)} ha` : `${number(m2 / 1e6, 1)} km²`)
 
 function showNumbers() {
@@ -414,9 +408,10 @@ function showNumbers() {
   }`
   if (place) {
     $('total').textContent = number(place.capacity)
-    $('note').textContent = `Am Straßenrand, ${coverage(place.coverage_percent)} der Straßenseiten sind in OSM erfasst.${
-      place.capacity ? ` ${share(place.capacity_estimated, place.capacity)} der Stellplätze sind aus der Länge geschätzt.` : ''
-    }`
+    $('note').textContent =
+      place.is_comparable === false
+        ? `Bisher erfasst. Tatsächlich gibt es mehr: Erst ${coverage(place.coverage_percent)} der Straßenseiten sind in OpenStreetMap eingetragen.`
+        : `Am Straßenrand, ${coverage(place.coverage_percent)} der Straßenseiten sind erfasst.`
   } else {
     $('total').textContent = sums ? number(shown.reduce((sum, key) => sum + sums[key], 0)) : '–'
   }
@@ -441,30 +436,18 @@ function showNumbers() {
   )
   const facts = place
     ? [
-        ['öffentlich zugänglich', number(place.capacity_public)],
         ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
-        ['dauerhaft eingeschränkt, z. B. Ladezone', number(place.capacity_restricted)],
-        ['nur zeitweise eingeschränkt', number(place.capacity_restricted_temporary)],
-        ['Behindertenparkplätze', number(place.capacity_disabled)],
-        ['belegte Fläche, geschätzt', size(place.capacity_area_m2)],
-        ['Parkstreifen', `${number(place.parking_km)} km`],
-        ['zusätzlich abseits der Straße', number(place.lot_capacity)],
-        ...(place.lot_capacity
-          ? [
-              ['davon als öffentlich ausgewiesen', share(place.lot_capacity_public, place.lot_capacity)],
-              ['davon geschätzt', share(place.lot_capacity_estimated, place.lot_capacity)],
-            ]
-          : []),
+        ['Platzbedarf, geschätzt', size(place.capacity_area_m2)],
       ]
     : area
       ? [['Größe der Fläche', size(squareMetres(area))]]
       : []
   $('facts').replaceChildren(
-    ...[...orientations(), ...facts].flatMap(([name, value]) => [
-      element('dt', { textContent: name }),
-      element('dd', { textContent: value }),
-    ]),
+    ...facts.flatMap(([name, value]) => [element('dt', { textContent: name }), element('dd', { textContent: value })]),
   )
+  const region = place && regionNames.get(place.id)
+  $('region-link').hidden = !region
+  if (region) $('region-link').firstElementChild.href = regionPage(region)
 }
 
 const COUNTED = ['id', 'capacity', ...Object.keys(THEMES)].join(',')
@@ -502,7 +485,7 @@ async function countArea() {
     )
     for (const { segment_id: id } of spaces.flat()) cut.set(id, cut.get(id) + 1)
     visible = found.map((row) => (cut.has(row.id) ? { ...row, capacity: cut.get(row.id) } : row))
-    $('note').textContent = `${number(found.length)} Parkstreifen, am Rand zählen nur Stellplätze innerhalb der Fläche.`
+    $('note').textContent = 'Am Straßenrand, soweit in OpenStreetMap erfasst.'
   } catch (error) {
     if (signal.aborted) return
     console.error(error)
@@ -540,9 +523,7 @@ async function countVisible() {
       const turned = isTurned()
       const inside = turned ? features.filter(isVisible) : features
       visible = inside.map((feature) => feature.properties)
-      $('note').textContent = `${number(inside.length)} Parkstreifen, ${
-        turned ? 'deren Mitte im Ausschnitt liegt' : 'auch solche, die nur zum Teil im Ausschnitt liegen'
-      }.`
+      $('note').textContent = 'Am Straßenrand, soweit in OpenStreetMap erfasst.'
     }
   } catch (error) {
     if (signal.aborted) return
@@ -656,6 +637,8 @@ map.on('moveend', () => {
 
 // ---- Ebenen
 
+// Aus einem Link können andere Ebenen kommen, dann soll man sie sehen.
+$('layer-choice').open = Object.entries(LAYERS).some(([key, { on }]) => Boolean(on) !== (key === 'segment'))
 $('layers').append(
   ...Object.entries(LAYERS).map(([key, { label, color, ids, on, from }]) => {
     const box = element('input', { type: 'checkbox', checked: Boolean(on) })
@@ -671,7 +654,7 @@ $('layers').append(
       node.style.background = background
       return node
     }
-    // Parkstreifen und ausgestanzte Flächen haben mehrere Farben.
+    // Parkstreifen und freigehaltene Flächen haben mehrere Farben.
     const row = element('label', {}, box, ...(key === 'segment' || !color ? [] : [swatch(color)]), label)
     row.append(element('small', { textContent: `ab ZL ${from ?? MIN_ZOOM}`, title: 'Zoomstufe, ab der die Ebene erscheint' }))
     if (key !== 'cutout') return element('li', {}, row)
@@ -715,6 +698,16 @@ async function loadPlaces() {
     places.push({ id, name, detail, key: searchKey(name), level: Number(level ?? 0) })
   }
   places.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, 'de'))
+}
+
+/** Eine Region kann als sie selbst oder als ihre Verwaltungsgrenze gewählt sein. */
+async function loadRegionNames() {
+  const { features } = await getJson(`${items('region')}?limit=1000&properties=name,source&transform=ST_PointOnSurface`)
+  for (const { properties: { name, source } } of features) {
+    regionNames.set(`region/${name}`, name)
+    if (source.startsWith('relation ')) regionNames.set(source.replace('relation ', 'relation/'), name)
+  }
+  if (place) showNumbers()
 }
 
 const FIT = { padding: 30, animate: false, maxZoom: 17 }
@@ -972,7 +965,7 @@ map.on('click', (event) => {
       })
     // Fläche und Rand derselben Fläche nur einmal
     const unique = new Map(found.map((entry) => [entry.join('|'), entry])).values()
-    const content = details('Ausgestanzte Fläche', [...unique].flatMap(([reason, streets]) => [
+    const content = details('Freigehaltene Fläche', [...unique].flatMap(([reason, streets]) => [
       ['Grund', reason],
       ['gilt für', streets],
     ]))
@@ -1004,33 +997,15 @@ for (const { ids } of [...Object.values(LAYERS), { ids: ['districts'] }]) {
   }
 }
 
-// ---- Downloads
-
-async function showRegions() {
-  try {
-    const { regions } = await getJson('export/exports.json')
-    $('regions').replaceChildren(
-      ...regions.region.map(({ name, label, lastUpdate }) => {
-        const button = element('button', { type: 'button', textContent: label, title: 'Auf der Karte zeigen' })
-        button.addEventListener('click', async () => {
-          const { features } = await getJson(`export/${name}/region_${name}.geojson`)
-          map.jumpTo({ center: boundsOf(features[0].geometry).getCenter(), zoom: MIN_COUNT_ZOOM + 0.5 })
-        })
-        return element('li', {}, button, ` Stand ${lastUpdate} `, element('a', { href: regionPage(name), textContent: 'Statistik' }), fileLinks(name))
-      }),
-    )
-  } catch {
-    $('regions').replaceChildren('Noch keine Downloads vorhanden.')
-  }
-}
-
-$('qgis').textContent = `${base}api/`
-// Vor update(), das die Adresse neu schreibt
-const wanted = { place: address.get('gebiet'), street: address.get('strasse'), area: fromAddress(address.get('flaeche')) }
 update()
 countVisible()
 loadPlaces().catch(console.error)
-if (wanted.place) choosePlace(wanted.place, !hasPosition).catch(console.error)
-else if (wanted.street) chooseStreet(wanted.street, !hasPosition).catch(console.error)
-else if (wanted.area) chooseArea(wanted.area, !hasPosition).catch(console.error)
-showRegions()
+loadRegionNames().catch(console.error)
+const failed = (error) => {
+  console.error(error)
+  running?.abort()
+  $('note').textContent = 'Die Auswahl aus dem Link ließ sich nicht laden. Bitte die Seite neu laden.'
+}
+if (wanted.place) choosePlace(wanted.place, !hasPosition).catch(failed)
+else if (wanted.street) chooseStreet(wanted.street, !hasPosition).catch(failed)
+else if (wanted.area) chooseArea(wanted.area, !hasPosition).catch(failed)

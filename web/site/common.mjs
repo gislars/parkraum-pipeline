@@ -10,6 +10,13 @@ export const number = (value, digits = 0) =>
 /** Anteil erfasster Straßenseiten, mit Nachkommastelle: Sonst stünde bei 99,6 schon 100. */
 export const coverage = (percent) => (percent === undefined || percent === null ? '–' : `${number(percent, 1)} %`)
 
+/** Tabellenzelle mit dem Anteil erfasster Straßenseiten als Balken. */
+export function coverageCell(percent) {
+  const cell = element('td', { className: 'number meter', textContent: coverage(percent) })
+  cell.style.setProperty('--share', `${percent ?? 0}%`)
+  return cell
+}
+
 /** Anteil in ganzen Prozent, der nie fälschlich „alle“ oder „keine“ sagt. */
 export function share(part, whole) {
   if (!whole) return '–'
@@ -102,10 +109,8 @@ export const GERMAN = {
 }
 
 export const FILES = [
-  ['statistics.xlsx', 'Statistik (Excel)'],
+  ['statistics.xlsx', 'alle Zahlen (Excel)'],
   ['segment.gpkg', 'Parkstreifen (GeoPackage)'],
-  ['parking_lot.gpkg', 'Parkplätze'],
-  ['QUELLE.txt', 'Quelle, Lizenz und Erläuterung'],
   ['', 'alle Dateien'],
 ]
 export function fileLinks(name) {
@@ -125,7 +130,7 @@ export const MANAGEMENT = {
     mixed: ['Parkschein oder Bewohnerausweis', '#d99a00'],
     residents: ['nur Bewohner', '#6d3fc0'],
     reserved: ['reserviert oder Halteverbot', '#0b5cad'],
-    other: ['nicht eindeutig erfasst', NONE],
+    other: ['Regelung nicht bekannt', NONE],
   },
   columns: {
     free: 'capacity_rule_free',
@@ -139,11 +144,12 @@ export const MANAGEMENT = {
 
 export const regionPage = (name) => `region.html?name=${encodeURIComponent(name)}`
 
-/** Alle Regionen mit Namen, Kennzahlen und Grenze. */
-export async function loadRegions() {
+/** Alle Regionen mit Namen, Kennzahlen und Grenze. Mit `areas` auch die Zahlen aller Gebiete darin. */
+export async function loadRegions({ areas = false } = {}) {
+  const only = areas ? '' : '&filter=admin_level%20IS%20NULL'
   const [regions, statistics, exported] = await Promise.all([
     getJson(`${items('region')}?limit=1000&transform=ST_Simplify,0.0005`),
-    getJson(`${items('statistics')}?limit=10000&transform=ST_PointOnSurface`),
+    getJson(`${items('statistics')}?limit=10000&transform=ST_PointOnSurface${only}`),
     // Vor dem ersten Lauf der Downloads fehlt die Datei.
     getJson('export/exports.json').catch(() => ({ regions: { region: [] } })),
   ])
@@ -159,7 +165,6 @@ export async function loadRegions() {
         name,
         geometry,
         label: labels.get(name) ?? byId.get(relation)?.name ?? titled(name),
-        density: numbers.capacity / numbers.area_km2,
         // Die Verwaltungsgrenze hat den besseren Namen als die Region.
         place: byId.has(relation) ? relation : byId.has(`region/${name}`) && `region/${name}`,
         hasFiles: labels.has(name),

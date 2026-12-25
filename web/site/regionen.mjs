@@ -1,35 +1,24 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, attribution, background, base, boundsOf, coverage, element, fileLinks, loadRegions, number, regionPage, showTable,
+  $, GERMAN, attribution, background, boundsOf, coverageCell, element, loadRegions, number, regionPage, showTable,
 } from './common.mjs'
 
 const COLUMNS = [
   { key: 'label', title: 'Region' },
-  { key: 'capacity', title: 'Stellplätze', numeric: true },
   { key: 'coverage_percent', title: 'erfasst', numeric: true },
-  { key: 'density', title: 'je km²', numeric: true },
-  { key: 'calculated_at', title: 'Berechnet am' },
-  { title: 'Downloads' },
+  { key: 'capacity', title: 'Stellplätze am Straßenrand', numeric: true },
 ]
 
 const link = ({ name }) => regionPage(name)
 
 function row(region) {
   const known = region.calculated_at !== undefined
-  const cell = (value) => element('td', { className: 'number', textContent: known ? value : '–' })
   const name = element('td', {}, element('a', { href: link(region), textContent: region.label }))
   if (!known) name.append(element('small', { textContent: 'noch keine Zahlen' }))
   if (region.open_cells) name.append(element('small', { textContent: 'wird noch berechnet, Zahlen vorläufig' }))
-  return element(
-    'tr',
-    {},
-    name,
-    cell(number(region.capacity)),
-    cell(coverage(region.coverage_percent)),
-    cell(number(region.density)),
-    element('td', { textContent: known ? new Date(region.calculated_at).toLocaleDateString('de-DE') : '–' }),
-    element('td', {}, region.hasFiles ? fileLinks(region.name) : '–'),
-  )
+  const capacity = element('td', { className: 'number', textContent: known ? number(region.capacity) : '–' })
+  if (region.is_comparable === false) capacity.append(element('small', { textContent: 'bisher erfasst' }))
+  return element('tr', {}, name, coverageCell(region.coverage_percent), capacity)
 }
 
 function showMap(regions) {
@@ -65,12 +54,19 @@ function showMap(regions) {
 
 try {
   const { regions } = await loadRegions()
+  const osm = regions.find((region) => region.osm_timestamp)?.osm_timestamp
   $('summary').textContent = regions.length
-    ? `${number(regions.length)} ${regions.length === 1 ? 'Region ist' : 'Regionen sind'} importiert. Ein Klick auf Punkt oder Namen öffnet die Statistik mit Bezirken und Stadtteilen.`
+    ? `Wähle eine Region, um ihre Zahlen zu sehen.${osm ? ` Stand: ${new Date(osm).toLocaleDateString('de-DE')}.` : ''}`
     : 'Noch keine Region angelegt.'
   showTable($('head'), $('rows'), COLUMNS, regions, row)
-  showMap(regions)
+  // Ohne Karte bleibt die Tabelle.
+  try {
+    showMap(regions)
+  } catch (error) {
+    console.error(error)
+    $('map').hidden = true
+  }
 } catch (error) {
   console.error(error)
-  $('summary').textContent = `Die API unter ${base}api/ antwortet gerade nicht.`
+  $('summary').textContent = 'Die Zahlen lassen sich gerade nicht laden. Bitte später noch einmal versuchen.'
 }

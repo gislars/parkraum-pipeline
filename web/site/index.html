@@ -2,84 +2,57 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>
+  // Bis Dezember 2026 lag hier die Karte: Links mit Auswahl oder Position führen weiter dorthin.
+  const parameters = new URLSearchParams(location.search)
+  if (['gebiet', 'strasse', 'flaeche', 'thema', 'ohne', 'ebenen'].some((key) => parameters.has(key)) || /[#&]map=/.test(location.hash))
+    location.replace(`karte.html${location.search}${location.hash}`)
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parkraum-Daten</title>
+<title>Parkraum – Wie viel Platz ist am Straßenrand fürs Parken da?</title>
+<meta name="description" content="Offene Daten zum Parken am Straßenrand, berechnet aus OpenStreetMap.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="overview landing">
 <main>
   <header>
-    <nav><b>Karte</b> <a href="regionen.html">Alle Regionen</a></nav>
-    <h1>Parkraum-Daten</h1>
-    <p>Wo am Straßenrand geparkt werden kann, berechnet aus OpenStreetMap.</p>
+    <nav aria-label="Seiten"><a href="./" aria-current="page">Parkraum</a> <a href="regionen.html">Regionen</a> <a href="karte.html">Karte</a></nav>
+    <h1>Wie viel Platz ist am Straßenrand fürs Parken da?</h1>
+    <p>Parkraum berechnet aus OpenStreetMap, wo am Straßenrand geparkt werden kann und wie viele Autos dort Platz haben. Offene Daten für alle, die Straßen neu aufteilen wollen.</p>
+    <p class="actions"><a class="button" href="regionen.html">Region auswählen</a> <a class="button plain" href="karte.html">Karte öffnen</a></p>
   </header>
-
-  <section>
-    <label class="title" for="place">Suche</label>
-    <div class="search">
-      <input id="place" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"
-        placeholder="Straße, Stadt, Bezirk oder Ortsteil" autocomplete="off" spellcheck="false">
-      <ul id="hits" role="listbox" aria-label="Treffer" hidden></ul>
-    </div>
-    <p class="links">
-      <button id="share" type="button">Link zu dieser Ansicht kopieren</button>
-      <button id="clear" type="button" hidden>Auswahl aufheben</button>
-    </p>
+  <section id="berechnung">
+    <h2>So wird gerechnet</h2>
+    <p>Wir messen, wo am Straßenrand geparkt werden darf, ziehen alles ab, was frei bleiben muss, und zählen, wie viele Autos auf den Rest passen.</p>
+    <ol>
+      <li><b>Nachsehen, wo geparkt wird.</b> In OpenStreetMap steht für viele Straßenseiten, ob und wie dort geparkt wird.</li>
+      <li><b>Abziehen, was frei bleiben muss:</b> Kreuzungen, Zufahrten, Zebrastreifen, Ampeln, Haltestellen und eingetragene Hindernisse.</li>
+      <li><b>Autos zählen.</b> Ein längs geparktes Auto braucht mit Abstand 5,2 m Bordstein, ein quer geparktes 2,5 m. Steht in OpenStreetMap schon eine Anzahl, gilt diese.</li>
+      <li><b>Regeln zuordnen:</b> kostenlos, mit Parkschein oder nur für Bewohner.</li>
+      <li><b>Zusammenzählen</b> für jede Region, jeden Bezirk und jeden Stadtteil.</li>
+    </ol>
+    <figure>
+      <div class="scroll" tabindex="0" role="group" aria-label="Rechenbeispiel als Bild">
+        <img src="rechenbeispiel.svg" width="920" height="300" loading="lazy" alt="Straßenseite von 100 m: Zwei Querstraßen, eine Zufahrt und ein Baum bleiben frei. Auf den drei Abschnitten dazwischen stehen 5, 5 und 3 Autos.">
+      </div>
+      <figcaption>Ein Beispiel: Von 100 m Straßenseite bleiben 72 m zum Parken. Darauf passen 13 Autos, ohne die Abzüge wären es 19.</figcaption>
+    </figure>
+    <p><a href="https://github.com/gislars/parkraum-pipeline/blob/main/docs/methodik.md">Alle Maße und Regeln im Einzelnen</a></p>
   </section>
-
-  <section aria-labelledby="total-title">
-    <h2 id="total-title">Stellplätze im Kartenausschnitt</h2>
-    <p id="total" aria-live="polite">–</p>
-    <p id="note" class="muted"></p>
-    <p class="links">
-      <button id="draw" type="button">Eigene Fläche zeichnen</button>
-      <button id="draw-finish" type="button" hidden>Fertig</button>
-      <button id="draw-undo" type="button" hidden>Letzten Punkt entfernen</button>
-      <button id="draw-remove" type="button" hidden>Fläche entfernen</button>
-    </p>
-    <p id="draw-hint" class="muted" role="status" hidden></p>
-    <label class="field">Aufteilen nach
-      <select id="theme"></select>
-    </label>
-    <ul id="classes"></ul>
-    <dl id="facts"></dl>
-  </section>
-
   <section>
-    <h2>Ebenen</h2>
-    <ul id="layers"></ul>
-  </section>
-
-  <section>
-    <h2>Diese Auswahl aus der API</h2>
-    <code id="request"></code>
-    <p class="links">
-      <button id="copy" type="button">Adresse kopieren</button>
-      <a id="open" target="_blank" rel="noopener">Öffnen</a>
-      <a id="save" download="parkraum.geojson">Als GeoJSON laden</a>
-    </p>
-  </section>
-
-  <section>
-    <h2>Regionen herunterladen</h2>
-    <p class="muted">Bei Nutzung und Weitergabe bitte nennen: „© OpenStreetMap-Mitwirkende, ODbL“.</p>
-    <ul id="regions"><li>Wird geladen …</li></ul>
-  </section>
-
-  <section>
-    <h2>In eigenen Anwendungen nutzen</h2>
-    <ul>
-      <li><a href="api/collections.html">Alle Datensätze</a> und <a href="api/api.html">API-Dokumentation</a></li>
-      <li><a href="tiles/">Vektorkacheln</a> für eigene Karten</li>
-      <li>In QGIS unter „WFS / OGC API – Features“ diese Adresse eintragen:<br><code id="qgis"></code></li>
+    <h2>Gut zu wissen</h2>
+    <ul class="points">
+      <li><b>Gezählt wird der Platz,</b> nicht ob er gerade frei ist.</li>
+      <li><b>Die meisten Zahlen sind geschätzt:</b> aus der Länge der Parkstreifen, nicht vor Ort gezählt.</li>
+      <li><b>Vielerorts fehlen noch Daten.</b> Dort gibt es mehr Stellplätze als angezeigt. Freiwillige tragen sie in OpenStreetMap ein, <a href="https://wiki.openstreetmap.org/wiki/DE:Key:parking:both">du kannst mitmachen</a>.</li>
     </ul>
   </section>
-
-  <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. Nicht überall ist das Parken vollständig erfasst.</footer>
+  <section id="daten">
+    <h2>Daten nutzen</h2>
+    <p>Dateien zum Herunterladen stehen auf der Seite jeder <a href="regionen.html">Region</a>. Für eigene Anwendungen gibt es eine <a href="api/api.html">API</a>, auch für QGIS, und <a href="tiles/">Vektorkacheln</a>. Bitte nenne als Quelle „© OpenStreetMap-Mitwirkende, ODbL“.</p>
+  </section>
+  <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a></footer>
 </main>
-<div id="map" role="region" aria-label="Karte"></div>
-<script type="module" src="app.mjs"></script>
 </body>
 </html>
