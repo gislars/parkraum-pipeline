@@ -42,6 +42,8 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
   ([ADR 0029](docs/adr/0029-diagramme.md)).
 - **Verlauf der Erfassung** seit 2021 auf der Seite jeder Region. Die Vergangenheit liest `make history` einmalig aus
   einer OSM-Historie, ein neuer Import ist nicht nötig ([ADR 0027](docs/adr/0027-verlauf.md)).
+- **Schutz vor Missbrauch:** Limits je Besucher und für alle zusammen, Sperren für Bots. Der Reverse Proxy muss dafür `X-Real-IP`
+  weitergeben ([Vorlagen](proxy/README.md), [ADR 0030](docs/adr/0030-missbrauch.md)).
 - **Fehler in OSM-Daten** in `api.tag_issue`, etwa widersprüchliche Tags oder zu schmale Fahrgassen.
 - **Quelle, Lizenz und Datenstand** in allen exportierten Dateien, dazu ein [Methodikbericht](docs/methodik.md).
 

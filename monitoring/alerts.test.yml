@@ -7,6 +7,7 @@ tests:
     input_series:
       - {series: 'parkraum_http_requests_total{kind="API",status="2xx",cache="NONE"}', values: "0+90x120"}
       - {series: 'parkraum_http_requests_total{kind="API",status="5xx",cache="NONE"}', values: "0+10x120"}
+      - {series: 'parkraum_http_requests_total{kind="API",status="429",cache="NONE"}', values: "0+300x120"}
       - {series: 'probe_success{job="pages",instance="Öffentliche Adresse"}', values: "0x120"}
       - {series: 'probe_ssl_earliest_cert_expiry{job="pages",instance="Öffentliche Adresse"}', values: "864000x120"}
       - {series: 'node_memory_MemAvailable_bytes{job="server",instance="node:9100"}', values: "5x120"}
@@ -21,6 +22,7 @@ tests:
         eval_time: 100m
         exp_samples:
           - {labels: '{alertname="WebErrors"}', value: 1}
+          - {labels: '{alertname="Rejected"}', value: 1}
           - {labels: '{alertname="PublicAddress"}', value: 1}
           - {labels: '{alertname="Certificate"}', value: 1}
           - {labels: '{alertname="Memory"}', value: 1}
@@ -44,6 +46,7 @@ tests:
     input_series:
       - {series: 'parkraum_http_requests_total{kind="API",status="2xx",cache="NONE"}', values: "0+1x120"}
       - {series: 'parkraum_http_requests_total{kind="API",status="5xx",cache="NONE"}', values: "0+0.1x120"}
+      - {series: 'parkraum_http_requests_total{kind="API",status="429",cache="NONE"}', values: "0+50x120"}
       - {series: 'probe_success{job="pages",instance="Öffentliche Adresse"}', values: "1x120"}
       - {series: 'probe_ssl_earliest_cert_expiry{job="pages",instance="Öffentliche Adresse"}', values: "5184000x120"}
       - {series: 'node_memory_MemAvailable_bytes{job="server",instance="node:9100"}', values: "70x120"}

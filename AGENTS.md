@@ -12,7 +12,8 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `src/parkraum/sql/changed_tiles.sql`: welche Kartenkacheln sich geändert haben (ADR 0023).
 - `src/parkraum/sql/core.sql`: Ergebnistabellen, öffentliche Views `api`, alte Schnittstelle `processing`.
   Deren Namen, Spalten und Typen lesen fremde Anwendungen: nie ändern (ADR 0021).
-- `web/`: Webserver, Startseite und Einstellungen für Kacheln und API.
+- `web/`: Webserver, Startseite und Einstellungen für Kacheln und API. Limits je Besucher: `limits.conf` (ADR 0030).
+- `proxy/`: Vorlagen für nginx und fail2ban auf dem Server, davon startet nichts in Docker.
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
 - `src/parkraum/sql/queue/`: welche Kacheln neu berechnet werden müssen.
 - `src/parkraum/parameters.toml`: alle fachlichen Zahlen.

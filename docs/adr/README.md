@@ -32,3 +32,4 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 27. [Verlauf der Erfassung aus der OSM-Historie](0027-verlauf.md)
 28. [Mehr Abstand an Radwegen und Wendeplätzen](0028-radwege-und-wendeplaetze.md)
 29. [Prometheus und Grafana für den Verlauf](0029-diagramme.md)
+30. [Limits im Webserver, Sperren auf dem Server](0030-missbrauch.md)

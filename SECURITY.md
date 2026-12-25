@@ -15,8 +15,12 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
 - Die fertigen Images von Kacheldienst und API sind von 2025 und enthalten Bibliotheken mit bekannten Lücken, neuere
   gibt es nicht. `make security` prüft sie deshalb nicht mit. Sie laufen ohne Capabilities, mit schreibgeschütztem
   Dateisystem und reinem Lesezugriff. Vor dem öffentlichen Betrieb sollten sie mit aktuellem Go selbst gebaut werden.
-- Vor den Webserver (`make serve`) gehört ein Reverse Proxy mit TLS und einer Begrenzung der Anfragen je Adresse.
-  Er muss `Host` und `X-Forwarded-Proto` weitergeben, sonst nennt die API falsche Adressen.
+- Vor den Webserver (`make serve`) gehört ein Reverse Proxy mit TLS. Er muss `Host` und `X-Forwarded-Proto`
+  weitergeben, sonst nennt die API falsche Adressen, und `X-Real-IP`, sonst begrenzt der Webserver keine Anfragen.
+- Vorlagen für nginx und für Sperren mit fail2ban liegen in [proxy](proxy/README.md)
+  ([ADR 0030](docs/adr/0030-missbrauch.md)).
+- Die Protokolle des Reverse Proxy enthalten IP-Adressen. Aufbewahrung und Sperren gehören in die
+  Datenschutzerklärung.
 - `PUBLIC_URL` in `.env` auf die öffentliche Adresse setzen. Sie steht in `exports.json`.
 - Weitere Dienste mit einem eigenen Login betreiben, der Mitglied von `parkraum_reader` ist, nie mit dem Nutzer
   `parkraum`.

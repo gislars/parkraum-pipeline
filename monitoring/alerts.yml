@@ -11,6 +11,12 @@ groups:
         for: 5m
         annotations: {summary: Mehr als 2 % der Anfragen scheitern}
 
+      - alert: Rejected
+        # Einzelne Scanner bleiben darunter, die Limits halten sie ohnehin auf.
+        expr: sum(increase(parkraum_http_requests_total{status=~"403|429"}[10m])) > 2000
+        for: 5m
+        annotations: {summary: Mehr als 2000 abgewiesene Anfragen in 10 Minuten}
+
       - alert: PublicAddress
         expr: probe_success{instance="Öffentliche Adresse"} == 0
         for: 10m

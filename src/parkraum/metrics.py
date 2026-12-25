@@ -84,6 +84,7 @@ SYSTEM = {
     "parkraum_network_bytes_total": "Übertragene Daten je Netzwerkkarte",
     "parkraum_server_updates": "Ausstehende Updates, alle und nur Sicherheit",
     "parkraum_server_reboot_required": "1 = der Server braucht einen Neustart",
+    "parkraum_banned_addresses": "Gerade gesperrte Adressen je Regel von fail2ban",
 }
 
 
@@ -95,6 +96,7 @@ def collect() -> str:
             **system.containers(),
             **system.network(),
             **system.updates(),
+            **system.bans(),
         }.items()
     ]
     is_up = False

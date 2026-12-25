@@ -465,7 +465,8 @@
   {
    "id": 10,
    "type": "timeseries",
-   "title": "Fehler",
+   "title": "Fehler und Abgewiesene",
+   "description": "403: gesperrter Bot. 429: zu viele Anfragen. 4xx: andere, meist Suche nach Sicherheitslücken. 5xx: eigene Störung oder zu viele Besucher zugleich.",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -479,7 +480,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (status) (rate(parkraum_http_requests_total{status=~\"4xx|5xx\"}[5m])) * 60",
+     "expr": "sum by (status) (rate(parkraum_http_requests_total{status=~\"403|429|4xx|5xx\"}[5m])) * 60",
      "legendFormat": "{{status}} je Minute"
     }
    ],
@@ -533,7 +534,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (cache) (rate(parkraum_http_requests_total{kind=\"Kacheln\"}[5m])) * 60",
+     "expr": "sum by (cache) (rate(parkraum_http_requests_total{kind=\"Kacheln\",cache!=\"NONE\"}[5m])) * 60",
      "legendFormat": "{{cache}}"
     }
    ],
@@ -636,7 +637,7 @@
    "gridPos": {
     "x": 0,
     "y": 30,
-    "w": 24,
+    "w": 16,
     "h": 7
    },
    "targets": [
@@ -679,6 +680,62 @@
     }
    },
    "description": "Läuft auch ohne Besucher und zeigt, wenn etwas langsamer wird"
+  },
+  {
+   "id": 25,
+   "type": "timeseries",
+   "title": "Gesperrte IP-Adressen",
+   "description": "Von fail2ban gerade gesperrt, je Regel. parkraum-scan: Suche nach Sicherheitslücken. parkraum-limit: dauernd zu viele Anfragen. sshd: Anmeldeversuche. Ihre Anfragen fehlen in den anderen Diagrammen.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 30,
+    "w": 8,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_banned_addresses",
+     "legendFormat": "{{jail}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
   },
   {
    "id": 14,

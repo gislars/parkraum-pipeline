@@ -10,8 +10,8 @@ from urllib.request import urlopen
 GRAFANA = sys.argv[1]
 WAIT_SECONDS = 90
 DASHBOARDS = Path(__file__).parents[1] / "monitoring/grafana/dashboards"
-# Fehlen ohne Zertifikat, ohne gescheiterte Anfragen und ohne `make follow` zu Recht.
-MAY_BE_EMPTY = ("probe_ssl_earliest_cert_expiry", "4xx|5xx", "parkraum_follow")
+# Fehlen ohne Zertifikat und ohne `make follow` zu Recht.
+MAY_BE_EMPTY = ("probe_ssl_earliest_cert_expiry", "parkraum_follow")
 
 
 def query(expression):

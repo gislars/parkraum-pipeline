@@ -72,9 +72,45 @@ grep -q "^PROBLEM  *Aktualisierung:" <<< "$health" || { echo "$health"; exit 1; 
 for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /export/.exports.json.partial /export/.tile-version/; do
     if curl -fsS -o /dev/null "http://localhost:$WEB_PORT$path" 2> /dev/null; then echo "Offen: $path"; exit 1; fi
 done
+# Limits je Besucher und Sperren für Bots (ADR 0030)
+web="http://localhost:$WEB_PORT"
+answer() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
+flood() { # Adresse des Besuchers, Pfad: wie oft 120 gleichzeitige Anfragen abgewiesen werden
+    local header=(); test -z "$1" || header=(-H "X-Real-IP: $1")
+    curl -sS -Z --parallel-max 50 "${header[@]}" -o /dev/null -w '%{http_code}\n' "$web$2?[1-120]" | grep -c 429 || true
+}
+test "$(flood 192.0.2.1 /api/)" -gt 0 || { echo "Die API hat kein Limit"; exit 1; }
+test "$(answer -H 'X-Real-IP: 192.0.2.2' "$web/api/")" = 200 || { echo "Limit trifft andere Besucher"; exit 1; }
+test "$(flood 192.0.2.3 /)" = 0 || { echo "Limit für Seiten zu streng"; exit 1; }
+test "$(flood '' /api/)" = 0 || { echo "Limit ohne X-Real-IP"; exit 1; }
+# Bei IPv6 zählt das ganze Netz, auch verkürzt geschrieben.
+# Allein kämen vom zweiten Rechner rund 60 durch, das Kontingent hat aber schon der erste verbraucht.
+flood 2001:db8:1:2::1 /api/ > /dev/null
+test "$(flood 2001:db8:1:2:3::4 /api/)" -gt 80 || { echo "IPv6-Netz nicht erkannt"; exit 1; }
+test "$(answer -H 'X-Real-IP: 2001:db8:1:3::1' "$web/api/")" = 200 || { echo "Fremdes IPv6-Netz begrenzt"; exit 1; }
+retry=$(curl -sS -Z --parallel-max 50 -H 'X-Real-IP: 192.0.2.4' -D - -o /dev/null "$web/api/?[1-120]")
+grep -qi '^retry-after: 10' <<< "$retry" || { echo "Retry-After fehlt"; exit 1; }
+# Viele Besucher zugleich: Die Obergrenze für alle greift, eigene Prüfungen kommen durch, danach ist alles wie vorher.
+crowd=()
+for number in $(seq 1 150); do
+    crowd+=(-sS -o /dev/null -w '%{http_code}\n' -H "X-Real-IP: 198.51.100.$number"
+        "$web/api/collections/api.segment/items.json?limit=10000" --next)
+done
+curl -Z --parallel-immediate --parallel-max 150 "${crowd[@]}" -sS -o /dev/null -w 'eigene %{http_code}\n' "$web/api/" > crowd.log
+grep -q '^503' crowd.log && grep -q '^200' crowd.log && ! grep -q '^429' crowd.log \
+    || { echo "Obergrenze für alle falsch"; sort crowd.log | uniq -c; exit 1; }
+grep -q '^eigene 200' crowd.log || { echo "Obergrenze trifft eigene Prüfungen"; exit 1; }
+test "$(answer -H 'X-Real-IP: 198.51.100.200' "$web/api/")" = 200 || { echo "Obergrenze bleibt hängen"; exit 1; }
+test "$(answer -A 'GPTBot/1.4' "$web/api/")" = 403 || { echo "Bot liest die API"; exit 1; }
+test "$(answer -A 'GPTBot/1.4' "$web/processing.parking_segments.json")" = 403 || { echo "Bot liest die alte Schnittstelle"; exit 1; }
+for path in / /robots.txt; do
+    test "$(answer -A 'GPTBot/1.4' "$web$path")" = 200 || { echo "Bot darf nicht lesen: $path"; exit 1; }
+done
+test "$(answer -A 'l9scan/2.0' "$web/")" = 403 || { echo "Scanner nicht gesperrt"; exit 1; }
 monitoring/server.sh
 echo "== make metrics"
 make metrics > step.log 2>&1 < /dev/null || { tail -n 20 step.log; exit 1; }
+echo "parkraum-scan 0" > output/bans.txt
 python3 tests/dashboard.py "http://localhost:$GRAFANA_PORT"
 if curl -fsS -o /dev/null "http://localhost:$WEB_PORT/metrics" 2> /dev/null; then echo "Offen: /metrics"; exit 1; fi
 echo "Anleitung funktioniert."

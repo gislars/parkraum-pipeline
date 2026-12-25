@@ -147,3 +147,37 @@ def test_updates_are_missing_when_unknown_or_old(tmp_path):
     old = time.time() - 25 * 3600
     os.utime(status, (old, old))
     assert system.updates(status) == missing
+
+
+def test_bans_come_from_the_script(tmp_path):
+    """Führt proxy/fail2ban/bans.sh mit nachgebautem fail2ban-client und ohne root aus."""
+    commands = {
+        "fail2ban-client": """if [ $# = 1 ]; then printf '`- Jail list:\\tsshd, parkraum-scan\\n'
+elif [ "$2" = sshd ]; then printf '   |- Currently banned:\\t0\\n   |- Total banned:\\t7\\n'
+else printf '   |- Currently banned:\\t3\\n   `- Banned IP list:\\t192.0.2.1\\n'; fi""",
+        "runuser": 'shift 3; exec "$@"',
+    }
+    for name, text in commands.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{text}\n")
+        (tmp_path / name).chmod(0o755)
+    script = Path(__file__).parents[2] / "proxy/fail2ban/bans.sh"
+    target = tmp_path / "bans.txt"
+    path = f"{tmp_path}:{os.environ['PATH']}"
+    subprocess.run(["sh", script, target], check=True, env={"PATH": path})
+    assert "192.0.2.1" not in target.read_text()
+    assert system.bans(target) == {
+        "parkraum_banned_addresses": [({"jail": "sshd"}, 0), ({"jail": "parkraum-scan"}, 3)]
+    }
+
+
+def test_bans_are_missing_when_unknown_or_old(tmp_path):
+    missing = {"parkraum_banned_addresses": []}
+    status = tmp_path / "bans.txt"
+    assert system.bans(status) == missing
+    status.write_text("sshd\n")
+    assert system.bans(status) == missing
+    status.write_text("sshd 1\n")
+    assert system.bans(status) != missing
+    old = time.time() - 6 * 60
+    os.utime(status, (old, old))
+    assert system.bans(status) == missing

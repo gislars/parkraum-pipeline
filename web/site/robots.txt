@@ -1,0 +1,7 @@
+# Die Seiten dürfen in Suchmaschinen stehen. Wer die Daten braucht, lädt sie bitte unter /export/ als Datei
+# herunter, statt sie über Kacheln oder API abzugreifen.
+User-agent: *
+Disallow: /api/
+Disallow: /tiles/
+Disallow: /export/
+Disallow: /processing.
