@@ -29,6 +29,7 @@ select
     a.restrictions,
     a.restrictions_temporary,
     a.access_type,
+    a.operator_type,
     -- Private Flächen und Taxistände belegen Platz, zählen aber nicht als Parkraum.
     a.access is distinct from 'private' and not a.is_taxi_rank as is_counted,
     st_transform(a.geom, p.srid) as geom_local
@@ -387,6 +388,7 @@ source as (
         k.restrictions,
         k.restrictions_temporary,
         k.access_type,
+        null::text as operator_type,
         k.is_staggered,
         k.geom
     from kerb_line as k
@@ -422,6 +424,7 @@ source as (
         a.restrictions,
         a.restrictions_temporary,
         a.access_type,
+        a.operator_type,
         false,
         l.geom
     from line as l

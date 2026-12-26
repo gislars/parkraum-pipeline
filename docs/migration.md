@@ -63,11 +63,11 @@ mit Berliner Daten vom Dezember 2026.
 
 | Stand | Issues |
 |---|---|
-| Umgesetzt | #2, #9, #21, #30, #48, #64, #66, #70, #71, #72, #77, #80, #85, #86, #87, #89, #91, #92, #97, #98, #100, #101, #106 |
+| Umgesetzt | #2, #9, #21, #30, #48, #61, #64, #66, #70, #71, #72, #77, #80, #85, #86, #87, #89, #91, #92, #97, #98, #100, #101, #106 |
 | Geprüft | #43, #59, #62, #93 (dort gilt kein Parken; der berechnete Bordstein liegt 1 bis 2 m neben dem kartierten) |
 | Geprüft, Rest offen | #4 (Kreuzung stimmt, Parken in scharfen Kurven ohne Kreuzung ungeklärt), #32 (alle Flächen vorhanden; an 124 Flächen in Berlin, meist an Straßenecken, läuft der Streifen etwas um die Ecke) |
 | Umgesetzt, Ort bei Hannover nicht geprüft | #69 |
-| Teilweise | #5 (Bahnübergänge offen), #11 (falsch als `parking=surface` erfasste Flächen zählen als Parkplatz), #40 (nur als Fläche), #61 (nur von der Straße) |
+| Teilweise | #5 (Bahnübergänge offen), #11 (falsch als `parking=surface` erfasste Flächen zählen als Parkplatz), #40 (nur als Fläche) |
 | Offen: Statistik, Export und Karte | #28, #35, #41, #44, #50, #76, #81 |
 | Außerhalb der Berechnung | #14, #19, #105 |
 

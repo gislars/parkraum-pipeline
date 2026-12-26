@@ -324,7 +324,8 @@ select
     r.highway,
     r.name,
     r.surface,
-    r.operator_type,
+    -- Eine Parkfläche kann einen anderen Betreiber haben als die Straße.
+    coalesce(t.operator_type, r.operator_type),
     r.width_m,
     t.position,
     t.orientation,

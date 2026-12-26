@@ -7,6 +7,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 ## Unveröffentlicht
 
 ### Geändert
+- **Betreiber:** `operator_type` in `api.segment` nennt bei Parkflächen und einzelnen Stellplätzen deren eigenen
+  Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
 - **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest. Das Passwort
   `MONITOR_PASSWORD` ergänzen `make monitor` und `make metrics` selbst in `.env`. Ohne `make`: Passwort eintragen,
   `parkraum prepare` ausführen und den Dienst neu starten, sonst meldet er „Datenbank antwortet nicht“.

@@ -177,6 +177,7 @@ function parking.parse_area(tags, is_point)
         location = tags.location,
         is_taxi_rank = tags.taxi == "designated",
         is_space = is_space,
+        operator_type = tags["operator:type"],
     }, {}
     for column, name in pairs(PLAIN_ATTRIBUTES) do
         result[column] = read(name)

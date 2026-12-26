@@ -21,6 +21,21 @@ def test_area_becomes_segment_on_its_side(osm, run):
     assert query("select count(*) from api.space") == [(5,)]
 
 
+@pytest.mark.parametrize(
+    ("street", "area", "expected"),
+    [
+        ({}, {"operator:type": "private"}, "private"),
+        ({"operator:type": "public"}, {"operator:type": "private"}, "private"),
+        ({"operator:type": "private"}, {}, "private"),
+        ({}, {}, None),
+    ],
+)
+def test_operator_of_area_precedes_street(osm, run, street, area, expected):
+    osm.way((0, 0), (100, 0), **SEPARATE, **street)
+    osm.area(20, 5, 30, 2, **area)
+    assert run()("select operator_type from api.segment") == [(expected,)]
+
+
 def test_area_replaces_strip_of_the_street(osm, run):
     osm.way((0, 0), (100, 0), width="10", parking__left="lane")
     osm.area(40, 4, 10, 2, parking="lane", capacity="1")
