@@ -1,6 +1,6 @@
 """Schräge Einmündungen, Radwege an Kreuzungen und Wendekreise (ADR 0028)."""
 
-from math import cos, radians, sin
+from math import cos, pi, radians, sin
 
 import pytest
 
@@ -188,3 +188,16 @@ def test_cycle_track_clearance_reaches_beyond_a_split(osm, run):
     rows = run()(SIDES)
     assert lengths(rows, "right") == [near(86.5), near(89.5)]
     assert lengths(rows, "left") == [near(89.5), near(86.5)]
+
+
+@pytest.mark.parametrize(("split_halves", "inside"), [(0, 21.0), (1, 21.0), (2, 23.3)])
+def test_turning_loop_does_not_clear_itself(osm, run, split_halves, inside):
+    """Hinter einer Teilung führt die eine Hälfte geradeaus auf die andere und so zurück."""
+    upper = [(100 - 15 * cos(pi * i / 8), 15 * sin(pi * i / 8)) for i in range(9)]
+    lower = [(0, 0), *((x, -y) for x, y in upper)]
+    parts = [upper[:2], upper[1:]] if split_halves else [upper]
+    for part in parts:
+        osm.way(*part, **PARALLEL)
+    for part in [lower[:3], lower[2:]] if split_halves == 2 else [lower]:
+        osm.way(*part)
+    assert run()(SIDES) == [("left", near(51.8)), ("right", near(inside))]

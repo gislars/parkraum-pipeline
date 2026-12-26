@@ -143,16 +143,25 @@ where c.place != 0 or c.step = 1;
 create index on junction_member (junction_id, way_id);
 analyze junction_member;
 
+-- Ein Stück, das mehrere Straßen des Knotens erreichen, führt wie der Bogen einer Schleife zu ihm
+-- zurück. Es kreuzt keine von ihnen, sonst würde es sich selbst freihalten.
 create table junction_line as
 select
     m.junction_id,
     m.way_id,
-    st_makeline(
-        case when m.is_reversed then st_reverse(r.geom) else r.geom end
-        order by m.place
-    ) as geom
-from junction_member as m
+    st_makeline(line.geom order by m.place) as geom,
+    st_makeline(line.geom order by m.place) filter (where not m.is_shared) as crossing_geom
+from (
+    select
+        *,
+        count(*) over (partition by junction_id, member_id) > 1 as is_shared
+    from junction_member
+) as m
 inner join road as r on m.member_id = r.way_id
+cross join
+    lateral (
+        select case when m.is_reversed then st_reverse(r.geom) else r.geom end as geom
+    ) as line
 group by m.junction_id, m.way_id;
 
 create index on junction_line (junction_id);
@@ -186,7 +195,7 @@ cross join
     ) as away
 cross join
     lateral (
-        select st_intersection(l.geom, st_buffer(j.geom, p.junction_reach_m)) as geom
+        select st_intersection(l.crossing_geom, st_buffer(j.geom, p.junction_reach_m)) as geom
     ) as arm_line
 cross join lateral (
     select

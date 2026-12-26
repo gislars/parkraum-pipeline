@@ -10,7 +10,7 @@
     "Punkt, parallel, tag": [21, 134, 22],
     "Straße, diagonal, estimated": [191, 8926, 2745],
     "Straße, diagonal, tag": [2, 37, 11],
-    "Straße, parallel, estimated": [2882, 92624, 16933],
+    "Straße, parallel, estimated": [2882, 92669, 16940],
     "Straße, parallel, tag": [7, 69, 10],
     "Straße, perpendicular, estimated": [129, 4028, 1586],
     "Straße, perpendicular, tag": [22, 426, 126]
@@ -25,7 +25,7 @@
   "Ausstanzungen je Grund": {
     "crossing": [1448],
     "driveway": [1474],
-    "junction": [1231],
+    "junction": [1228],
     "obstacle": [817],
     "parking_area": [136],
     "stop": [54],
@@ -38,7 +38,7 @@
     "orientation_assumed": [5]
   },
   "Stellplätze je Bewirtschaftung": {
-    "free": [21979],
+    "free": [21986],
     "mixed": [3973],
     "paid": [4],
     "unknown": [381]
@@ -46,7 +46,7 @@
   "Stellplätze je Zugang": {
     "other": [21],
     "private": [63],
-    "public": [26253]
+    "public": [26260]
   },
   "Stellplätze je Einschränkung": {
     "dauerhaft, access_restriction": [63],
@@ -88,6 +88,6 @@
     "underground": [151]
   },
   "Summe": {
-    "Segmente, Meter, Stellplätze": [4095, 123329, 26337]
+    "Segmente, Meter, Stellplätze": [4095, 123374, 26344]
   }
 }
