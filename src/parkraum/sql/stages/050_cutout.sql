@@ -33,7 +33,7 @@ with meeting as (
         other.away,
         other.geom,
         other.cycle_track_geom,
-        r.geom as other_geom,
+        other.road_geom as other_geom,
         -- Hier läuft die eigene Straße über den Knoten hinweg weiter.
         st_isclosed(own_road.geom) or not st_intersects(j.geom, st_boundary(own_road.geom))
             as is_passing
@@ -41,7 +41,6 @@ with meeting as (
     inner join junction as j on own.junction_id = j.id
     inner join junction_arm as other
         on own.junction_id = other.junction_id and own.way_id != other.way_id
-    inner join road as r on other.way_id = r.way_id
     inner join road as own_road on own.way_id = own_road.way_id
     inner join kerb_line as k on own.way_id = k.way_id
     inner join strip_kerb as sk on k.id = sk.kerb_line_id

@@ -99,3 +99,43 @@ def test_turning_place_leaves_the_next_way_alone(osm, run):
     osm.way((95, 0), (100, 0), parking__both="no")
     osm.node((100, 0), highway="turning_circle")
     assert run()(SIDES) == [("left", near(95)), ("right", near(95))]
+
+
+@pytest.mark.parametrize("split_m", [2, 4, 8])
+def test_crossing_street_split_nearby_clears_like_a_whole_one(osm, run, split_m):
+    """In OSM ist eine Straße oft kurz hinter der Kreuzung geteilt, etwa an einer Querung."""
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, -80), (100, -split_m))
+    osm.way((100, -split_m), (100, 0), (100, split_m))
+    osm.way((100, split_m), (100, 80))
+    assert [length for _, length in run()(SIDES)] == [near(89.5)] * 4
+
+
+@pytest.mark.parametrize("is_reversed", [False, True])
+def test_street_ending_at_a_split_street(osm, run, is_reversed):
+    """Hinter der Einmündung teilen sich die Fahrbahnen, wie Allerstraße und Hermannstraße."""
+    osm.way((0, 0), (100, 0), **PARALLEL)
+    osm.way((100, 4), (100, 0), (100, -80))
+    beyond = [(100, 4), (99, 20), (99, 80)]
+    osm.way(*(reversed(beyond) if is_reversed else beyond))
+    osm.way((100, 4), (106, 20), (106, 80))
+    rows = run()(SIDES)
+    assert lengths(rows, "left") == [pytest.approx(89.5, abs=1)]
+    assert lengths(rows, "right") == [near(89.5)]
+
+
+def test_split_driveway_is_kept_clear(osm, run):
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, 0), (100, 3), highway="service", service="driveway")
+    osm.way((100, 3), (100, 40), highway="service", service="driveway")
+    rows = run()(SIDES)
+    assert lengths(rows, "left") == [near(98), near(98)]
+    assert lengths(rows, "right") == [near(200)]
+
+
+def test_street_turning_off_does_not_clear_beyond_the_turn(osm, run):
+    """Biegt es an der Teilung scharf ab, geht es dort nicht geradeaus weiter."""
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, 0), (100, 12))
+    osm.way((100, 12), (160, 12))
+    assert lengths(run()(SIDES), "left") == [near(89.5), near(89.5)]

@@ -20,50 +20,144 @@ having sum(arms) >= 3 and count(distinct way_id) >= 2;
 
 alter table junction add primary key (id);
 
--- Je Knoten und Straße die Fläche, die in den anderen Straßen frei bleiben muss. Nur dort, wo
--- eine der Straßen einen Parkstreifen hat, sonst gibt es nichts freizuhalten.
-create table junction_arm as
+-- Nur Knoten, an denen eine der Straßen einen Parkstreifen hat, sonst gibt es nichts freizuhalten.
+create table parking_junction as
 with parking_way as (
     select distinct k.way_id
     from strip_kerb as sk
     inner join kerb_line as k on sk.kerb_line_id = k.id
-),
-
-parking_junction as (
-    select distinct
-        j.id,
-        j.geom,
-        j.way_ids
-    from junction as j
-    cross join lateral unnest(j.way_ids) as arm (way_id)
-    inner join parking_way as w on arm.way_id = w.way_id
 )
 
+select distinct
+    j.id,
+    j.geom,
+    j.way_ids
+from junction as j
+cross join lateral unnest(j.way_ids) as arm (way_id)
+inner join parking_way as w on arm.way_id = w.way_id;
+
+analyze parking_junction;
+
+-- Oft ist eine Straße in OSM kurz hinter dem Knoten geteilt. Dann gehört das nächste Stück
+-- geradeaus dazu, so weit die Kreuzung wirkt.
+create table junction_line as
+with recursive way_end as (
+    select
+        r.way_id,
+        r.is_service,
+        e.is_start,
+        e.geom,
+        e.inward
+    from road as r
+    cross join
+        lateral (
+            values
+                (
+                    true,
+                    st_startpoint(r.geom),
+                    st_azimuth(st_pointn(r.geom, 1), st_pointn(r.geom, 2))
+                ),
+                (
+                    false,
+                    st_endpoint(r.geom),
+                    st_azimuth(st_pointn(r.geom, -1), st_pointn(r.geom, -2))
+                )
+        ) as e (is_start, geom, inward)
+    where not st_isclosed(r.geom)
+),
+
+way_link as (
+    select distinct on (o.way_id, o.is_start)
+        o.way_id,
+        o.is_start as leaves_at_start,
+        o.geom,
+        f.way_id as next_id,
+        f.is_start as enters_at_start
+    from way_end as o
+    inner join way_end as f
+        on o.geom = f.geom and o.way_id != f.way_id and o.is_service = f.is_service
+    where cos(o.inward - f.inward) < -0.7
+    order by o.way_id, o.is_start, cos(o.inward - f.inward), f.way_id
+),
+
+-- Vom Anfang der Straße aus wird rückwärts gezählt.
+chain as (
+    select
+        j.id as junction_id,
+        arm.way_id,
+        j.geom as junction_geom,
+        j.way_ids as seen,
+        arm.way_id as current_id,
+        d.step,
+        0 as place,
+        d.step = -1 as leaves_at_start
+    from parking_junction as j
+    cross join lateral unnest(j.way_ids) as arm (way_id)
+    cross join (values (1), (-1)) as d (step)
+    union all
+    select
+        c.junction_id,
+        c.way_id,
+        c.junction_geom,
+        c.seen || l.next_id,
+        l.next_id,
+        c.step,
+        c.place + c.step,
+        not l.enters_at_start
+    from chain as c
+    cross join param as p
+    inner join way_link as l
+        on
+            c.current_id = l.way_id
+            and c.leaves_at_start = l.leaves_at_start
+            and l.next_id != all(c.seen)
+            and c.junction_geom != l.geom
+            and st_dwithin(l.geom, c.junction_geom, p.junction_reach_m)
+)
+
+select
+    c.junction_id,
+    c.way_id,
+    st_makeline(
+        case when c.leaves_at_start = (c.step = 1) then st_reverse(r.geom) else r.geom end
+        order by c.place
+    ) as geom
+from chain as c
+inner join road as r on c.current_id = r.way_id
+where c.place != 0 or c.step = 1
+group by c.junction_id, c.way_id;
+
+create index on junction_line (junction_id);
+analyze junction_line;
+
+-- Je Knoten und Straße die Fläche, die in den anderen Straßen frei bleiben muss.
+create table junction_arm as
 select
     j.id as junction_id,
     r.way_id,
     r.is_service,
     -- Endet die Straße hier, zeigt dieser Punkt, auf welcher Seite der anderen sie liegt.
     case
-        when st_equals(j.geom, st_startpoint(r.geom)) and not st_isclosed(r.geom)
-            then st_lineinterpolatepoint(r.geom, away.share)
-        when st_equals(j.geom, st_endpoint(r.geom)) and not st_isclosed(r.geom)
-            then st_lineinterpolatepoint(r.geom, 1 - away.share)
+        when st_equals(j.geom, st_startpoint(l.geom)) and not st_isclosed(l.geom)
+            then st_lineinterpolatepoint(l.geom, away.share)
+        when st_equals(j.geom, st_endpoint(l.geom)) and not st_isclosed(l.geom)
+            then st_lineinterpolatepoint(l.geom, 1 - away.share)
     end as away,
+    l.geom as road_geom,
     area.geom,
     -- Größerer Abstand vor der Kreuzung für Straßen mit Radweg (ADR 0028).
     area.cycle_track_geom
 from parking_junction as j
 cross join param as p
-cross join lateral unnest(j.way_ids) as arm (way_id)
-inner join road as r on arm.way_id = r.way_id
+inner join junction_line as l on j.id = l.junction_id
+inner join road as r on l.way_id = r.way_id
 cross join
     lateral (
-        select least(p.junction_reach_m / 2 / st_length(r.geom), 1) as share
+        select least(p.junction_reach_m / 2 / st_length(l.geom), 1) as share
     ) as away
 cross join
     lateral (
-        select st_intersection(r.geom, st_buffer(j.geom, p.junction_reach_m)) as geom
+        select st_intersection(l.geom, st_buffer(j.geom, p.junction_reach_m)) as geom
     ) as arm_line
 cross join lateral (
     select

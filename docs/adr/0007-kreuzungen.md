@@ -10,6 +10,9 @@ dazwischen ein Rest stehen, und Fortsetzungen derselben Straße mussten über de
 Eine Kreuzung ist ein OSM-Knoten mit mindestens drei Armen. Freigehalten wird die Fläche jeder anderen
 Straße in der Nähe des Knotens, erweitert um 5 m. Zufahrten nutzen dasselbe Verfahren ohne Zuschlag.
 
+Ist die andere Straße kurz hinter dem Knoten in OSM geteilt, zählt das nächste Stück geradeaus mit. Sonst endet
+die Fläche an der Teilung und erreicht den Bordstein der querenden Straße nicht.
+
 ## Folgen
 Keine Reste in Einmündungen und keine Sonderfälle für geteilte Ways. An T-Kreuzungen bleibt die
 durchgehende Seite frei zum Parken. Straßen, die in OSM keinen gemeinsamen Knoten haben, gelten nicht
