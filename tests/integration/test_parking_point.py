@@ -2,6 +2,9 @@
 
 import pytest
 
+from tests.integration.conftest import calculate
+from tests.integration.osm import OsmFile
+
 STREET = {"width": "10", "parking__left": "lane", "parking__left__orientation": "parallel"}
 POINTS = (
     "select node_id, side, length_m, capacity, capacity_source from api.segment"
@@ -108,6 +111,20 @@ def test_point_in_or_beside_an_area_is_the_same_space(osm, run, y):
     query = run()
     assert query(POINTS) == []
     assert query("select sum(capacity) from api.segment") == [(5,)]
+
+
+def test_point_beside_an_area_in_another_cell(conn, tmp_path, monkeypatch):
+    """Zwischen Fläche und Punkt liegt eine Kachelgrenze, beide Kacheln werden einzeln berechnet."""
+    monkeypatch.setattr("parkraum.pipeline.BATCH_SIZE", 1)
+    osm = OsmFile(east=7930.7)  # die Grenze bei 15,1171875° Ost liegt dann bei x = 27,5
+    osm.way((0, 0), (100, 0), width="10", parking__left="separate")
+    osm.area(20, 5, 30, 2, parking="lane")
+    space(osm, 35, 8)
+    calculate(conn, osm.write(tmp_path / "test.osm"))
+    cells = "select count(distinct meta.cell_x(geom)) from osm.parking_area"
+    assert conn.execute(cells).fetchall() == [(2,)]
+    assert conn.execute(POINTS).fetchall() == []
+    assert conn.execute("select sum(capacity) from api.segment").fetchall() == [(5,)]
 
 
 def test_mapped_spaces_in_a_lot_are_not_street_parking(osm, run):
