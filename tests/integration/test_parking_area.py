@@ -36,6 +36,28 @@ def test_uncounted_area_still_takes_up_space(osm, run, tags):
     assert rows == [(None, near(40)), (None, near(50))]
 
 
+@pytest.mark.parametrize(
+    ("position", "left", "right"),
+    [("lane", 6.2, -9.2), ("half_on_kerb", 5.7, -9.7), ("street_side", 5.2, -10.2)],
+)
+def test_area_on_the_carriageway_takes_up_its_width(osm, run, position, left, right):
+    """Emilie-Mosse-Straße in Berlin: Neben dem Taxistand auf der Fahrbahn sprang der Bordstein."""
+    beside = {
+        "width": "15.4",
+        "parking__right": "lane",
+        "parking__right__orientation": "perpendicular",
+    }
+    before = osm.way(
+        (0, 0), (50, 0), **beside, parking__left="lane", parking__left__orientation="parallel"
+    )
+    along = osm.way((50, 0), (80, 0), **beside, parking__left="separate")
+    osm.area(55, 4.2, 20, 2, parking=position, access="no", taxi="designated")
+    query = run()
+    offsets = "select side, round(offset_m::numeric, 1)::float from core.kerb_line where way_id = "
+    assert dict(query(f"{offsets}{before}")) == {"left": 6.2, "right": -9.2}
+    assert dict(query(f"{offsets}{along}")) == {"left": left, "right": right}
+
+
 @pytest.mark.parametrize("is_reversed", [False, True])
 def test_area_spans_several_ways(osm, run, is_reversed):
     """Früher lagen hier Linien doppelt oder fehlten (#48)."""

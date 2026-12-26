@@ -36,6 +36,7 @@
 | veraltetes `parking:condition:*` | wird nicht gelesen | in OSM abgelöst |
 | Baustellen wie normale Straßen | kein Parken, aber Einmündungen bleiben frei (#9) | in der Baustelle ist Parken nicht möglich |
 | Einbahnstraßen und einseitiges Parken mit eigener Offset-Regel | eine Regel für alle | [ADR 0008](adr/0008-fahrgasse.md) |
+| Parkflächen auf der Fahrbahn ohne Einfluss auf den Bordstein | belegen Breite wie ein Parkstreifen | [ADR 0008](adr/0008-fahrgasse.md) |
 | Kreuzungsabstand auch bei Parkflächen, Kapazität aus der Fläche | nur Zufahrten und Querungen, Kapazität aus der Länge | [ADR 0009](adr/0009-parkflaechen.md) |
 | Haltestelle auf der Straßenlinie sperrt beide Seiten | nur die Seite des Bahnsteigs | [ADR 0011](adr/0011-haltestellen.md) |
 | Mobilitätsstationen auf der Fahrbahn zählen nicht als Hindernis | sperren ihre ganze Länge | [ADR 0012](adr/0012-hindernisse.md) |

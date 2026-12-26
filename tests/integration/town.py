@@ -34,7 +34,11 @@ def build_town(osm, rng):
         osm.tag(street, **{f"parking:{side}": "lane", f"parking:{side}:orientation": "parallel"})
     for row in range(5):
         for x in (100, 700, 1100):
-            areas.append(osm.area(x, row * 300 + 5, 90, 2, capacity="9"))
+            areas.append(
+                osm.area(
+                    x, row * 300 + 5, 90, 2, capacity="9", parking=("lane", "street_side")[row % 2]
+                )
+            )
         osm.way((450, row * 300), (450, row * 300 + 40), highway="service")
         add_space(osm, 400, row * 300 + rng.choice([-5, 5]), disabled="designated")
         add_space(osm, 150, row * 300 + 6, capacity="2")
@@ -98,7 +102,7 @@ def edit_town(osm, rng, streets, areas):
     osm.tag(rng.choice(areas), capacity=rng.choice(["4", "17"]))
     osm.delete(areas.pop(rng.randrange(len(areas))))
     osm.delete(streets.pop(rng.randrange(len(streets))))
-    areas.append(osm.area(rng.randrange(1400), rng.randrange(5) * 300 + 5, 40, 2))
+    areas.append(osm.area(rng.randrange(1400), rng.randrange(5) * 300 + 5, 40, 2, parking="lane"))
     osm.node((rng.randrange(1, 10) * 150, 600), highway="crossing", crossing="zebra")
     x, y = rng.randrange(1, 10) * 150, rng.randrange(5) * 300
     osm.node((x, y), highway="bus_stop")

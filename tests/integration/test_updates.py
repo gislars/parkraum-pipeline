@@ -85,6 +85,27 @@ def test_only_changed_cells_are_calculated(conn, run, osm, command, diff_server)
     assert "Nichts zu tun" in command("process")[1]
 
 
+def test_area_on_the_carriageway_reaches_the_far_end_of_the_street(conn, run, osm, diff_server):
+    """Sie verschiebt den Bordstein des ganzen Ways und damit auch weit entfernte Kreuzungen."""
+    osm.way((0, 0), (2000, 0), width="10", parking__left="separate")
+    crossing = osm.way((2000, 0), (2000, 60), parking__both="lane")
+    osm.way((2000, 0), (2000, -60))
+    area = osm.area(50, 3, 20, 2, parking="lane")
+    query = run()
+    length = f"select round(min(length_m)::numeric) from core.segment where way_id = {crossing}"
+    before = query(length)
+
+    objects = osm.objects()
+    osm.delete(area)
+    diff_server.publish(osm, objects)
+    tools.update(conn, diff_server.url)
+    assert process(conn, load_parameters()).failures == {}
+    updated = snapshot(query)
+    assert query(length)[0][0] == before[0][0] + 1
+    assert process(conn, load_parameters(), everything=True).failures == {}
+    assert snapshot(query) == updated
+
+
 def test_new_street_in_region_is_picked_up(conn, run, osm, diff_server):
     osm.way((0, 0), (100, 0), parking__both="lane")
     query = run()
