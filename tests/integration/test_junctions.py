@@ -222,7 +222,8 @@ def test_split_carriageways_do_not_clear_each_other(osm, run, oneway):
     carriageway_split(osm, oneway=oneway)
     query = run()
     assert query(JUNCTIONS) == [(0,)]
-    assert query("select count(*) from api.segment") == [(4,)]
+    # Je Fahrbahn zwei: Hinter dem geraden Stück springt der Bordstein zur Seite (ADR 0032).
+    assert query("select count(*) from api.segment") == [(6,)]
 
 
 def test_street_crossing_at_a_carriageway_split_is_still_cleared(osm, run):

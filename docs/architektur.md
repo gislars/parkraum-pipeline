@@ -75,15 +75,17 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
    Ladesäulen der Kacheln mit ihrem Umfeld
 2. `010_road`: Straßen mit gemessener oder angenommener Breite und dem Platz, den Parken auf der Fahrbahn belegt
 3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
-4. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
-5. `041_charging`: Stücke der Parkstreifen, die an einer Ladesäule zum Laden reserviert sind
-6. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
-7. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
-8. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
-9. `050_cutout`: gesperrte Flächen mit Grund
-10. `060_segment`: verbleibende Parkstreifen mit Kapazität
-11. `070_space`: ein Punkt je Stellplatz
-12. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+4. `030_carriageway_split`: gerader Bordstein, wo sich eine Straße in zwei Richtungsfahrbahnen teilt
+5. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
+6. `041_charging`: Stücke der Parkstreifen, die an einer Ladesäule zum Laden reserviert sind
+7. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
+8. `043_area_direction`: gerade Parkflächen geben ihrem Streifen die Richtung vor
+9. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
+10. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
+11. `050_cutout`: gesperrte Flächen mit Grund
+12. `060_segment`: verbleibende Parkstreifen mit Kapazität
+13. `070_space`: ein Punkt je Stellplatz
+14. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
 
 ## Statistik
 

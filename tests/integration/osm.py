@@ -48,10 +48,14 @@ class OsmFile:
 
     def area(self, x: float, y: float, length: float, depth: float, **tags: str) -> int:
         """Rechteckige Parkfläche, (x, y) ist die südwestliche Ecke."""
-        corners = [(x, y), (x + length, y), (x + length, y + depth), (x, y + depth), (x, y)]
+        corners = (x, y), (x + length, y), (x + length, y + depth), (x, y + depth)
+        return self.polygon(*corners, **tags)
+
+    def polygon(self, *corners: tuple[float, float], **tags: str) -> int:
+        """Parkfläche mit beliebigem Umriss."""
         way_id = next(self._ids)
         tags = {"amenity": "parking", "parking": "street_side", "orientation": "parallel", **tags}
-        self._ways.append((way_id, [self.node(point) for point in corners], tags))
+        self._ways.append((way_id, [self.node(point) for point in (*corners, corners[0])], tags))
         return way_id
 
     def boundary(

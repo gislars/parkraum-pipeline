@@ -11,6 +11,9 @@ Grund weg ([#48](https://github.com/osmberlin/osm-parking-processing/issues/48))
 - Jede Fläche wird auf den nächsten Bordstein projiziert (höchstens 10 m entfernt), auch über mehrere
   Ways hinweg. Dabei bleibt der Streifen im gleichen Abstand zur Straße, auch wenn der Bordstein am
   nächsten Way anders liegt; ein seitlicher Sprung wäre sonst Parklänge. Danach gilt für sie derselbe Ablauf wie für Streifen der Straßenlinie.
+- **Richtige Fahrbahn:** Liegt zwischen Fläche und Straße eine andere Fahrbahn, zählt der Bordstein der Straße nur, wenn kein
+  anderer in Reichweite ist. Ohne `width` gelten Richtungsfahrbahnen oft als zu breit, dann reicht der Bordstein der
+  Gegenfahrbahn sonst bis zur Fläche, etwa in der Oranienstraße.
 - **Doppelt erfasst:** Die Fläche gilt, der Streifen der Straßenlinie wird dort ausgeschnitten. In
   Nord-Neukölln sind das 106 Fälle, meist einzelne Sonderplätze, 59 davon für Behinderte. TILDA macht
   es ebenso.

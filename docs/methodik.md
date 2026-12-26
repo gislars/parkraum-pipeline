@@ -86,13 +86,17 @@ dort also weiter von der Linie entfernt. Eigens eingezeichnete Parkflächen auf 
 dabei mit. Im Test mit 2.005 Straßenseiten in Nord-Neukölln lag der berechnete Bordstein im Mittel (Median) 0,26 m
 neben dem kartierten.
 
+Teilt sich eine Straße in zwei Richtungsfahrbahnen, knickt die Linie zur Seite. Der äußere Bordstein läuft dort
+trotzdem gerade weiter, solange sich die Straße nicht wirklich weitet.
+
 ### 3. Parkstreifen anlegen
 
 Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei Fälle werden unterschieden:
 
 - **Parken als Eigenschaft der Straße:** Der Streifen reicht zunächst über die ganze Straßenseite.
 - **Eingezeichnete Parkfläche an der Straße,** zum Beispiel eine Parkbucht: Sie wird auf den nächsten Bordstein
-  übertragen, wenn er höchstens 10 m entfernt ist. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze.
+  der Fahrbahn neben ihr übertragen, wenn er höchstens 10 m entfernt ist. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze.
+  Ist sie gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt.
 - **Einzelner Stellplatz als Punkt,** oft ein Behindertenparkplatz: Er bekommt die Länge, die seine Fahrzeuge
   brauchen. Der Bordstein darf höchstens 6 m entfernt sein.
 

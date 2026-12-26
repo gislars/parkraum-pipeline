@@ -96,8 +96,11 @@ inner join kerb_link as back
 create index on kerb_through (kerb_line_id);
 analyze kerb_through;
 
--- Nächster Bordstein je Fläche. Auf dem Mittelstreifen zusätzlich der gegenüber,
--- falls dort zwei Reihen liegen.
+create index on road using gist (geom);
+
+-- Nächster Bordstein je Fläche. Liegt eine andere Fahrbahn dazwischen, gehört er zur Gegenseite
+-- und zählt nur, wenn kein anderer in Reichweite ist (ADR 0009). Auf dem Mittelstreifen
+-- zusätzlich der gegenüber, falls dort zwei Reihen liegen.
 create table area_anchor as
 select
     a.area_key,
@@ -108,11 +111,23 @@ cross join param as p
 cross join lateral (
     select k.id
     from kerb_line as k
+    inner join road as r on k.way_id = r.way_id
+    cross join lateral st_shortestline(st_centroid(a.geom_local), r.geom) as way_there (geom)
     where
         st_dwithin(
             k.geom, a.geom_local, case when a.is_point then p.point_reach_m else p.area_reach_m end
         )
-    order by st_distance(k.geom, st_centroid(a.geom_local)), k.id
+    order by
+        exists (
+            select 1 from road as between_road
+            where
+                between_road.way_id != r.way_id
+                and not between_road.is_service
+                and not between_road.under_construction
+                and st_crosses(between_road.geom, way_there.geom)
+        ),
+        st_distance(k.geom, st_centroid(a.geom_local)),
+        k.id
     limit 1
 ) as near;
 
@@ -197,17 +212,26 @@ member as (
         c.place,
         c.leaves_at_start = (c.step = 1) as is_reversed,
         r.geom as road_geom,
-        longest.geom
+        beside.geom
     from chain as c
+    inner join parking_area as a on c.area_key = a.area_key
     inner join kerb_line as k on c.kerb_line_id = k.id
     inner join road as r on k.way_id = r.way_id
+    -- Von mehreren Stücken eines Bordsteins zählt das, neben dem die Fläche am längsten liegt.
     cross join
         lateral (
             select d.geom
             from st_dump(k.geom) as d
-            order by st_length(d.geom) desc, d.path
+            order by
+                case when st_numgeometries(k.geom) > 1 then (
+                    select max(at.share) - min(at.share)
+                    from st_dumppoints(a.geom_local) as v
+                    cross join lateral st_linelocatepoint(d.geom, v.geom) as at (share)
+                ) * st_length(d.geom) end desc,
+                st_length(d.geom) desc,
+                d.path
             limit 1
-        ) as longest
+        ) as beside
     where c.place != 0 or c.step = 1
     order by c.area_key, c.row_no, c.kerb_line_id, c.gap, abs(c.place), c.place
 ),

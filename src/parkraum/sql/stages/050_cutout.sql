@@ -187,6 +187,7 @@ with hit as (
         s.id,
         s.area_key,
         s.geom as strip_geom,
+        coalesce(straight.kerb_geom, s.geom) as beside_geom,
         kerb_point.geom,
         -- So weit liegt der Streifen einer Parkfläche neben diesem Bordstein.
         abs(abs(k.offset_m) - abs(own.offset_m)) as shift_m,
@@ -211,6 +212,7 @@ with hit as (
     inner join kerb_line as k on r.way_id = k.way_id
     inner join strip_kerb as sk on k.id = sk.kerb_line_id
     inner join strip as s on sk.strip_id = s.id
+    left join straight_strip as straight on s.id = straight.id
     inner join kerb_line as own on s.kerb_line_id = own.id
     cross join lateral st_closestpoint(k.geom, point.geom) as kerb_point (geom)
     where st_dwithin(r.geom, point.geom, 0.5)
@@ -228,7 +230,7 @@ from hit as h
 inner join param_crossing as pc on h.crossing_type = pc.crossing_type
 where
     h.area_key is null
-    or (h.crossing_type != 'signal' and st_dwithin(h.strip_geom, h.geom, h.shift_m + 0.05));
+    or (h.crossing_type != 'signal' and st_dwithin(h.beside_geom, h.geom, h.shift_m + 0.05));
 
 -- Wendekreise und Wendeschleifen, nur im Way, der dort endet oder hindurchführt: Ein eigener
 -- kurzer Way am Ende zeigt schon genauer, wo nicht geparkt wird.

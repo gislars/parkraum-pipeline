@@ -1,5 +1,7 @@
 """Separat erfasste Parkflächen. Die Straße ist 10 m breit, der Bordstein liegt bei y = ±5."""
 
+from itertools import pairwise
+
 import pytest
 
 SEPARATE = {"width": "10", "parking__left": "separate"}
@@ -240,3 +242,67 @@ def test_crossing_divides_area_beside_both_ways(osm, run, x):
     assert run()("select sum(length_m), count(*) from api.segment") == [
         (pytest.approx(39, abs=0.1), 2)
     ]
+
+
+@pytest.mark.parametrize("is_point", [False, True])
+def test_area_belongs_to_the_carriageway_beside_it(osm, run, is_point):
+    """Der breit angenommene Bordstein der Gegenfahrbahn reicht über die eigene hinaus."""
+    near = osm.way((100, 0), (0, 0), name="Oranienstraße", oneway="yes")
+    osm.way((0, -5), (100, -5), name="Oranienstraße", oneway="yes", width="19")
+    if is_point:
+        tags = {"amenity": "parking_space", "parking": "lane", "orientation": "parallel"}
+        osm.node((50, 4.5), **tags)
+    else:
+        osm.area(40, 3.5, 20, 2, parking="lane")
+    assert run()("select way_id, side from api.segment") == [(near, "right")]
+
+
+BEND = [(0, 0), (84, 0), (100, 5), (200, 5)]
+HEIGHTS = """
+    select length_m, capacity, st_npoints(s.geom),
+        st_y(st_startpoint(m.geom)) - st_y(o.geom), st_y(st_endpoint(m.geom)) - st_y(o.geom)
+    from api.segment as s
+    cross join lateral (select st_transform(s.geom, 25833) as geom) as m
+    cross join (
+        select st_startpoint(st_transform(geom, 25833)) as geom
+        from osm.road order by way_id limit 1
+    ) as o"""
+
+
+def bent_street(osm):
+    """Kurz vor dem nächsten Knoten knickt die OSM-Linie ab, die Straße nicht."""
+    for start, end in pairwise(BEND):
+        osm.way(start, end, width="10", parking__right="separate")
+
+
+@pytest.mark.parametrize(
+    ("x", "length", "capacity"),
+    [(76, 16, 6), (90, 2.5, 1)],
+)
+def test_straight_area_keeps_its_direction(osm, run, x, length, capacity):
+    """Sebastianstraße in Berlin: Die Buchten sind gerade, die OSM-Linie knickt daneben ab."""
+    bent_street(osm)
+    osm.area(x, -9, length, 4.6, orientation="perpendicular")
+    ((found, vehicles, points, start, end),) = run()(HEIGHTS)
+    assert (found, vehicles, points) == (near(length), capacity, 2)
+    assert start == pytest.approx(end, abs=0.05)
+
+
+def test_bent_area_follows_the_kerb(osm, run):
+    bent_street(osm)
+    osm.polygon(
+        (74, -5), (84, -5), (95, -1.6), (94, -6.2), (84, -9.6), (74, -9.6),
+        orientation="perpendicular",
+    )  # fmt: skip
+    ((_, _, points, start, end),) = run()(HEIGHTS)
+    assert points > 2
+    assert end - start > 2
+
+
+def test_crossing_divides_a_turned_area(osm, run):
+    """Der Streifen liegt neben dem Bordstein, auf dem die Querung gesucht wird."""
+    osm.way((0, 0), (84, 0), width="10", parking__right="separate")
+    osm.way((84, 0), (92, 2.5), (100, 5), width="10", parking__right="separate")
+    osm.node((92, 2.5), highway="crossing", crossing="marked")
+    osm.area(70, -9, 30, 4.6, orientation="perpendicular")
+    assert len(run()(HEIGHTS)) == 2
