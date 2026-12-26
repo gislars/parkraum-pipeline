@@ -3,6 +3,8 @@
 import random
 from types import SimpleNamespace
 
+import pytest
+
 from parkraum import cli, tools
 from parkraum.config import load_parameters
 from parkraum.pipeline import process
@@ -102,6 +104,40 @@ def test_several_jobs_give_the_same_result(conn, run, osm, monkeypatch):
     result = process(conn, load_parameters(), jobs=4, everything=True)
     assert result.failures == {}
     assert (result.cells,) == query("select count(*) from meta.cell")[0]
+    assert snapshot(query) == before
+
+
+@pytest.mark.parametrize("is_own_street_split", [True, False])
+def test_split_junction_does_not_depend_on_the_batch(
+    conn, run, osm, monkeypatch, is_own_street_split
+):
+    """Bei x = 497 beginnt eine neue Kachel, nur der Parkstreifen liegt davor.
+
+    Die Straße, die ihn kürzt, berührt ihn nicht: Dazwischen liegt noch ein kurzer Way.
+    """
+    parking = {"parking__both": "lane", "parking__both__orientation": "parallel"}
+    if is_own_street_split:
+        street = osm.way((400, 0), (492, 0), **parking)
+        # Anders beparkt, denn gleiche Streifen lädt schon `meta.strip_chain`.
+        osm.way((500, 0), (492, 0), **{**parking, "parking__both": "half_on_kerb"})
+        osm.way((500, 80), (500, 0), (500, -80))
+    else:
+        street = osm.way((400, 0), (500, 0), (600, 0), **parking)
+        osm.way((500, 4), (500, 0), (500, -4))
+        osm.way((500, 4), (500, 80))
+        osm.way((500, -4), (500, -80))
+    query = run()
+    cells = f"select count(distinct cell_x) from core.kerb_line where way_id {{}} {street}"
+    assert query(cells.format("=")) == query(cells.format("!=")) == [(1,)]
+    assert query("select count(distinct cell_x) from core.kerb_line") == [(2,)]
+    lengths = (
+        f"select st_length(geom::geography) from api.segment where way_id = {street} order by id"
+    )
+    assert query(lengths)[0] == (pytest.approx(89.5, abs=0.3),)
+
+    before = snapshot(query)
+    monkeypatch.setattr("parkraum.pipeline.BATCH_SIZE", 1)
+    assert process(conn, load_parameters(), everything=True).failures == {}
     assert snapshot(query) == before
 
 
