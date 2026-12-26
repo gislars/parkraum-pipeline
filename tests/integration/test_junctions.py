@@ -201,3 +201,40 @@ def test_turning_loop_does_not_clear_itself(osm, run, split_halves, inside):
     for part in [lower[:3], lower[2:]] if split_halves == 2 else [lower]:
         osm.way(*part)
     assert run()(SIDES) == [("left", near(51.8)), ("right", near(inside))]
+
+
+JUNCTIONS = "select count(*) from api.cutout where reason = 'junction'"
+
+
+def carriageway_split(osm, *, name="Hermannstraße", oneway="yes"):
+    """Hinter x = 100 läuft jede Richtung auf einer eigenen Fahrbahn, wie am Hermannplatz."""
+    osm.way((0, 0), (100, 0), name="Hermannstraße", cycleway__both="track", **PARALLEL)
+    parking = {"parking__right": "lane", "parking__right__orientation": "parallel"}
+    if oneway == "-1":
+        parking = {"parking__left": "lane", "parking__left__orientation": "parallel"}
+    for line in ([(100, 0), (112, -5), (200, -5)], [(200, 5), (112, 5), (100, 0)]):
+        points = reversed(line) if oneway == "-1" else line
+        osm.way(*points, name=name, oneway=oneway, cycleway__both="track", **parking)
+
+
+@pytest.mark.parametrize("oneway", ["yes", "-1"])
+def test_split_carriageways_do_not_clear_each_other(osm, run, oneway):
+    carriageway_split(osm, oneway=oneway)
+    query = run()
+    assert query(JUNCTIONS) == [(0,)]
+    assert query("select count(*) from api.segment") == [(4,)]
+
+
+def test_street_crossing_at_a_carriageway_split_is_still_cleared(osm, run):
+    carriageway_split(osm)
+    osm.way((100, -80), (100, 0), (100, 80), name="Querstraße")
+    query = run()
+    sides = """select length_m from api.segment
+        where way_id = (select min(way_id) from api.segment) order by side"""
+    assert query(JUNCTIONS) != [(0,)]
+    assert [length for (length,) in query(sides)] == [near(89.5), near(86.5)]
+
+
+def test_fork_into_another_street_is_still_a_junction(osm, run):
+    carriageway_split(osm, name="Andere Straße")
+    assert run()(JUNCTIONS) != [(0,)]
