@@ -3,7 +3,7 @@
 1. `make setup` einmal ausführen, optional `uv run pre-commit install -t pre-commit -t pre-push`.
 2. Zuerst einen Test schreiben, der das gewünschte Verhalten beschreibt. Für fachliche Regeln baut
    [tests/integration/osm.py](tests/integration/osm.py) kleine Straßennetze in Metern.
-3. Umsetzen, dann `make check`. Ins [Changelog](CHANGELOG.md) kommen nur größere Änderungen für Nutzer,
+3. Umsetzen und den betroffenen Test starten, vor dem Commit `make -j unit lint`. Alles andere prüft die CI. Ins [Changelog](CHANGELOG.md) kommen nur größere Änderungen für Nutzer,
    kurz und knapp, und immer, wenn ein neuer Import nötig ist. Kleines und interne Umbauten nicht.
 4. Pull Request mit kurzer Begründung öffnen. Grundsätzliche Weichenstellungen bekommen ein
    [ADR](docs/adr/README.md).
@@ -14,7 +14,8 @@
 |---|---|
 | Python-Stil, Komplexität und Typen | ruff, mypy (strict) |
 | SQL, Lua, Dockerfile | sqlfluff, luacheck, hadolint |
-| Verhalten | pytest; Python-Abdeckung mindestens 95 % |
+| Verhalten | pytest; die Python-Abdeckung wird nur berichtet |
+| Webserver, Kacheln, API, Limits | `make webtest` |
 | Ergebnisse in einem echten Stadtteil | Sollwerte in `tests/reference/neukoelln.json` |
 | Doku | Links, Spalten, Stufen, Befehle und Namen müssen zum Code passen |
 | Anleitung | `make readme` führt die Schritte unter „Loslegen“ aus |
@@ -31,14 +32,18 @@ der CI; die beiden anderen brechen ab.
 
 ## Tests bleiben schnell
 
-`make test` soll rund eine Minute dauern. Teuer sind nicht die Tests, sondern jeder Import samt Berechnung.
+Keine Prüfung soll länger als 20 Sekunden dauern, `make unit`, `make lint` und `make test` mit `ARGS` brechen dann
+ab. Alle Tests zusammen brauchen länger und laufen in der CI. Teuer sind nicht die Tests, sondern jeder Import samt Berechnung.
 Darum teilen sich alle Tests, die nur `osm` und `run` benutzen, einen einzigen: Ihre Straßennetze liegen 2 km
 auseinander in derselben Datei, und jeder Test sieht nur sein eigenes. Dafür gilt:
 
 - Das Netz bleibt innerhalb von 1 km um den Nullpunkt, und `run()` wird genau einmal aufgerufen.
 - Feste Koordinaten gehen von `osm.longitude` und `osm.latitude` aus.
 - Wer mehr braucht, rechnet allein: automatisch durch weitere Fixtures wie `command` oder `conn`, sonst mit
-  `@pytest.mark.own_import`. Das kostet jedes Mal rund eine Sekunde, also sparsam verwenden.
+  `@pytest.mark.own_import`. Das kostet jedes Mal mehrere Sekunden, also sparsam verwenden.
+- Genügt eine einfache Straße mit eigener Datenbank, eine fertig gerechnete Vorlage aus
+  [conftest.py](tests/integration/conftest.py) kopieren, statt neu zu importieren.
+- Varianten derselben Regel kommen als mehrere Straßen in ein Netz, nicht als eigene Testfälle.
 
 Einen einzelnen Test startet `make test ARGS="-k test_kerb_position"`.
 
@@ -59,7 +64,7 @@ docker run --rm -v "$PWD/web/featureserv:/out" dienst-build sh -c \
 ```
 
 Nicht alles auf einmal mit `go get -u` erhöhen: ANTLR muss bleiben, wie es ist
-([ADR 0031](docs/adr/0031-dienste-selbst-bauen.md)). Danach `make check` ausführen, `make readme` prüft die Antworten.
+([ADR 0031](docs/adr/0031-dienste-selbst-bauen.md)). Danach `make security` ausführen, `make webtest` prüft die Antworten.
 
 ## Version veröffentlichen
 

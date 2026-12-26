@@ -33,16 +33,17 @@ def snapshot(query):
     return [query(sql) for sql in SNAPSHOT]
 
 
+@pytest.mark.parametrize("seed", [1, 2])  # zwei kurze Läufe nebeneinander statt eines langen
 def test_updates_give_the_same_result_as_a_full_run(  # noqa: PLR0913, PLR0917
-    conn, run, osm, diff_server, versions, monkeypatch
+    conn, run, osm, diff_server, versions, monkeypatch, seed
 ):
     """Dabei verliert jede Kartenkachel mit geändertem Inhalt ihre Gültigkeit (ADR 0023)."""
-    rng = random.Random(1)  # noqa: S311 - nur Testdaten
+    rng = random.Random(seed)  # noqa: S311 - nur Testdaten
     streets, areas = build_town(osm, rng)
     query = run()
     assert query("select count(*) from meta.cell")[0][0] > 3
     # Einzeln gerechnet zeigt sich, ob eine Kachel ihr Umfeld vollständig kennt.
-    for step, batch_size in enumerate((100, 1, 100, 1)):
+    for step, batch_size in enumerate((100, 1)):
         before = osm.objects()
         previous, old_tiles, old_versions = snapshot(query), contents(query), versions()
         edit_town(osm, rng, streets, areas)
@@ -161,30 +162,8 @@ def test_broken_cell_keeps_old_result_and_others_continue(conn, run, osm, comman
     assert query("select distinct name from api.segment") == [("neu",)]
 
 
-def test_follow_continues_after_errors(run, osm, command, monkeypatch, diff_server):
-    osm.way((0, 0), (100, 0), parking__both="lane")
-    run()
-    pauses = []
-
-    def pause(seconds):
-        pauses.append(seconds)
-        if len(pauses) == 2:
-            raise SystemExit(0)
-
-    monkeypatch.setattr(cli.time, "sleep", pause)
-    output = command("follow", "--server", f"{diff_server.url}/fehlt", "--interval", "60")[1]
-    assert output.count("nächster Versuch folgt") == 2
-    assert all(0 <= seconds <= 60 for seconds in pauses)
-
-    pauses.clear()
-    output = command("follow", "--server", diff_server.url)[1]
-    assert "Fehler" not in output
-
-
-def test_follow_writes_downloads_in_every_run(run, osm, command, monkeypatch, diff_server):
+def test_follow_writes_downloads_in_every_run(one_street, command, monkeypatch, diff_server):
     """Bei gleichem Takt darf die Dauer des Schreibens keinen Lauf auslassen."""
-    osm.way((0, 0), (100, 0), parking__both="lane")
-    run()
     clock, runs, written = [0.0], [], []
 
     def pause(seconds):

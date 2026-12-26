@@ -1,3 +1,4 @@
+import os
 import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -117,6 +118,52 @@ def build(item):
     return osm
 
 
+TEMPLATES = set()
+
+
+@pytest.fixture
+def prepared(monkeypatch, tmp_path):
+    """Verbindung zu einer frischen Kopie eines fertig gerechneten Netzes.
+
+    Importiert und gerechnet wird je Name und Prozess nur einmal, das Kopieren dauert viel kürzer.
+    """
+    base = os.environ["PGDATABASE"]
+    connections = []
+
+    def copy(name, build):
+        template, own = f"{base}_{name}", f"{base}_copy"
+        with connect() as admin:
+            if template not in TEMPLATES:
+                admin.execute(f"drop database if exists {template} with (force)")
+                admin.execute(f"create database {template}")
+                monkeypatch.setenv("PGDATABASE", template)
+                osm = OsmFile()
+                build(osm)
+                with connect() as connection:
+                    calculate(connection, osm.write(tmp_path / f"{name}.osm"))
+                    pipeline.refresh_statistics(connection, load_parameters())
+                TEMPLATES.add(template)
+            admin.execute(f"drop database if exists {own} with (force)")
+            admin.execute(f"create database {own} template {template}")
+        monkeypatch.setenv("PGDATABASE", own)
+        connections.append(connect())
+        return connections[-1]
+
+    yield copy
+    for connection in connections:
+        connection.close()
+
+
+def build_street(osm):
+    osm.way((0, 0), (100, 0), parking__both="lane")
+
+
+@pytest.fixture
+def one_street(prepared):
+    """Datenbank mit einer Straße von 100 m, auf beiden Seiten wird geparkt."""
+    return prepared("street", build_street)
+
+
 @pytest.fixture
 def command(monkeypatch, capsys):
     """Ruft die Kommandozeile auf und liefert Rückgabewert und Ausgabe."""
@@ -160,7 +207,7 @@ def diff_server(tmp_path):
     directory.mkdir()
     handler = partial(SimpleHTTPRequestHandler, directory=str(directory))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    Thread(target=server.serve_forever, daemon=True).start()
+    Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     yield DiffServer(directory, f"http://127.0.0.1:{server.server_port}")
     server.shutdown()
 

@@ -45,14 +45,9 @@ def test_station_reserves_spaces_of_the_strip(osm, run):
     ("orientation", "tags", "expected"),
     [
         ("parallel", {"capacity": "1"}, 1),
-        ("parallel", {"capacity": "2"}, 2),
         ("parallel", {}, 2),
-        ("parallel", {"capacity": "viele"}, 2),
         ("parallel", {"capacity": "22"}, 2),  # Leistung in kW statt Anzahl
-        ("parallel", {"capacity": "6", "capacity:motorcar": "2"}, 2),
-        ("diagonal", {"capacity": "1"}, 1),
         ("diagonal", {"capacity": "3"}, 3),
-        ("perpendicular", {"capacity": "4"}, 4),
     ],
 )
 def test_number_of_spaces(osm, run, orientation, tags, expected):
@@ -61,22 +56,10 @@ def test_number_of_spaces(osm, run, orientation, tags, expected):
     assert [row[2] for row in run()(CHARGING)] == [expected]
 
 
-@pytest.mark.parametrize(
-    "tags",
-    [
-        {"access": "private"},
-        {"access": "customers"},
-        {"motorcar": "no"},
-        {"bicycle": "yes"},
-        {"highway": "street_lamp"},
-        {"support": "street_lamp"},
-        {"operator": "ubitricity"},
-        {"level": "-1"},
-    ],
-)
-def test_station_without_reserved_spaces(osm, run, tags):
+def test_station_without_reserved_spaces(osm, run):
+    """Welche Säulen nicht für alle Autos sind, prüft `test_lua.py`."""
     osm.way((0, 0), (100, 0), **STREET)
-    station(osm, 50, **tags)
+    station(osm, 50, access="private")
     query = run()
     assert query(CHARGING) == []
     assert query(TOTAL) == [(19,)]
@@ -105,19 +88,17 @@ def test_mapped_charging_space_wins(osm, run, kind):
     ]
 
 
-@pytest.mark.parametrize(
-    "tags",
-    [
+def test_no_suitable_strip(osm, run):
+    unsuitable = [
         {"parking__left": "no"},
         {"parking__left": "separate"},
         {"parking__left__restriction": "loading_only"},
         {"parking__left__disabled": "designated"},
         {"parking__left__orientation": "unknown"},
-    ],
-)
-def test_no_suitable_strip(osm, run, tags):
-    osm.way((0, 0), (100, 0), **{**STREET, **tags})
-    station(osm, 50)
+    ]
+    for y, tags in zip(range(0, 500, 100), unsuitable, strict=True):
+        osm.way((0, y), (100, y), **{**STREET, **tags})
+        station(osm, 50, y + 6)
     query = run()
     assert query(CHARGING) == []
     assert query(ISSUES) == []

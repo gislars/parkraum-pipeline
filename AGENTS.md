@@ -45,13 +45,24 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Keine OSM-Daten, Exporte oder Zugangsdaten einchecken.
 
 ## Prüfen
-- `make unit`: Sekunden, ohne Docker
-- `make test`: alle Tests gegen eine Wegwerf-Datenbank
-- `make check`: alle Prüfungen; muss vor jedem Commit grün sein
-- Ändert sich nur Doku, genügen vor dem Commit statt `make check`:
-  - `make unit`: Links, Befehle, Namen und Stufen in der Doku passen zum Code
-  - `make test ARGS="-k test_data_model"`: `docs/datenmodell.md` nennt alle Views und Spalten in `api`
-  - `make readme`, nur wenn sich das README ändert: Schritte unter „Loslegen“ funktionieren
+- **Harte Grenze: Kein Test und keine Prüfung läuft länger als 20 Sekunden.** Was länger braucht, wird vorher
+  geteilt, parallel gestartet oder auf das Betroffene beschränkt. Eigene Aufrufe immer mit `timeout 20` starten,
+  nach einem Abbruch nicht mit mehr Zeit wiederholen.
+- **Alle Prüfungen einer Aufgabe zusammen dauern höchstens 30 Sekunden**, Fehlversuche zählen mit. Mehr nur, wenn
+  vor dem Start mit Messwerten belegt ist, warum der lange Lauf dem Projekt nützt und welcher Schaden ohne ihn
+  droht. „Sicherheitshalber“ ist keine Begründung.
+- Vor dem Start prüfen, was den Lauf scheitern ließe: belegte Ports, eigene Testserver, fehlende Dateien.
+- **Lokal nur, was Sekunden dauert. Alles andere prüft die CI, nie beides:**
+  - Beim Entwickeln: nur der Test zur geänderten Stelle, `make test ARGS="-k name"`. Die Testdatenbank läuft danach
+    weiter, `make down` beendet sie. Ganze Dateien mit eigenen Importen brauchen zusätzlich `-n 4`.
+  - Vor dem Commit einmal: `make -j unit lint`. Was schon grün war, nicht wiederholen.
+  - Ändern sich Rechenregeln (Lua, SQL-Stufen, `parameters.toml`), einmal `make test ARGS="-k test_neukoelln"`: Der
+    Vergleich mit einem echten Stadtteil läuft nicht in der CI, weil dort die Daten fehlen.
+- Nur in der CI: alle Tests, `make webtest`, `make security`. Nicht darauf warten, sondern weiterarbeiten. Schlägt
+  etwas fehl, lokal nur diesen Test starten.
+- `make check` und `make readme` überschreiten die Grenze: nur mit Begründung wie oben, `make readme` nur bei
+  geänderten Schritten unter „Loslegen“.
+- Nur Doku geändert: `make unit`, bei `docs/datenmodell.md` auch `make test ARGS="-k test_data_model"`.
 - `make bench`: Rechenzeit je Stufe, nach Änderungen am SQL
 - `make reference`: Sollwerte neu schreiben. Nur wenn die Änderung der Ergebnisse gewollt ist, nie um einen
   Test grün zu bekommen

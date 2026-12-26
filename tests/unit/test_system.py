@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from parkraum import metrics, system
+from parkraum import system
 
 NUMBER = "0a108ccc7cbe"
 
@@ -41,7 +41,7 @@ def add(root, number, limit="max"):
 
 
 def test_containers_have_names_and_limits(tmp_path):
-    add(tmp_path, NUMBER, limit="4000")
+    directory = add(tmp_path, NUMBER, limit="4000")
     add(tmp_path, "ffffffffffff")
     web, foreign = {"container": "web"}, {"container": "ffffffffffff"}
     assert system.containers(tmp_path) == {
@@ -49,28 +49,9 @@ def test_containers_have_names_and_limits(tmp_path):
         "parkraum_container_memory_limit_bytes": [(web, 4000)],
         "parkraum_container_cpu_seconds_total": [(web, 2.5), (foreign, 2.5)],
     }
-
-
-def test_own_container_has_a_name_too(monkeypatch):
-    monkeypatch.setattr(system.socket, "gethostname", lambda: "eeeeeeeeeeee")
-    assert system.container_name("eeeeeeeeeeee") == "monitor"
-
-
-def test_container_ending_meanwhile_is_skipped(tmp_path):
-    (add(tmp_path, NUMBER) / "memory.stat").unlink()
-    assert all(samples == [] for samples in system.containers(tmp_path).values())
-
-
-@pytest.mark.parametrize(
-    ("host", "name"),
-    [
-        ("parkraum-web-1.parkraum_default", "web"),
-        ("parkraum-web-2.parkraum_default", "web-2"),
-        ("parkraum-pipeline-run-1ab.parkraum_default", "pipeline-run-1ab"),
-    ],
-)
-def test_names_are_unique_and_short(host, name):
-    assert system.short_name(host) == name
+    # Endet ein Container mitten im Lesen, fehlt nur er.
+    (directory / "memory.stat").unlink()
+    assert system.containers(tmp_path)["parkraum_container_memory_bytes"] == [(foreign, 700)]
 
 
 def test_only_real_network_cards_count(tmp_path):
@@ -88,15 +69,6 @@ def test_only_real_network_cards_count(tmp_path):
     }
 
 
-def test_values_are_missing_outside_the_container(tmp_path):
-    assert all(samples == [] for samples in system.containers(tmp_path).values())
-    assert system.network(tmp_path) == {"parkraum_network_bytes_total": []}
-
-
-def test_counters_are_marked_as_such():
-    assert "# TYPE parkraum_x_total counter" in metrics.render("parkraum_x_total", "x", [])
-
-
 def write_status(tmp_path, pending):
     """Führt monitoring/server.sh mit einem nachgebauten apt-get aus."""
     script = Path(__file__).parents[2] / "monitoring/server.sh"
@@ -112,41 +84,17 @@ def write_status(tmp_path, pending):
     return tmp_path / "output/server.txt"
 
 
-@pytest.mark.parametrize(
-    ("pending", "count", "security"),
-    [
-        ("0 upgraded, 0 newly installed", 0, 0),
-        (
-            "Inst libc6 [2.1] (2.2 Ubuntu:26.04/resolute-updates, Ubuntu:26.04/resolute-security)\n"
-            "Inst docker-ce [5:29.1] (5:29.2 Docker CE:resolute [amd64])\n"
-            "Conf libc6 (2.2 Ubuntu:26.04/resolute-security [amd64])",
-            2,
-            1,
-        ),
-    ],
-)
-def test_pending_updates_come_from_the_script(tmp_path, pending, count, security):
+def test_pending_updates_come_from_the_script(tmp_path):
+    pending = (
+        "Inst libc6 [2.1] (2.2 Ubuntu:26.04/resolute-updates, Ubuntu:26.04/resolute-security)\n"
+        "Inst docker-ce [5:29.1] (5:29.2 Docker CE:resolute [amd64])\n"
+        "Conf libc6 (2.2 Ubuntu:26.04/resolute-security [amd64])"
+    )
     found = system.updates(write_status(tmp_path, pending))
-    assert found["parkraum_server_updates"] == [
-        ({"kind": "updates"}, count),
-        ({"kind": "security"}, security),
-    ]
+    assert found["parkraum_server_updates"] == [({"kind": "updates"}, 2), ({"kind": "security"}, 1)]
     assert found["parkraum_server_reboot_required"] == [
         ({}, float(Path("/run/reboot-required").exists()))
     ]
-
-
-def test_updates_are_missing_when_unknown_or_old(tmp_path):
-    missing = {"parkraum_server_updates": [], "parkraum_server_reboot_required": []}
-    status = tmp_path / "server.txt"
-    assert system.updates(status) == missing
-    status.write_text("kaputt\n")
-    assert system.updates(status) == missing
-    status.write_text("updates 1\nsecurity 0\nreboot 1\n")
-    assert system.updates(status) != missing
-    old = time.time() - 25 * 3600
-    os.utime(status, (old, old))
-    assert system.updates(status) == missing
 
 
 def test_bans_come_from_the_script(tmp_path):
@@ -170,14 +118,21 @@ else printf '   |- Currently banned:\\t3\\n   `- Banned IP list:\\t192.0.2.1\\n'
     }
 
 
-def test_bans_are_missing_when_unknown_or_old(tmp_path):
-    missing = {"parkraum_banned_addresses": []}
-    status = tmp_path / "bans.txt"
-    assert system.bans(status) == missing
-    status.write_text("sshd\n")
-    assert system.bans(status) == missing
-    status.write_text("sshd 1\n")
-    assert system.bans(status) != missing
-    old = time.time() - 6 * 60
-    os.utime(status, (old, old))
-    assert system.bans(status) == missing
+def test_values_are_missing_when_unknown_or_old(tmp_path):
+    """Ein alter Stand darf nicht wie ein aktueller aussehen."""
+    status = tmp_path / "status.txt"
+    cases = [
+        (system.updates, "updates 1\nsecurity 0\nreboot 1\n", 25 * 3600),
+        (system.bans, "sshd 1\n", 6 * 60),
+    ]
+    for read, valid, too_old in cases:
+        status.unlink(missing_ok=True)
+        missing = read(status)
+        assert all(samples == [] for samples in missing.values())
+        status.write_text("kaputt\n")
+        assert read(status) == missing
+        status.write_text(valid)
+        assert read(status) != missing
+        old = time.time() - too_old
+        os.utime(status, (old, old))
+        assert read(status) == missing

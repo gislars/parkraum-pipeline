@@ -161,12 +161,29 @@ def test_parking_area(lua):
         ({"brand": "ubitricity"}, None),
         ({"indoor": "yes"}, None),
         ({"amenity": "parking"}, None),
+        ({"capacity": "viele"}, {}),
     ],
 )
 def test_charging_station(lua, tags, expected):
     module = lua.eval('(require("parking"))')
     found = module.parse_charging(lua.table_from({"amenity": "charging_station", **tags}))
     assert (None if found is None else dict(found.items())) == expected
+
+
+def test_charging_stations_not_for_every_car(lua):
+    module = lua.eval('(require("parking"))')
+    for tags in (
+        {"access": "private"},
+        {"access": "customers"},
+        {"motorcar": "no"},
+        {"bicycle": "yes"},
+        {"highway": "street_lamp"},
+        {"support": "street_lamp"},
+        {"operator": "ubitricity"},
+        {"level": "-1"},
+    ):
+        found = module.parse_charging(lua.table_from({"amenity": "charging_station", **tags}))
+        assert found is None, tags
 
 
 @pytest.mark.parametrize(
@@ -178,6 +195,8 @@ def test_charging_station(lua, tags, expected):
         ({"cycleway:right": "track"}, (False, True)),
         ({"cycleway:both": "track", "cycleway:left": "no"}, (False, True)),
         ({"cycleway:both": "lane"}, (False, False)),
+        ({"cycleway:both": "shared_lane"}, (False, False)),
+        ({"cycleway:both": "no"}, (False, False)),
         # In Einbahnstraßen gibt es links niemanden, der rechts am Radweg entlangfährt.
         ({"cycleway:both": "track", "oneway": "yes"}, (False, True)),
         ({"cycleway:both": "track", "oneway": "-1"}, (True, False)),

@@ -77,14 +77,20 @@ def past(tmp_path):
     return file
 
 
-@pytest.fixture
-def town(osm, run, command):
-    """Heutiger Bestand: eine Stadt mit einer Straße, eine Seite neu, eine alt erfasst."""
+def build_town(osm):
     osm.boundary("Stadt", (-300, -300), (300, -300), (300, 300), (-300, 300), admin_level="8")
     osm.way((-50, 0), (50, 0), parking__left="lane", parking__lane__right="parallel")
-    query = run()
-    command("statistics")
-    return query
+
+
+@pytest.fixture
+def town_conn(prepared):
+    """Heutiger Bestand: eine Stadt mit einer Straße, eine Seite neu, eine alt erfasst."""
+    return prepared("town", build_town)
+
+
+@pytest.fixture
+def town(town_conn):
+    return lambda sql: town_conn.execute(sql).fetchall()
 
 
 @pytest.fixture
@@ -138,19 +144,14 @@ def test_deleted_and_rededicated_roads_end(past, read):
     assert months["2021-08-01"] == (0, 0, 0)
 
 
-def test_service_roads_count_only_when_recorded(past, read):
+def test_only_roads_that_matter_count(past, read):
     past.road(1, 0, ("2015-01-01T00:00:00Z", {"highway": "service"}))
     past.road(2, 50, ("2015-01-01T00:00:00Z", {**NEW, "highway": "service"}))
     past.road(3, 90, ("2015-01-01T00:00:00Z", {"highway": "pedestrian"}))
     past.road(4, 120, ("2015-01-01T00:00:00Z", {**NEW, "highway": "construction"}))
+    past.road(5, 2000, ("2015-01-01T00:00:00Z", NEW))  # außerhalb der Stadt
 
     assert read()["2021-01-01"] == (0, 0, 0.2)
-
-
-def test_roads_outside_do_not_count(past, read):
-    past.road(1, 2000, ("2015-01-01T00:00:00Z", NEW))
-
-    assert read()["2021-01-01"] == (0, 0, 0)
 
 
 def test_sides_belong_to_the_area_they_lie_in(osm, run, command, past, tmp_path):
@@ -203,8 +204,8 @@ def test_reading_again_changes_nothing(past, town, read):
     assert town(everything) == first
 
 
-def test_past_may_be_read_after_the_present_was_recorded(town, conn, past, read):
-    history.record(conn, load_parameters().history)
+def test_past_may_be_read_after_the_present_was_recorded(town, town_conn, past, read):
+    history.record(town_conn, load_parameters().history)
     past.road(1, 0, ("2015-01-01T00:00:00Z", ROAD))
     read()
 
@@ -214,13 +215,13 @@ def test_past_may_be_read_after_the_present_was_recorded(town, conn, past, read)
     assert (days, today) == (28, TODAY)
 
 
-def test_one_value_per_month_and_the_latest_remain(town, conn):
-    conn.execute(
+def test_one_value_per_month_and_the_latest_remain(town, town_conn):
+    town_conn.execute(
         "insert into meta.history select id, day, 1, 0, 0 from core.statistics,"
         " unnest(array['2025-12-01'::date, '2025-12-10']) as day"
     )
-    history.record(conn, load_parameters().history)
-    history.record(conn, load_parameters().history)
+    history.record(town_conn, load_parameters().history)
+    history.record(town_conn, load_parameters().history)
 
     rows = town("select day::text from meta.history where place_id = 'region/test' order by day")
     assert rows == [("2025-12-01",), (TODAY,)]
@@ -271,24 +272,27 @@ def test_errors_are_explained(town, past, tmp_path, command):
     code, output = command("history", plain)
     assert (code, "keine OSM-Historie" in output) == (1, True)
 
+    code, output = command("history-save", tmp_path / "history.csv")
+    assert (code, "noch keinen Verlauf" in output) == (1, True)
 
-def test_saved_history_restores_everything(conn, past, read, command, tmp_path):
+
+def test_saved_history_restores_everything(town_conn, past, read, command, tmp_path):
     past.road(1, 0, ("2015-01-01T00:00:00Z", OLD), ("2022-06-05T00:00:00Z", NEW))
     read()
     everything = "select * from meta.history order by place_id, day"
-    before = conn.execute(everything).fetchall()
+    before = town_conn.execute(everything).fetchall()
     target = tmp_path / "folder/history.csv"
     code, output = command("history-save", target)
     assert (code, f"{len(before)} Werte" in output) == (0, True)
 
-    conn.execute("truncate meta.history")
+    town_conn.execute("truncate meta.history")
     assert command("history-load", target)[0] == 0
     assert command("history-load", target)[0] == 0
-    assert conn.execute(everything).fetchall() == before
+    assert town_conn.execute(everything).fetchall() == before
 
 
-def test_loading_keeps_newer_values_of_the_server(town, conn, command, tmp_path):
-    history.record(conn, load_parameters().history)
+def test_loading_keeps_newer_values_of_the_server(town, town_conn, command, tmp_path):
+    history.record(town_conn, load_parameters().history)
     ((before,),) = town(
         f"select new_km from meta.history where place_id = 'region/test' and day = '{TODAY}'"
     )
@@ -305,44 +309,36 @@ def test_loading_keeps_newer_values_of_the_server(town, conn, command, tmp_path)
     assert rows == [("2025-11-01", 1), ("2025-12-01", 3), (TODAY, before)]
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
+def test_broken_files_change_nothing(town, town_conn, command, tmp_path):
+    header = "place_id,day,none_km,old_km,new_km\n"
+    cases = [
         (None, "keine lesbare CSV"),
         ("", "keine lesbare CSV"),
         ("a,b\n1,2\n", "braucht die Spalten"),
-        ("place_id,day,none_km,old_km,new_km\nx,gestern,1,1,1\n", "ungültige Werte"),
-        ("place_id,day,none_km,old_km,new_km\nx,2021-01-01,1\n", "ungültige Werte"),
-        ("place_id,day,none_km,old_km,new_km\n" + "x,2021-01-01,1,1,1\n" * 2, "ungültige Werte"),
-    ],
-)
-def test_broken_files_change_nothing(town, conn, command, tmp_path, case):
-    content, message = case
-    history.record(conn, load_parameters().history)
+        (f"{header}x,gestern,1,1,1\n", "ungültige Werte"),
+        (f"{header}x,2021-01-01,1\n", "ungültige Werte"),
+        (header + "x,2021-01-01,1,1,1\n" * 2, "ungültige Werte"),
+    ]
+    history.record(town_conn, load_parameters().history)
     before = town("select * from meta.history order by place_id, day")
     source = tmp_path / "history.csv"
-    if content is not None:
-        source.write_text(content, encoding="utf-8")
-    code, output = command("history-load", source)
-
-    assert (code, message in " ".join(output.split())) == (1, True), output
-    assert town("select * from meta.history order by place_id, day") == before
-
-
-def test_nothing_to_save(town, command, tmp_path):
-    code, output = command("history-save", tmp_path / "history.csv")
-    assert (code, "noch keinen Verlauf" in output) == (1, True)
+    for content, message in cases:
+        if content is not None:
+            source.write_text(content, encoding="utf-8")
+        code, output = command("history-load", source)
+        assert (code, message in " ".join(output.split())) == (1, True), (content, output)
+        assert town("select * from meta.history order by place_id, day") == before, content
 
 
-def test_removed_region_loses_its_history(town, conn, command):
-    history.record(conn, load_parameters().history)
+def test_removed_region_loses_its_history(town, town_conn, command):
+    history.record(town_conn, load_parameters().history)
     assert town("select count(*) from meta.history where place_id = 'region/test'") == [(1,)]
     assert command("region", "remove", "test")[0] == 0
     assert town("select count(*) from meta.history where place_id = 'region/test'") == [(0,)]
 
 
-def test_follow_records_with_the_downloads(town, conn, monkeypatch, tmp_path):
-    cli._write_downloads(conn, load_parameters(), tmp_path / "downloads", "http://x", 1)
+def test_follow_records_with_the_downloads(town, town_conn, monkeypatch, tmp_path):
+    cli._write_downloads(town_conn, load_parameters(), tmp_path / "downloads", "http://x", 1)
 
     assert town("select count(*) from meta.history where day = '2026-01-01'") == [(2,)]
     assert (tmp_path / "downloads/test/history.json").exists()
