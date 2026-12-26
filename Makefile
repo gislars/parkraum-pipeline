@@ -12,20 +12,24 @@ PARTS := lint-python lint-sql lint-lua lint-docker lint-monitoring
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup reader up down import region history history-save history-load process update follow unfollow health monitor unmonitor metrics unmetrics export downloads serve unserve statistics status lint format unit test reference bench webtest readme security check $(PARTS)
+.PHONY: help setup passwords roles up down import region history history-save history-load process update follow unfollow health monitor unmonitor metrics unmetrics export downloads serve unserve statistics status lint format unit test reference bench webtest readme security check $(PARTS)
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Einmalig: .env mit Zufallspasswort und Entwicklungsumgebung
 	@test -f .env || { umask 077; sed "s/^DB_PASSWORD=.*/DB_PASSWORD=$$(openssl rand -hex 24)/" .env.example > .env; }
-	@$(MAKE) --no-print-directory reader
+	@$(MAKE) --no-print-directory passwords
 	uv sync --quiet
 	docker compose --profile tools --profile web build --quiet
 
-reader: # Passwort der Leserolle ergänzen, falls .env älter ist
+passwords: # Passwörter der Leserollen ergänzen, falls .env älter ist
 	@grep -q "^READER_PASSWORD=." .env || { sed -i "/^READER_PASSWORD=/d" .env; echo "READER_PASSWORD=$$(openssl rand -hex 24)" >> .env; }
+	@grep -q "^MONITOR_PASSWORD=." .env || { sed -i "/^MONITOR_PASSWORD=/d" .env; echo "MONITOR_PASSWORD=$$(openssl rand -hex 24)" >> .env; }
 	@mkdir -p output/downloads
+
+roles: passwords up # Leserollen mit ihren Passwörtern in der Datenbank anlegen
+	@docker compose run --rm --build pipeline prepare
 
 up: ## Datenbank starten
 	docker compose up -d --wait db
@@ -67,13 +71,13 @@ unfollow: ## Dauerhafte Aktualisierung beenden
 health: ## Einmal prüfen, ob Daten, Webserver und Festplatte in Ordnung sind
 	@docker compose run --rm --no-deps pipeline health
 
-monitor: ## Im Hintergrund dauerhaft prüfen und an HEALTHCHECK_URL melden
+monitor: roles ## Im Hintergrund dauerhaft prüfen und an HEALTHCHECK_URL melden
 	docker compose up -d --build monitor
 
 unmonitor: ## Überwachung beenden
 	docker compose stop monitor
 
-metrics: ## Verlauf und Diagramme auf http://localhost:3000
+metrics: roles ## Verlauf und Diagramme auf http://localhost:3000
 	docker compose --profile metrics up -d --build
 
 unmetrics: ## Verlauf und Diagramme beenden, die Überwachung läuft weiter
@@ -85,8 +89,7 @@ export: up ## GeoPackages nach output/ schreiben; eine Region mit ARGS="--region
 downloads: up ## Alle Regionen für den Webserver nach output/downloads schreiben
 	$(PIPELINE) downloads $(ARGS)
 
-serve: reader up ## Karte, Kacheln, API und Downloads auf http://localhost:8080
-	@$(PIPELINE) status > /dev/null # trägt das Passwort der Leserolle in die Datenbank ein
+serve: roles ## Karte, Kacheln, API und Downloads auf http://localhost:8080
 	docker compose --profile web up -d --build --wait
 
 unserve: ## Webserver, Kacheln und API beenden

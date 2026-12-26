@@ -6,6 +6,11 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Geändert
+- **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest. Das Passwort
+  `MONITOR_PASSWORD` ergänzen `make monitor` und `make metrics` selbst in `.env`. Ohne `make`: Passwort eintragen,
+  `parkraum prepare` ausführen und den Dienst neu starten, sonst meldet er „Datenbank antwortet nicht“.
+
 ## 0.1.0 – 2026-12-26
 
 Die erste veröffentlichte Version.

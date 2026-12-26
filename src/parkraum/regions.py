@@ -13,6 +13,7 @@ from parkraum.database import (
     Connection,
     execute,
     has_raw_data,
+    is_set_up,
     lock,
     require_raw_data,
     setup,
@@ -93,7 +94,7 @@ def _add(  # noqa: PLR0913, PLR0917 - kleine Hilfsfunktion für drei Quellen
             if added is None:
                 raise ParkraumError(empty)
             conn.execute(
-                "insert into meta.region_part"
+                "insert into meta.region_part (region, geom)"
                 " select name, st_subdivide(geom, 128) from meta.region where name = %s",
                 (name,),
             )
@@ -126,7 +127,8 @@ def remove(conn: Connection, name: str) -> None:
 
 def listing(conn: Connection) -> list[tuple[str, str, int, int, int]]:
     """Name, Herkunft und Zahl der fertigen, wartenden und gescheiterten Kacheln."""
-    setup(conn)
+    if not is_set_up(conn):
+        return []
     return conn.execute(
         """
         select r.name, r.source,

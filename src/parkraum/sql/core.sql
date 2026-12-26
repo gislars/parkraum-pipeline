@@ -100,6 +100,8 @@ create table core.space (
 );
 create index on core.space (cell_x, cell_y);
 create index on core.space (strip_id);
+-- Für Anwendungen, die Stellplätze eines Segments über die API abfragen
+create index on core.space (segment_id);
 create index on core.space using gist (geom);
 
 create table core.parking_area (
@@ -292,8 +294,9 @@ create table core.street (
     id bigint primary key,
     name text not null,
     place_id text not null,
-    -- vereinheitlichter Name, dahinter Gebiet und Regionen
-    search_text text not null,
+    -- Vereinheitlichter Name, dahinter Gebiet und Regionen. Mit `main` lagert PostgreSQL zuerst die
+    -- große Geometrie aus, sonst liest jede Suche Tausende ausgelagerte Texte.
+    search_text text storage main not null,
     -- Länge ihrer Straßenseiten, damit kurze Reste jenseits einer Grenze hinten stehen
     kerb_m double precision not null,
     geom geometry (multilinestring, 4326) not null

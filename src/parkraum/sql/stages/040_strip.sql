@@ -12,7 +12,7 @@ select
     a.position,
     a.location,
     a.orientation,
-    a.capacity,
+    case when a.capacity <= p.street_max_capacity then a.capacity end as capacity,
     a.restrictions || a.restrictions_temporary
     && array['disabled', 'disabled_private'] as is_for_disabled,
     a.disabled,
@@ -62,6 +62,7 @@ select distinct on (own.id, o.is_start)
     following.id as next_id,
     f.is_start as enters_at_start
 from way_end as o
+cross join param as p
 inner join way_end as f on o.geom = f.geom and o.way_id != f.way_id
 inner join kerb_line as own on o.way_id = own.way_id
 inner join kerb_line as following
@@ -69,7 +70,7 @@ inner join kerb_line as following
         f.way_id = following.way_id
         -- Treffen zwei Anfänge oder zwei Enden zusammen, tauschen links und rechts.
         and (own.side = following.side) = (o.is_start != f.is_start)
-where cos(o.inward - f.inward) < -0.7
+where cos(o.inward - f.inward) < -p.straight_min_cosine
 order by own.id, o.is_start, cos(o.inward - f.inward), following.id;
 
 create index on kerb_link (kerb_line_id);
@@ -133,7 +134,7 @@ cross join
             and cos(
                 st_azimuth(center.geom, st_closestpoint(k.geom, center.geom))
                 - st_azimuth(center.geom, st_closestpoint(own.geom, center.geom))
-            ) < -0.7
+            ) < -p.opposite_min_cosine
         order by st_distance(k.geom, center.geom), k.id
         limit 1
     ) as opposite
@@ -304,7 +305,7 @@ cross join
     ) as f;
 
 create index on area_kerb (area_key);
-analyze area_kerb;
+analyze area_kerb (area_key, row_no, kerb_line_id);
 
 create table strip as
 with piece as (
@@ -437,7 +438,10 @@ source as (
 select * from source;
 
 alter table strip add primary key (id);
-analyze strip;
+analyze strip (
+    id, kerb_line_id, area_key, row_no, is_output, orientation, position, capacity_group,
+    capacity_tagged
+);
 
 -- Bordsteine, an denen ein Streifen liegt.
 create table strip_kerb as

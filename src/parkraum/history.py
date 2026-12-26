@@ -192,10 +192,12 @@ def write(conn: Connection, target: Path, parameters: HistoryParameters) -> list
 
 def save(conn: Connection, target: Path) -> int:
     """Schreibt den ganzen Verlauf als CSV, zum Sichern oder für einen anderen Server."""
-    setup(conn)
-    rows = conn.execute(
-        "select place_id, day, none_km, old_km, new_km from meta.history order by place_id, day"
-    ).fetchall()
+    rows = []
+    # Nur lesen: `setup` würde auf laufende Berechnungen warten.
+    if conn.execute("select to_regclass('meta.history')").fetchone() != (None,):
+        rows = conn.execute(
+            "select place_id, day, none_km, old_km, new_km from meta.history order by place_id, day"
+        ).fetchall()
     if not rows:
         raise ParkraumError("Es gibt noch keinen Verlauf. Einlesen mit: parkraum history")
     text = io.StringIO()
@@ -222,7 +224,8 @@ def load(conn: Connection, source: Path) -> int:
                 for row in rows:
                     copy.write_row(row)
             conn.execute(
-                "insert into meta.history select * from loaded"
+                "insert into meta.history (place_id, day, none_km, old_km, new_km)"
+                " select place_id, day, none_km, old_km, new_km from loaded"
                 " on conflict (place_id, day) do update set none_km = excluded.none_km,"
                 " old_km = excluded.old_km, new_km = excluded.new_km"
             )

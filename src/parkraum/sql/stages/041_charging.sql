@@ -164,6 +164,9 @@ select
     kerb_line_id
 from charging_place;
 
-analyze area_kerb;
-analyze strip;
+analyze area_kerb (area_key, row_no, kerb_line_id);
+analyze strip (
+    id, kerb_line_id, area_key, row_no, is_output, orientation, position, capacity_group,
+    capacity_tagged
+);
 analyze strip_kerb;

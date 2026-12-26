@@ -31,6 +31,7 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Wirkt eine Regel weiter als `context_m`, den Wert in `parameters.toml` erhöhen. Ausnahme sind Streifen
   über mehrere Ways, sie lädt `meta.strip_chain` ganz (ADR 0013). Schrittweise
   aktualisiert muss immer dasselbe herauskommen wie vollständig berechnet.
+- `analyze` in den Stufen nur mit den Spalten der Verknüpfungen, Geometrien nur bei räumlicher Suche.
 - IDs müssen bei gleichen Daten gleich bleiben: kein `row_number()` über alle Zeilen.
 - Eine Änderung an `core.sql` leert beim nächsten Aufruf das Ergebnis und berechnet alles neu.
 - Eine Änderung in `src/parkraum/lua/` verlangt einen neuen Import.

@@ -32,7 +32,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 
 | Spalte | Bedeutung |
 |---|---|
-| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt |
+| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt. Am Rand einer Region kann sie dort fehlen: Die Parkfläche gehört noch zum Ergebnis, ihre Straße beginnt aber außerhalb. Zum Verknüpfen deshalb `left join` verwenden |
 | `way_id`, `side` | OSM-Way und Straßenseite in Zeichenrichtung (`left`, `right`) |
 | `area_id` | OSM-ID der separat erfassten Parkfläche (negativ bei Relationen), sonst leer |
 | `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), oder der Ladesäule, aus der die Plätze abgeleitet sind ([ADR 0022](adr/0022-ladesaeulen.md)), sonst leer |
@@ -255,7 +255,7 @@ Parkflächen leer. `detail` erklärt den Befund als Text, `code` steht für sein
 | `side_and_both` | `parking:left/right` widerspricht `parking:both`; die Seite gilt |
 | `orientation_assumed` | Ausrichtung fehlt, `parallel` angenommen |
 | `orientation_unusable` | Ausrichtung fehlt oder ist unbekannt, keine Berechnung |
-| `capacity_unusable` | Kapazität ist keine Zahl |
+| `capacity_unusable` | Kapazität ist keine Zahl oder unplausibel hoch (über 500 je Straßenseite oder Parkfläche); die Plätze sind geschätzt |
 | `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig, die Straßenseite ist unbekannt |
 | `lane_too_narrow` | Beidseitiges Parken lässt laut `width` weniger als 2,5 m Fahrgasse frei. Vielleicht fehlt `parking:both:staggered=yes`, oder die Breite stimmt nicht |
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |

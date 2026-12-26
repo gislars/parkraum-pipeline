@@ -117,5 +117,5 @@ cross join lateral (
 ) as lane;
 
 alter table road add primary key (way_id);
-create index on road using gist (geom);
-analyze road;
+-- Nur die Spalten der Verknüpfungen: Statistik über Geometrien kostet mehr, als sie hier nützt.
+analyze road (way_id, is_output, is_computed, is_service, under_construction);

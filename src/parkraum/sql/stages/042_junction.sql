@@ -53,7 +53,7 @@ cross join
 where e.geom = j.geom and not st_isclosed(r.geom) and not r.is_service;
 
 create index on carriageway_arm (junction_id);
-analyze carriageway_arm;
+analyze carriageway_arm (junction_id, way_id, name);
 
 create table carriageway_split as
 select distinct
@@ -61,20 +61,21 @@ select distinct
     own.way_id,
     other.way_id as other_id
 from carriageway_arm as whole
+cross join param as p
 inner join carriageway_arm as leaving
     on
         whole.junction_id = leaving.junction_id
         and whole.name = leaving.name
         and leaving.is_carriageway
         and leaving.is_leaving
-        and cos(whole.inward - leaving.inward) < -0.7
+        and cos(whole.inward - leaving.inward) < -p.straight_min_cosine
 inner join carriageway_arm as entering
     on
         whole.junction_id = entering.junction_id
         and whole.name = entering.name
         and entering.is_carriageway
         and not entering.is_leaving
-        and cos(whole.inward - entering.inward) < -0.7
+        and cos(whole.inward - entering.inward) < -p.straight_min_cosine
 cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as own (way_id)
 cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as other (way_id)
 where whole.is_carriageway is not true and own.way_id != other.way_id;
@@ -101,7 +102,7 @@ from parking_way as w
 cross join param as p
 inner join junction as j on st_dwithin(j.geom, w.geom, p.junction_reach_m);
 
-analyze parking_junction;
+analyze parking_junction (id);
 
 -- Oft ist eine Straße in OSM kurz hinter dem Knoten geteilt. Dann gehört das nächste Stück
 -- geradeaus dazu, so weit die Kreuzung wirkt.
@@ -139,9 +140,10 @@ way_link as (
         f.way_id as next_id,
         f.is_start as enters_at_start
     from way_end as o
+    cross join param as p
     inner join way_end as f
         on o.geom = f.geom and o.way_id != f.way_id and o.is_service = f.is_service
-    where cos(o.inward - f.inward) < -0.7
+    where cos(o.inward - f.inward) < -p.straight_min_cosine
     order by o.way_id, o.is_start, cos(o.inward - f.inward), f.way_id
 ),
 
@@ -201,7 +203,7 @@ from chain as c
 where c.place != 0 or c.step = 1;
 
 create index on junction_member (junction_id, way_id);
-analyze junction_member;
+analyze junction_member (junction_id, way_id, member_id, previous_id);
 
 -- Ein Stück, das mehrere Straßen des Knotens erreichen, führt wie der Bogen einer Schleife zu ihm
 -- zurück. Es kreuzt keine von ihnen, sonst würde es sich selbst freihalten.
@@ -225,7 +227,7 @@ cross join
 group by m.junction_id, m.way_id;
 
 create index on junction_line (junction_id);
-analyze junction_line;
+analyze junction_line (junction_id, way_id);
 
 -- Je Knoten und Straße die Fläche, die in den anderen Straßen frei bleiben muss.
 create table junction_arm as
@@ -253,9 +255,11 @@ cross join
     lateral (
         select least(p.junction_reach_m / 2 / st_length(l.geom), 1) as share
     ) as away
+-- `offset 0`, sonst verschneidet PostgreSQL für jeden der beiden Abstände neu.
 cross join
     lateral (
         select st_intersection(l.crossing_geom, st_buffer(j.geom, p.junction_reach_m)) as geom
+        offset 0 -- noqa: AM09, PRS
     ) as arm_line
 cross join lateral (
     select
@@ -293,4 +297,4 @@ cross join lateral (
 ) as area;
 
 create index on junction_arm (junction_id);
-analyze junction_arm;
+analyze junction_arm (junction_id, way_id);

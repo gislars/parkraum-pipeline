@@ -4,14 +4,16 @@ import hashlib
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from threading import Lock
 from time import perf_counter
 
 import psycopg
+from psycopg import sql
 
 from parkraum import tile_version
-from parkraum.config import Parameters
+from parkraum.config import GENERAL_KEYS, Parameters
 from parkraum.database import (
     LOCK_RESULT,
     SQL_DIR,
@@ -21,6 +23,7 @@ from parkraum.database import (
     execute,
     lock,
     require_raw_data,
+    result_outdated,
     setting_changed,
     setup,
 )
@@ -32,8 +35,13 @@ STATISTICS = "statistics.sql"
 STREETS = "street.sql"
 STAMP = "stamp.sql"
 FOLLOW = "follow.sql"
+MONITOR = "monitor_role.sql"
 # Verlauf der Erfassung, ohne Einfluss auf das Ergebnis
 HISTORY = ("history.sql", "history_present.sql", "history_table.sql", "history_thin.sql")
+
+# Speicher oder Platte voll, Eingriff von außen, Fehler im Dateisystem (Klassen von SQLSTATE):
+# Daran ist keine Kachel schuld.
+TEMPORARY = ("53", "57", "58")
 
 Cells = list[tuple[int, int]]
 Tile = tuple[int, int, int]  # Zoom, x, y
@@ -53,7 +61,6 @@ class Result:
         """Zählt ein Teilergebnis hinzu."""
         self.cells += other.cells
         self.failures.update(other.failures)
-        self.tiles |= other.tiles
         for stage, seconds in other.stages.items():
             self.add_time(stage, seconds)
 
@@ -76,7 +83,14 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
     Jeder Stapel Kacheln ist eine Transaktion. Scheitert eine Kachel, bleibt dort
     das alte Ergebnis stehen, und die übrigen laufen weiter.
     """
-    if setup(conn, renew_result=True):
+    renewed = setup(conn)
+    if result_outdated(conn):
+        # Erst prüfen, dann leeren: Ohne passenden Bestand bliebe die Karte leer.
+        busy = "Gerade läuft ein Import oder eine Berechnung. Bitte danach erneut versuchen."
+        with lock(conn, LOCK_RESULT, busy):
+            require_raw_data(conn)
+            renewed = setup(conn, renew_result=True)
+    if renewed:
         tile_version.renew()
     tile_version.prepare()
     busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
@@ -104,7 +118,9 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
         try:
             _run_jobs(parameters, jobs, result, report)
         except Exception as error:
-            _finish_run(conn, result, str(error))
+            # Bei voller Platte scheitert auch das, der eigentliche Fehler ist wichtiger.
+            with suppress(psycopg.Error):
+                _finish_run(conn, result, str(error))
             raise
         _finish_run(conn, result, "\n".join(result.failures.values()) or None)
         execute(conn, SQL_DIR / STAMP)
@@ -148,8 +164,6 @@ def _run_jobs(
             while cells := _next_cells(conn):
                 done = _process_cells(conn, parameters, cells)
                 with guard:
-                    tile_version.mark(done.tiles)
-                    done.tiles.clear()
                     result.add(done)
                     report(result)
 
@@ -190,6 +204,10 @@ def _process_cells(conn: Connection, parameters: Parameters, cells: Cells) -> Re
         if conn.closed:
             raise ParkraumError(f"Verbindung zur Datenbank verloren: {error}") from error
         if len(cells) == 1:
+            if _is_temporary(error):
+                raise ParkraumError(
+                    f"Störung der Datenbank, die offenen Kacheln warten weiter: {error}"
+                ) from error
             return _give_up(conn, cells[0], str(error))
         # Den Stapel halbieren, bis die fehlerhafte Kachel allein ist.
         middle = len(cells) // 2
@@ -197,8 +215,16 @@ def _process_cells(conn: Connection, parameters: Parameters, cells: Cells) -> Re
         for part in (cells[:middle], cells[middle:]):
             combined.add(_process_cells(conn, parameters, part))
         return combined
+    # Sofort, denn scheitert der Rest des Stapels, ist dieser Teil trotzdem veröffentlicht.
+    tile_version.mark(result.tiles)
     conn.execute("discard temp")
     return result
+
+
+def _is_temporary(error: Exception) -> bool:
+    """Ob die Datenbank gestört war. Fehler einer Stufe stecken in einem ParkraumError."""
+    cause = error if isinstance(error, psycopg.Error) else error.__cause__
+    return isinstance(cause, psycopg.Error) and (cause.sqlstate or "").startswith(TEMPORARY)
 
 
 def _claim(conn: Connection, cells: Cells) -> int | None:
@@ -263,13 +289,21 @@ def _check(conn: Connection) -> None:
 def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> None:
     execute(conn, SQL_DIR / "parameters.sql")
     with conn.cursor() as cursor:
-        marks = ", ".join(["%s"] * (len(parameters.general) + 1))
-        cursor.execute(f"insert into param values ({marks})", (*parameters.general, srid))  # noqa: S608 - nur Platzhalter
+        # Mit Namen, damit die Reihenfolge in config.py und parameters.sql egal ist.
+        names = [*GENERAL_KEYS, "srid"]
+        cursor.execute(
+            sql.SQL("insert into param ({}) values ({})").format(
+                sql.SQL(", ").join(map(sql.Identifier, names)),
+                sql.SQL(", ").join([sql.Placeholder()] * len(names)),
+            ),
+            (*parameters.general, srid),
+        )
         cursor.executemany(
             "insert into param_road_width values (%s, %s)", parameters.road_widths.items()
         )
         cursor.executemany(
-            "insert into param_vehicle values (%s, %s, %s, %s)",
+            "insert into param_vehicle (orientation, spacing_m, footprint_m, angle_deg)"
+            " values (%s, %s, %s, %s)",
             [(name, *values) for name, values in parameters.vehicles.items()],
         )
         cursor.executemany(
@@ -300,7 +334,8 @@ def _fingerprint(parameters: Parameters) -> str:
     rules = {name: value for name, value in asdict(parameters).items() if name != "history"}
     digest = hashlib.sha256(json.dumps(rules, sort_keys=True).encode())
     paths = set(SQL_DIR.rglob("*.sql")) - {
-        SQL_DIR / name for name in ("core.sql", STATISTICS, STAMP, FOLLOW, *HISTORY)
+        SQL_DIR / name
+        for name in ("core.sql", STATISTICS, STREETS, STAMP, FOLLOW, MONITOR, *HISTORY)
     }
     for path in sorted(paths):
         digest.update(path.read_bytes())
@@ -324,6 +359,6 @@ def _finish_run(conn: Connection, result: Result, message: str | None) -> None:
     )
     with conn.cursor() as cursor:
         cursor.executemany(
-            "insert into meta.run_stage values (%s, %s, %s)",
+            "insert into meta.run_stage (run_id, stage, seconds) values (%s, %s, %s)",
             [(result.run_id, stage, seconds) for stage, seconds in result.stages.items()],
         )

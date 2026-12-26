@@ -6,6 +6,8 @@ create table param (
     min_driveway_radius_m double precision not null,
     area_reach_m double precision not null,
     point_reach_m double precision not null,
+    straight_min_cosine double precision not null,
+    opposite_min_cosine double precision not null,
     double_row_depth double precision not null,
     turning_circle_radius_m double precision not null,
     turning_loop_radius_m double precision not null,
@@ -18,6 +20,8 @@ create table param (
     stand_width_m double precision not null,
     stand_capacity double precision not null check (stand_capacity > 0),
     max_stands double precision not null,
+    -- Vier Stellen hat die Nummer eines Stellplatzes je Segment (070_space.sql).
+    street_max_capacity double precision not null check (street_max_capacity < 10000),
     min_lane_m double precision not null,
     car_sharing_reach_m double precision not null,
     charging_reach_m double precision not null,

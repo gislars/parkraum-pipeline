@@ -97,25 +97,79 @@ create or replace function meta.object_key(osm_type text, osm_id bigint) returns
 language sql immutable parallel safe
 return osm_id * 4 + case osm_type when 'W' then 0 when 'R' then 1 else 2 end;
 
--- Alle Ways, über die gleiche Parkstreifen von diesen Ways aus weiterlaufen (ADR 0013).
--- Findet eher zu viel: Ob ein Streifen unterwegs unterbrochen ist, zeigt erst die Berechnung.
-create or replace function meta.strip_chain(start_ids bigint[]) returns table (way_id bigint)
+-- Kacheln aller Objekte in den Regionen: Was hier fehlt, wird nicht berechnet und beim Entfernen
+-- einer Region gelöscht. PL/pgSQL, weil es die Rohdaten beim Anlegen noch nicht geben muss.
+create or replace function meta.wanted_cell() returns table (x integer, y integer)
 language plpgsql stable parallel safe
 as $$
 begin
     return query
-    with recursive member as (
+    select
+        meta.cell_x(r.geom) as x,
+        meta.cell_y(r.geom) as y
+    from meta.region_part as p
+    inner join osm.road as r on st_intersects(r.geom, p.geom)
+    union
+    select
+        meta.cell_x(a.geom),
+        meta.cell_y(a.geom)
+    from meta.region_part as p
+    inner join osm.parking_area as a on st_intersects(a.geom, p.geom)
+    union
+    select
+        meta.cell_x(l.geom),
+        meta.cell_y(l.geom)
+    from meta.region_part as p
+    inner join osm.parking_lot as l on st_intersects(l.geom, p.geom)
+    union
+    select
+        meta.cell_x(e.geom),
+        meta.cell_y(e.geom)
+    from meta.region_part as p
+    inner join osm.parking_entrance as e on st_intersects(e.geom, p.geom);
+end
+$$;
+
+-- Alle Ways, über die gleiche Parkstreifen von diesen Ways aus weiterlaufen (ADR 0013).
+-- Findet eher zu viel: Ob ein Streifen unterwegs unterbrochen ist, zeigt erst die Berechnung.
+-- Kapazitäten über `max_capacity` zählen wie dort nicht als Angabe.
+drop function if exists meta.strip_chain(bigint[]);
+create or replace function meta.strip_chain(
+    start_ids bigint[], max_capacity double precision, min_cosine double precision
+) returns table (way_id bigint)
+language plpgsql stable parallel safe
+as $$
+begin
+    return query
+    with recursive parking as not materialized (
+        select
+            ps.way_id,
+            ps.side,
+            ps.orientation,
+            (ps.capacity <= max_capacity) is true as has_capacity,
+            -- Dieselben Regeln wie bei part_link in Stufe 060.
+            row(
+                ps.position, ps.fee, ps.fee_conditional, ps.access, ps.access_conditional,
+                ps.zone, ps.maxstay, ps.maxstay_conditional, ps.restriction,
+                ps.restriction_conditional, ps.disabled, ps.management, ps.restrictions,
+                ps.restrictions_temporary, ps.access_type, ps.is_staggered
+            ) as rules
+        from osm.parking_side as ps
+        where ps.status = 'parking'
+    ),
+
+    member as (
         select
             ps.way_id,
             ps.side
-        from osm.parking_side as ps
-        where ps.way_id = any(start_ids) and ps.status = 'parking'
+        from parking as ps
+        where ps.way_id = any(start_ids)
         union
         select
             following.way_id,
             following.side
         from member as m
-        inner join osm.parking_side as own on m.way_id = own.way_id and m.side = own.side
+        inner join parking as own on m.way_id = own.way_id and m.side = own.side
         inner join osm.road as r on m.way_id = r.way_id
         cross join lateral (
             values
@@ -128,33 +182,19 @@ begin
                 (true, st_startpoint(n.geom), st_pointn(n.geom, 2)),
                 (false, st_endpoint(n.geom), st_pointn(n.geom, -2))
         ) as f (is_start, geom, inner_geom)
-        inner join osm.parking_side as following
+        inner join parking as following
             on
                 n.way_id = following.way_id
                 and (own.side = following.side) = (o.is_start != f.is_start)
         where
             o.geom = f.geom
             -- Etwas großzügiger als kerb_link, das in anderen Koordinaten misst.
-            and cos(st_azimuth(o.geom, o.inner_geom) - st_azimuth(f.geom, f.inner_geom)) < -0.69
-            and following.status = 'parking'
-            -- Dieselben Bedingungen wie bei part_link in Stufe 060.
-            and own.capacity is null
-            and following.capacity is null
+            and cos(st_azimuth(o.geom, o.inner_geom) - st_azimuth(f.geom, f.inner_geom))
+            < 0.01 - min_cosine
+            and not own.has_capacity
+            and not following.has_capacity
             and own.orientation = following.orientation
-            and (
-                own.position, own.fee, own.fee_conditional, own.access,
-                own.access_conditional, own.zone, own.maxstay, own.maxstay_conditional,
-                own.restriction, own.restriction_conditional, own.disabled, own.management,
-                own.restrictions, own.restrictions_temporary, own.access_type,
-                own.is_staggered
-            ) is not distinct from (
-                following.position, following.fee, following.fee_conditional,
-                following.access, following.access_conditional, following.zone,
-                following.maxstay, following.maxstay_conditional, following.restriction,
-                following.restriction_conditional, following.disabled, following.management,
-                following.restrictions, following.restrictions_temporary,
-                following.access_type, following.is_staggered
-            )
+            and own.rules is not distinct from following.rules
     )
 
     select distinct m.way_id

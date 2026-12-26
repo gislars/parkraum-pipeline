@@ -15,7 +15,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'kerb_line',
     id,
@@ -30,7 +30,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'segment',
     id,
@@ -45,7 +45,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'space',
     id,
@@ -60,7 +60,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'cutout',
     strip_id,
@@ -75,7 +75,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_area',
     id,
@@ -90,7 +90,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_lot',
     id,
@@ -105,7 +105,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_entrance',
     id,
@@ -123,7 +123,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'kerb_line',
     id,
@@ -138,7 +138,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'segment',
     id,
@@ -153,7 +153,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'space',
     id,
@@ -168,7 +168,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_area',
     id,
@@ -183,7 +183,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_lot',
     id,
@@ -198,7 +198,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_entrance',
     id,
@@ -466,6 +466,32 @@ select
 from object as o
 inner join osm.tag_issue as i
     on o.osm_type = i.osm_type and o.osm_id = i.osm_id
+union all
+select
+    o.cell_x,
+    o.cell_y,
+    o.osm_type,
+    o.osm_id,
+    tagged.side,
+    'capacity_unusable',
+    'capacity=' || tagged.capacity || ' ist unplausibel hoch, Kapazität geschätzt'
+from object as o
+cross join param as p
+cross join
+    lateral (
+        select
+            ps.side,
+            ps.capacity
+        from osm.parking_side as ps
+        where o.osm_type = 'W' and ps.way_id = o.osm_id and ps.status = 'parking'
+        union all
+        select
+            null,
+            a.capacity
+        from osm.parking_area as a
+        where a.osm_type = o.osm_type and a.osm_id = o.osm_id
+    ) as tagged
+where tagged.capacity > p.street_max_capacity
 union all
 select
     a.cell_x,

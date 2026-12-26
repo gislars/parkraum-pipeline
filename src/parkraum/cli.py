@@ -12,7 +12,7 @@ from parkraum import health as monitoring
 from parkraum import history as past
 from parkraum import pipeline, regions, tools
 from parkraum.config import DEFAULT_PARAMETERS, Parameters, load_parameters
-from parkraum.database import Connection, connect
+from parkraum.database import Connection, connect, is_set_up, setup
 from parkraum.errors import ParkraumError
 
 app = typer.Typer(
@@ -44,6 +44,7 @@ UrlOption = Annotated[
 ]
 
 PROGRESS_SECONDS = 10
+NO_RUN = "Noch kein Lauf. Reihenfolge: import, region add, process"
 RETRY_SECONDS = 3600  # nach einem Fehler, sonst fehlten beim täglichen Takt die Daten eines Tages
 
 
@@ -224,9 +225,19 @@ def history_load(
 
 
 @app.command()
+def prepare() -> None:
+    """Tabellen und Leserollen für Webserver und Prüfdienst anlegen, ohne zu rechnen."""
+    with connect() as conn:
+        setup(conn)
+
+
+@app.command()
 def status() -> None:
     """Letzte Läufe, Regionen und Kennzahlen des Ergebnisses zeigen."""
     with connect() as conn:
+        if not is_set_up(conn):
+            typer.echo(NO_RUN)
+            return
         found = regions.listing(conn)
         runs = conn.execute(
             "select id, to_char(started_at, 'YYYY-MM-DD HH24:MI'), status, cells,"
@@ -245,7 +256,7 @@ def status() -> None:
             " / nullif(sum(length_m), 0), 0) from api.kerb_line where status != 'not_expected'"
         ).fetchone()
     if not runs:
-        typer.echo("Noch kein Lauf. Reihenfolge: import, region add, process")
+        typer.echo(NO_RUN)
         return
     for run in runs:
         typer.echo("Lauf {}  {}  {}  {} Kacheln  {}".format(*run).rstrip())

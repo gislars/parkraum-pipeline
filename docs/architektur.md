@@ -61,6 +61,9 @@ Vollständig neu gerechnet wird nach einem Import, mit `process --all` und autom
 | Parameter oder SQL-Stufen | Das alte Ergebnis bleibt stehen und wird Stapel für Stapel ersetzt |
 | Tabellen oder Views (`core.sql`) | Das Ergebnis wird geleert und ist bis zum Ende der Berechnung unvollständig |
 
+Zum Leeren braucht `process` die Tabellen kurz für sich allein. Liest gerade jemand lange, etwa ein Export, lässt es neue
+Leser vor und versucht es knapp zwei Minuten lang immer wieder. Danach bricht es ab, das alte Ergebnis bleibt stehen.
+
 Ändern sich die Regeln zum Einlesen (`src/parkraum/lua/`), passt der OSM-Bestand nicht mehr. `process`,
 `update` und das Ändern von Regionen brechen dann ab und verlangen einen neuen Import. Regionen und das alte Ergebnis bleiben stehen.
 
@@ -132,6 +135,9 @@ Ergebnis dieser Kacheln. Bei einem Fehler wird der Stapel halbiert, bis die fehl
 
 `parkraum status` nennt gescheiterte Kacheln, die Meldung steht in `meta.cell.error`. Sie werden erneut
 berechnet, sobald sich dort etwas ändert, oder mit `parkraum process --retry`.
+
+Eine Störung der Datenbank, etwa eine volle Platte oder eine abgebrochene Abfrage, gilt nicht als Fehler der
+Kachel: Tritt sie auch bei einer einzelnen Kachel auf, bricht der Lauf ab.
 
 Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
 einen Import während einer Berechnung.

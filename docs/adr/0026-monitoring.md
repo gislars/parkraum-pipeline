@@ -17,6 +17,9 @@ Import. Einen zweiten Server für die Überwachung gibt es nicht.
 - **Protokoll:** `meta.follow` hält jeden Durchgang fest, auch gescheiterte und solche ohne Neues.
 - **Früherer neuer Versuch:** Nach einem Fehler versucht es `make follow` nach einer Stunde erneut, nicht erst am
   nächsten Tag.
+- **Eigene Rolle:** Der Dienst meldet sich als `parkraum_monitor` an und kann nichts ändern. Er liest `meta.cell`,
+  `meta.follow`, `meta.run_stage`, die Tabellen in `osm` und die Statistik des Datenbankservers. Bei `osm` gilt das
+  für das ganze Schema, weil jeder Import die Tabellen neu anlegt. `make health` nutzt weiter den Nutzer `parkraum`.
 - **Schwellen im Code:** Sie stehen in `health.py`. In `parameters.toml` würde jede Änderung alles neu berechnen.
 
 ## Folgen

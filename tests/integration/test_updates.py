@@ -183,6 +183,45 @@ def test_broken_cell_keeps_old_result_and_others_continue(conn, run, osm, comman
     assert query("select distinct name from api.segment") == [("neu",)]
 
 
+@pytest.mark.parametrize("table", ["core.segment", "osm.crossing"])
+@pytest.mark.parametrize("state", ["53100", "57014"])
+def test_temporary_failure_stops_the_run_and_cells_keep_waiting(  # noqa: PLR0913, PLR0917 - Fixtures
+    conn, run, osm, command, versions, table, state
+):
+    """Volle Platte oder abgebrochene Abfrage: Die Kachel kann nichts dafür (Klassen 53, 57, 58)."""
+    osm.way((0, 0), (100, 0), parking__both="lane")
+    broken = osm.way((3000, 0), (3100, 0), parking__both="lane")
+    osm.node((3050, 0), highway="crossing")
+    query = run()
+    conn.execute(
+        "create or replace function public.fail() returns boolean language plpgsql as"
+        f" $$ begin raise exception 'Störung' using errcode = '{state}'; end $$"
+    )
+    if table == "core.segment":  # beim Veröffentlichen
+        conn.execute(
+            f"alter table {table} add constraint test"
+            f" check (way_id != {broken} or public.fail()) not valid"
+        )
+    else:  # in einer Stufe
+        conn.execute(
+            f"alter table {table} rename to crossing_table;"
+            f" create view {table} as select * from osm.crossing_table where public.fail()"
+        )
+    conn.execute("update osm.road set name = 'neu'")
+    before = versions()
+
+    code, output = command("process", "--all")
+
+    assert (code, "Störung" in output, "warten weiter" in output) == (1, True, True)
+    assert query("select count(*) from meta.cell where error is not null") == [(0,)]
+    assert query("select status from meta.run order by id desc limit 1") == [("failed",)]
+    waiting = query("select count(*) from meta.cell where queued_at is not null")
+    if table == "core.segment":
+        # Die andere Kachel ist fertig, und auch die Karte weiß davon.
+        assert waiting == [(1,)]
+        assert versions() != before
+
+
 def test_follow_writes_downloads_in_every_run(one_street, command, monkeypatch, diff_server):
     """Bei gleichem Takt darf die Dauer des Schreibens keinen Lauf auslassen."""
     clock, runs, written = [0.0], [], []

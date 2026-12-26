@@ -185,6 +185,30 @@ def test_status_of_each_side(osm, run):
     assert query("select code from api.tag_issue") == [("orientation_unusable",)]
 
 
+def test_implausible_capacity_is_estimated_and_reported(osm, run):
+    """Fünf Ziffern sind ein Tippfehler. Früher scheiterte daran die ganze Kachel."""
+    lane = {"parking__left": "lane", "parking__left__orientation": "parallel"}
+    street = osm.way(
+        (0, 0), (50, 0), (100, 0), width="10", parking__right="separate",
+        **lane, parking__left__capacity="12000",
+    )  # fmt: skip
+    osm.way((50, 0), (50, 60), highway="service")  # zwei Segmente mit benachbarten Nummern
+    osm.way((0, 200), (100, 200), width="10", **lane, parking__left__capacity="500")
+    area = osm.area(20, -7, 30, 2, parking="street_side", orientation="parallel", capacity="501")
+    query = run()
+    rows = query("select capacity, capacity_source from api.segment order by capacity")
+    assert {source for _, source in rows[:-1]} == {"estimated"}
+    assert max(capacity for capacity, _ in rows[:-1]) < 20
+    assert rows[-1] == (500, "tag")  # die Grenze selbst gilt noch
+    assert query(
+        "select osm_id, side, detail from api.tag_issue"
+        " where code = 'capacity_unusable' order by osm_id"
+    ) == [
+        (street, "left", "capacity=12000 ist unplausibel hoch, Kapazität geschätzt"),
+        (area, None, "capacity=501 ist unplausibel hoch, Kapazität geschätzt"),
+    ]
+
+
 @pytest.mark.own_import  # feste Koordinaten
 def test_hairpin_at_junction(osm, run):
     """Way 10360285 in Berlin, an dem einseitige Puffer in GEOS abbrachen."""

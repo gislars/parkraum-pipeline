@@ -2,11 +2,14 @@
 
 import re
 
+import psycopg
 import pytest
 
 from parkraum import cli, health, metrics
-from parkraum.database import setup
+from parkraum.database import connect, setup
 from parkraum.health import Level, Settings
+from tests.integration.conftest import build_street
+from tests.integration.osm import OsmFile
 
 
 @pytest.fixture
@@ -122,3 +125,34 @@ def test_metrics_show_data_and_rounds(one_street, follow, diff_server):
     assert 'parkraum_cells{state="waiting"} 0.0' in text
     assert 'parkraum_cells{state="failed"} 0.0' not in text
     assert "/tiles/api.segment/15/" in health.targets(Settings())
+
+
+def test_monitor_reads_with_its_own_role(one_street, tmp_path, command, monkeypatch):
+    monkeypatch.setenv("MONITOR_PASSWORD", "test")
+    # Ein weiterer Import legt die Tabellen in osm neu an, die Rechte müssen bleiben.
+    osm = OsmFile()
+    build_street(osm)
+    assert command("import", osm.write(tmp_path / "again.osm"))[0] == 0
+    one_street.execute("insert into meta.follow (started_at) values (now())")
+    everything = levels(one_street)
+
+    monkeypatch.setenv("PGUSER", "parkraum_monitor")
+    names = set(re.findall(r"^(parkraum_\w+)\{", metrics.collect(), re.MULTILINE))
+    assert names >= {name for name, _, _ in metrics.QUERIES}
+    assert "/tiles/api.segment/15/" in health.targets(Settings())
+    with connect() as conn:
+        assert levels(conn) == everything
+        # Auch Verbindungen anderer Nutzer zählen.
+        others = (
+            "select count(*) from pg_stat_activity where usename != current_user and state != ''"
+        )
+        assert conn.execute(others).fetchone() > (0,)
+        for statement in (
+            "select 1 from core.segment",
+            "select 1 from meta.setting",
+            "insert into meta.follow (started_at) values (now())",
+            "update meta.cell set error = null",
+            "create table meta.other (id integer)",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(statement)

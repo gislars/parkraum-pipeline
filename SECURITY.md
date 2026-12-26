@@ -6,6 +6,8 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
 ## Schutzmaßnahmen
 - Die Datenbank ist nur über `127.0.0.1` erreichbar, das Passwort wird zufällig erzeugt.
 - Für Kartendienste gibt es die Rolle `parkraum_reader`: Sie liest nur `api` und `processing`.
+- Der Prüfdienst (`make monitor`) liest mit der Rolle `parkraum_monitor` nur Datenstand, Durchgänge,
+  Warteschlange und die OSM-Rohdaten.
 - Kacheldienst und API melden sich mit dieser Rolle an. Von außen erreichbar ist nur der Webserver davor, und auch
   der voreingestellt nur über `127.0.0.1`.
 - Pipeline, Webserver, Kacheldienst und API laufen ohne Root, ohne Capabilities und mit schreibgeschütztem

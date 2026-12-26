@@ -29,5 +29,4 @@ where s.capacity > 0;
 
 alter table space add primary key (id);
 create index on space (segment_id);
-create index on space using gist (geom);
-analyze space;
+analyze space (id, segment_id);
