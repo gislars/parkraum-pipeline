@@ -6,13 +6,9 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
-Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
+## 0.1.0 – 2026-12-26
 
-**Beim Aktualisieren** von einem älteren Stand:
-- Die Datenbank beginnt wegen PostgreSQL 19 leer. Regionen vorher mit `make region` notieren, dann `make import`
-  ausführen, die Regionen neu anlegen und `make process` starten ([ADR 0025](docs/adr/0025-postgresql-19.md)).
-- Den Webserver mit `make serve` neu bauen.
-- Eigene Werte für `FOLLOW_INTERVAL` und `DOWNLOADS_EVERY` in `.env` an den täglichen Takt anpassen.
+Die erste veröffentlichte Version.
 
 ### Hinzugefügt
 - **Straßenrand:** Parkstreifen, Kapazität und Stellplätze. Kreuzungen, Zufahrten, Querungen,
@@ -20,9 +16,9 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
   Flächen stehen mit Grund in `api.cutout`. [Separate Parkflächen](docs/adr/0009-parkflaechen.md),
   [einzelne Stellplätze](docs/adr/0016-einzelne-stellplaetze.md) und
   [versetztes Parken](docs/adr/0017-versetztes-parken.md) sind berücksichtigt.
-- **Kreuzungen und Wendeplätze:** 8 m frei vor Kreuzungen mit Radweg, dazu Wendekreise und Wendeschleifen.
-  Braucht einen neuen Import ([ADR 0028](docs/adr/0028-radwege-und-wendeplaetze.md)).
-- **Mobilitätsstationen** auf der Fahrbahn zählen als Hindernis. Braucht einen neuen Import
+- **Kreuzungen und Wendeplätze:** 8 m frei vor Kreuzungen mit Radweg, dazu Wendekreise und Wendeschleifen
+  ([ADR 0028](docs/adr/0028-radwege-und-wendeplaetze.md)).
+- **Mobilitätsstationen** auf der Fahrbahn zählen als Hindernis
   ([ADR 0012](docs/adr/0012-hindernisse.md)).
 - **Abseits der Straße:** Parkplätze und Garagen in `api.parking_lot`, Einfahrten in `api.parking_entrance`, getrennt
   gezählt ([ADR 0015](docs/adr/0015-parkplaetze.md)).
@@ -42,8 +38,8 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
   ([ADR 0029](docs/adr/0029-diagramme.md)).
 - **Verlauf der Erfassung** seit 2021 auf der Seite jeder Region. Die Vergangenheit liest `make history` einmalig aus
   einer OSM-Historie, ein neuer Import ist nicht nötig ([ADR 0027](docs/adr/0027-verlauf.md)).
-- **Schutz vor Missbrauch:** Limits je Besucher und für alle zusammen, Sperren für Bots. Der Reverse Proxy muss dafür `X-Real-IP`
-  weitergeben ([Vorlagen](proxy/README.md), [ADR 0030](docs/adr/0030-missbrauch.md)).
+- **Schutz vor Missbrauch:** Limits je Besucher und für alle zusammen, Sperren für Bots. Der Reverse Proxy muss dafür
+  `X-Real-IP` weitergeben ([Vorlagen](proxy/README.md), [ADR 0030](docs/adr/0030-missbrauch.md)).
 - **Fehler in OSM-Daten** in `api.tag_issue`, etwa widersprüchliche Tags oder zu schmale Fahrgassen.
 - **Quelle, Lizenz und Datenstand** in allen exportierten Dateien, dazu ein [Methodikbericht](docs/methodik.md).
 
