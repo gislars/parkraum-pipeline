@@ -145,10 +145,13 @@ export function lightAerial(url, regions = aerials) {
   return covered ? url.replace(FORMAT, 'FORMAT=image/jpeg') : url
 }
 
-/** Auswahl des Hintergrunds auf der Karte. `before` ist die unterste eigene Ebene. */
+// Weiße Ebene über dem Hintergrund. So wirkt der Regler auf jeden gleich, auch auf fremde Vektorstile.
+const VEIL = 'background-veil'
+
+/** Auswahl und Deckkraft (0 bis 100) des Hintergrunds. `before` ist die unterste eigene Ebene. */
 export class BackgroundControl {
-  constructor({ value, before, changed }) {
-    Object.assign(this, { value, before, changed })
+  constructor({ value, opacity, before, changed }) {
+    Object.assign(this, { value, opacity, top: before, before: VEIL, changed })
     this.styles = new Map() // Ebenen je Stil
   }
 
@@ -161,13 +164,33 @@ export class BackgroundControl {
       this.value = this.select.value
       this.show()
     })
+    this.slider = element('input', { type: 'range', min: 0, max: 100, step: 5, value: this.opacity })
+    this.slider.addEventListener('input', () => this.fade())
+    // Erst beim Loslassen: Browser begrenzen, wie oft sich die Adresse ändern darf.
+    this.slider.addEventListener('change', () => this.changed(this.value, this.opacity))
     this.hint = element('p', { role: 'status', hidden: true })
     map.on('move', () => this.showAerials())
-    map.once('style.load', () => this.show())
-    return element('div', { className: 'maplibregl-ctrl maplibregl-ctrl-group background' }, this.select, this.hint)
+    map.once('style.load', () => {
+      map.addLayer({ id: VEIL, type: 'background', paint: { 'background-color': '#fff', 'background-opacity-transition': { duration: 0 } } }, this.top)
+      this.fade()
+      this.show()
+    })
+    return element(
+      'div',
+      { className: 'maplibregl-ctrl maplibregl-ctrl-group background' },
+      this.select,
+      element('label', {}, 'Deckkraft', this.slider),
+      this.hint,
+    )
   }
 
   onRemove() {}
+
+  fade() {
+    this.opacity = Number(this.slider.value)
+    this.slider.ariaValueText = `${this.opacity} %`
+    if (this.map.getLayer(VEIL)) this.map.setPaintProperty(VEIL, 'background-opacity', 1 - this.opacity / 100)
+  }
 
   say(text) {
     if (this.hint.textContent !== text) this.hint.textContent = text
@@ -195,7 +218,7 @@ export class BackgroundControl {
     for (const [url, ids] of this.styles) for (const id of ids) this.setVisible(id, url === chosen.style)
     if (chosen.style && !this.styles.has(chosen.style)) this.addStyle(chosen.style)
     this.showAerials()
-    this.changed(this.value)
+    this.changed(this.value, this.opacity)
   }
 
   /** Fügt einen fremden Vektorstil unter den eigenen Ebenen ein. */
