@@ -263,4 +263,6 @@ Parkflächen leer. `detail` erklärt den Befund als Text, `code` steht für sein
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
 | `charging_without_space` | Ladesäule am Parkstreifen, aber kein Ladeplatz in der Nähe erfasst; die Plätze sind aus der Säule abgeleitet |
 | `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche in der Nähe; dort fehlen Stellplätze. Liegt ein Parkplatz daneben, ist er vielleicht falsch als `parking=surface` erfasst. Zufahrten an einem Parkplatz werden nicht gemeldet |
+| `parking_on_lot` | `parking:*` an einem Weg auf einem Parkplatz, dessen Stellplätze schon als `capacity` oder einzeln erfasst sind. Sie zählen dadurch meist doppelt, `parking:*` gehört dort entfernt |
+| `area_beyond_width` | Parkfläche mit `parking=lane`, die laut `width` fast ganz neben der Fahrbahn liegt. Entweder stimmt die Breite nicht, der Way ist an der falschen Stelle geteilt oder die Fläche ist eine Parkbucht (`street_side`) |
 | `area_without_road` | Keine Straße im Umkreis der Parkfläche, sie wird nicht verarbeitet |

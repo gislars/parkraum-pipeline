@@ -163,6 +163,34 @@ def test_area_without_road_is_reported(osm, run):
     ]
 
 
+def test_area_beyond_the_tagged_width_is_reported(osm, run):
+    """Bernhard-Weiß-Straße in Berlin: parking=lane, laut width aber neben der Fahrbahn."""
+    lane = {"parking": "lane"}
+    narrow = osm.way((0, 0), (100, 0), width="7.4")
+    # Ragt 10 cm auf die Fahrbahn, der Rand liegt bei y = 3,7.
+    beyond = osm.area(20, 3.6, 30, 2, **lane)
+    # Ragt nur teilweise hinaus, liegt innen am Rand oder ist eine Parkbucht.
+    osm.area(60, 3, 30, 2, **lane)
+    osm.area(20, -3.7, 30, 2, **lane)
+    osm.area(60, -7, 30, 2, parking="street_side")
+    # Die Breite ist nur angenommen.
+    osm.way((0, 200), (100, 200))
+    osm.area(20, 206, 30, 2, **lane)
+    # Reicht bis neben einen breiteren Way, dort liegt sie auf der Fahrbahn.
+    osm.way((0, 400), (50, 400), width="7")
+    osm.way((50, 400), (100, 400), width="13")
+    osm.area(20, 404, 50, 2, **lane)
+    query = "select osm_type, osm_id, side, detail from api.tag_issue where code = "
+    assert run()(query + "'area_beyond_width'") == [
+        (
+            "W",
+            beyond,
+            None,
+            f"parking=lane, aber laut width=7.4 neben der Fahrbahn von Way {narrow}",
+        )
+    ]
+
+
 SEPARATE_ISSUES = (
     "select osm_id, side, detail like '%Parkplatz%' from api.tag_issue"
     " where code = 'separate_without_area' order by osm_id"

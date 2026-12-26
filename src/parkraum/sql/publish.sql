@@ -511,6 +511,41 @@ where
     )
 union all
 select
+    a.cell_x,
+    a.cell_y,
+    a.osm_type,
+    a.osm_id,
+    null,
+    'area_beyond_width',
+    'parking=lane, aber laut width=' || trim_scale(r.width_m::numeric(6, 2))
+    || ' neben der Fahrbahn von Way ' || r.way_id
+from parking_area as a
+cross join param as p
+inner join area_anchor as n on a.area_key = n.area_key and n.row_no = 1
+inner join kerb_line as k on n.kerb_line_id = k.id
+inner join road as r on k.way_id = r.way_id
+cross join
+    lateral (
+        select st_union(st_buffer(along.geom, abs(beside.offset_m))) as geom
+        from kerb_line as beside
+        inner join road as along on beside.way_id = along.way_id
+        where
+            beside.id = k.id
+            or beside.id in (
+                select ak.kerb_line_id from area_kerb as ak
+                where ak.area_key = a.area_key
+            )
+    ) as carriageway
+where
+    a.is_output
+    and not a.is_point
+    and a.position = 'lane'
+    and r.is_width_tagged
+    -- Ragt sie nur teilweise hinaus, ist oft bloß die Linie der Straße ungenau.
+    and st_area(st_difference(a.geom_local, carriageway.geom))
+    >= p.area_beyond_share * st_area(a.geom_local)
+union all
+select
     r.cell_x,
     r.cell_y,
     'N',
@@ -615,7 +650,39 @@ where
         select 1 from kerb_link as l
         inner join separate_area as a on l.next_id = a.kerb_line_id
         where l.kerb_line_id = k.id and st_dwithin(a.geom, k.geom, p.separate_gap_m)
-    );
+    )
+union all
+select
+    r.cell_x,
+    r.cell_y,
+    'W',
+    k.way_id,
+    k.side,
+    'parking_on_lot',
+    case
+        when recorded.has_capacity
+            then 'Parken am Weg, aber der Parkplatz hat schon eine Kapazität'
+        else 'Parken am Weg, aber die Stellplätze sind schon einzeln erfasst'
+    end
+from kerb_line as k
+inner join road as r on k.way_id = r.way_id
+inner join kerb_line as facing on k.way_id = facing.way_id and k.side != facing.side
+cross join param as p
+cross join
+    lateral (
+        select bool_or(l.kind = 'surface') as has_capacity
+        from input_recorded_lot as l
+        cross join lateral st_transform(l.geom, p.srid) as local (geom)
+        where
+            l.way_id = k.way_id
+            and (
+                l.kind = 'surface'
+                -- Einzelne Stellplätze gelten für die Seite, an der sie liegen.
+                or st_dwithin(local.geom, k.geom, p.area_reach_m)
+                and st_distance(local.geom, k.geom) < st_distance(local.geom, facing.geom)
+            )
+    ) as recorded
+where r.is_output and k.status = 'parking' and recorded.has_capacity is not null;
 
 insert into
     core.parking_area (

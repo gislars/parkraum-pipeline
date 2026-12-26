@@ -76,10 +76,12 @@ def test_issue_codes_are_described():
     described = re.findall(r"^\| `(\w+)`", text.partition("## api.tag_issue")[2], re.MULTILINE)
     lua = (ROOT / "src/parkraum/lua/parking.lua").read_text(encoding="utf-8")
     from_sql = {
+        "area_beyond_width",
         "area_without_road",
         "car_sharing_without_space",
         "charging_without_space",
         "lane_too_narrow",
+        "parking_on_lot",
         "separate_without_area",
         "stop_without_side",
     }

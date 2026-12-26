@@ -515,6 +515,36 @@ where
 
 analyze input_separate_lot (way_id);
 
+-- Wege auf Parkplätzen, deren Stellplätze schon als Kapazität oder einzeln erfasst sind, nur für
+-- die Meldung doppelt erfassten Parkens.
+create table input_recorded_lot as
+select
+    i.way_id,
+    l.kind,
+    l.geom
+from input_road as i
+cross join param as p
+inner join osm.road as r on i.way_id = r.way_id
+cross join lateral st_lineinterpolatepoint(r.geom, 0.5) as middle (geom)
+inner join osm.parking_lot as l
+    on st_dwithin(l.geom, i.geom, meta.web_meters(p.area_reach_m, i.geom))
+where
+    i.is_output
+    and r.highway = 'service'
+    and exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = i.way_id and ps.status = 'parking'
+    )
+    and (
+        l.kind = 'surface' and l.capacity is not null and st_covers(l.geom, middle.geom)
+        or l.kind = 'space' and exists (
+            select 1 from osm.parking_lot as around
+            where around.kind = 'surface' and st_covers(around.geom, middle.geom)
+        )
+    );
+
+analyze input_recorded_lot (way_id);
+
 -- Haltestellen mit ihrer nächsten Straße. Gesucht wird im ganzen Bestand, damit die
 -- Zuordnung nicht davon abhängt, welche Kacheln gerade gerechnet werden.
 create table input_stop as

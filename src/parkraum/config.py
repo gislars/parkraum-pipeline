@@ -20,6 +20,7 @@ GENERAL_KEYS = (
     "area_straight_m",
     "area_straight_share",
     "area_turn_min_cosine",
+    "area_beyond_share",
     "separate_gap_m",
     "point_reach_m",
     "straight_min_cosine",

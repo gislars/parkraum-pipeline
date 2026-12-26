@@ -138,6 +138,34 @@ def test_tagged_capacity_is_not_reduced(osm, run):
     assert run()(LOTS) == [("surface", 50, "tag")]
 
 
+def test_parking_beside_an_aisle_of_a_recorded_lot_is_reported(osm, run):
+    """Netto-Parkplatz an der Cyclopstraße in Berlin: dieselben Plätze sind doppelt erfasst."""
+    aisle = {
+        "highway": "service",
+        "parking__both": "on_kerb",
+        "parking__both__orientation": "perpendicular",
+    }
+    lot(osm, 0, 0, 60, 20, capacity="40")
+    with_capacity = osm.way((0, 10), (60, 10), **aisle)
+    lot(osm, 0, 100, 60, 20)
+    with_spaces = osm.way((0, 110), (60, 110), **aisle)
+    lot(osm, 20, 113, 2.5, 5, amenity="parking_space")
+    # Nur geschätzt: Hier sind die Tags am Weg die genauere Angabe.
+    lot(osm, 0, 200, 60, 20)
+    osm.way((0, 210), (60, 210), **aisle)
+    # Neben dem Parkplatz, ohne Parken oder eine richtige Straße
+    osm.way((0, -10), (60, -10), **aisle)
+    lot(osm, 0, 300, 60, 20, capacity="40")
+    osm.way((0, 306), (60, 306), highway="service", parking__both="no")
+    osm.way((0, 314), (60, 314), **{**aisle, "highway": "residential"})
+    query = "select osm_id, side from api.tag_issue where code = 'parking_on_lot' order by 1, 2"
+    assert run()(query) == [
+        (with_capacity, "left"),
+        (with_capacity, "right"),
+        (with_spaces, "left"),
+    ]
+
+
 def test_point_without_capacity_stays_open(osm, run):
     osm.node((0, 50), amenity="parking", parking="underground")
     osm.node((0, 90), amenity="parking", parking="multi-storey", capacity="120")
