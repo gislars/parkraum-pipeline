@@ -249,7 +249,9 @@ map.addControl(new maplibregl.FullscreenControl())
 // Unten würde ihn auf dem Handy die Quellenangabe verdecken.
 map.addControl(new maplibregl.ScaleControl(), 'top-left')
 let chosenBackground = address.get('hintergrund') in BACKGROUNDS ? address.get('hintergrund') : DEFAULT
-map.addControl(new BackgroundControl({ value: chosenBackground, before: 'districts', changed: showBackground }), 'top-left')
+// Fehlt die Angabe oder ist sie keine Zahl, deckt der Hintergrund ganz.
+let opacity = /^\d+$/.test(address.get('deckkraft')) ? Math.min(100, address.get('deckkraft')) : 100
+map.addControl(new BackgroundControl({ value: chosenBackground, opacity, before: 'districts', changed: showBackground }), 'top-left')
 const loaded = new Promise((resolve) => map.once('style.load', resolve))
 
 // ---- Auswahl: Aufteilung, abgewählte Klassen, Gebiet
@@ -286,6 +288,7 @@ function writeAddress() {
     ohne: without.length ? without.join(',') : undefined,
     ebenen: layers.join() === 'segment' ? undefined : layers.join(','),
     hintergrund: chosenBackground === DEFAULT ? undefined : chosenBackground,
+    deckkraft: opacity === 100 ? undefined : opacity,
   }
   const query = Object.entries(parts)
     .filter(([, value]) => value !== undefined)
@@ -295,11 +298,12 @@ function writeAddress() {
 }
 
 /** Auf dem Luftbild brauchen Streifen einen Rand und dunkle Linien eine helle Farbe. */
-function showBackground(value) {
+function showBackground(value, newOpacity) {
   chosenBackground = value
+  opacity = newOpacity
   const aerial = value === 'luftbild'
   map.setPaintProperty('segment_edge', 'line-opacity', aerial ? 0.9 : 0)
-  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', aerial ? '#fff' : '#1c2530')
+  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', aerial && opacity > 50 ? '#fff' : '#1c2530')
   writeAddress()
 }
 

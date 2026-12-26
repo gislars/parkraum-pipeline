@@ -61,6 +61,8 @@ footer { margin-top: 1.6rem; font-size: .85rem; color: var(--muted); }
 .maplibregl-popup-content th { padding-right: 1rem; font-weight: 400; color: var(--muted); }
 .maplibregl-popup-content .links { margin-top: .6rem; }
 .background select { width: auto; border: 0; font: 14px/1.4 system-ui, sans-serif; }
+.background label { display: flex; gap: .5rem; align-items: center; padding: .1rem .6rem .3rem; font: 13px/1.4 system-ui, sans-serif; }
+.background [type="range"] { flex: 1; min-width: 0; width: 6rem; }
 .background p { max-width: 13rem; margin: 0; padding: 0 .6rem .4rem; font: 13px/1.4 system-ui, sans-serif; color: var(--muted); }
 @media (max-width: 700px) {
   body { height: auto; }
