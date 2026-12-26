@@ -291,6 +291,25 @@ def test_saved_history_restores_everything(town_conn, past, read, command, tmp_p
     assert town_conn.execute(everything).fetchall() == before
 
 
+def test_saving_does_not_wait_for_a_running_calculation(town_conn, command, tmp_path, monkeypatch):
+    town_conn.execute(
+        "insert into meta.history (place_id, day, none_km, old_km, new_km)"
+        " values ('test', '2020-01-01', 1, 0, 0)"
+    )
+    monkeypatch.setenv("PGOPTIONS", "-c statement_timeout=2s")
+    with town_conn.transaction():
+        # Diese Sperren hält ein Stapel, während er rechnet und veröffentlicht.
+        town_conn.execute("lock table meta.cell, meta.run in row exclusive mode")
+        code, output = command("history-save", tmp_path / "history.csv")
+    assert (code, "1 Werte in" in output) == (0, True)
+
+
+def test_saving_leaves_an_empty_database_untouched(conn, command, tmp_path):
+    code, output = command("history-save", tmp_path / "history.csv")
+    assert (code, "noch keinen Verlauf" in output) == (1, True)
+    assert conn.execute("select to_regnamespace('meta')").fetchone() == (None,)
+
+
 def test_loading_keeps_newer_values_of_the_server(town, town_conn, command, tmp_path):
     history.record(town_conn, load_parameters().history)
     ((before,),) = town(

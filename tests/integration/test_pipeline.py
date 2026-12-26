@@ -81,7 +81,7 @@ def test_import_waits_for_running_calculation(conn, run, osm, command, street):
 
 
 def test_queries_do_not_wait_for_a_running_calculation(one_street, command, monkeypatch):
-    monkeypatch.setenv("PGOPTIONS", "-c lock_timeout=1s")
+    monkeypatch.setenv("PGOPTIONS", "-c statement_timeout=2s")
     with one_street.transaction():
         # Diese Sperren hält ein Stapel, während er rechnet und veröffentlicht.
         one_street.execute("lock table meta.cell, meta.run in row exclusive mode")
