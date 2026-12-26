@@ -32,7 +32,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 
 | Spalte | Bedeutung |
 |---|---|
-| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt |
+| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt. Am Rand einer Region kann sie dort fehlen: Die Parkfläche gehört noch zum Ergebnis, ihre Straße beginnt aber außerhalb. Zum Verknüpfen deshalb `left join` verwenden |
 | `way_id`, `side` | OSM-Way und Straßenseite in Zeichenrichtung (`left`, `right`) |
 | `area_id` | OSM-ID der separat erfassten Parkfläche (negativ bei Relationen), sonst leer |
 | `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), oder der Ladesäule, aus der die Plätze abgeleitet sind ([ADR 0022](adr/0022-ladesaeulen.md)), sonst leer |
