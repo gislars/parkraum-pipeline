@@ -37,7 +37,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `area_id` | OSM-ID der separat erfassten Parkfläche (negativ bei Relationen), sonst leer |
 | `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), oder der Ladesäule, aus der die Plätze abgeleitet sind ([ADR 0022](adr/0022-ladesaeulen.md)), sonst leer |
 | `highway`, `name`, `surface`, `operator_type`, `width_m` | Angaben der Straße; Breite getaggt oder angenommen |
-| `position` | Wo geparkt wird: `lane`, `street_side`, `on_kerb`, `half_on_kerb`, … |
+| `position` | Wo geparkt wird, siehe unten |
 | `orientation` | `parallel`, `diagonal`, `perpendicular` oder leer |
 | `length_m` | Länge des Streifens in diesem Way |
 | `capacity` | Stellplätze; leer, wenn die Ausrichtung und ein Kapazitäts-Tag fehlen |
@@ -52,7 +52,16 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `disabled` | Behindertenparkplatz (`designated`, `private`) |
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | Regeln, unverändert aus OSM; hier stehen auch die Zeiten |
 
-Die Klassen entstehen aus den OSM-Tags ([ADR 0014](adr/0014-parkregeln.md)). Fehlt ein Tag, wird nichts
+| `position` | Bedeutung |
+|---|---|
+| `lane` | auf der Fahrbahn |
+| `street_side` | in einer Parkbucht |
+| `half_on_kerb` | halb auf dem Gehweg |
+| `on_kerb` | ganz auf dem Gehweg |
+| `shoulder` | auf dem Seitenstreifen |
+| andere, zum Beispiel `yes` | nur bei Parken als Tag der Straße: Wert unverändert aus OSM |
+
+Die Klassen der Parkregeln entstehen aus den OSM-Tags ([ADR 0014](adr/0014-parkregeln.md)). Fehlt ein Tag, wird nichts
 angenommen, außer dass Parken an der Straße ohne `access` öffentlich ist.
 
 | `management` | Bedingung |
@@ -152,7 +161,8 @@ Vollständige Bordsteinlinie jeder Straßenseite, auch ohne Parken. `status`:
 | `offset_m` | Abstand des Bordsteins von der OSM-Linie |
 | `length_m` | Länge der Bordsteinlinie |
 | `capacity_tagged` | Kapazität der ganzen Seite laut OSM, sonst leer |
-| `way_id`, `side`, `highway`, `name`, `surface`, `operator_type`, `width_m`, `position`, `orientation` | wie in `api.segment` |
+| `way_id`, `side`, `highway`, `name`, `surface`, `operator_type`, `width_m`, `orientation` | wie in `api.segment` |
+| `position` | wie in `api.segment`, dazu `no` (kein Parken) und `separate` (eigenes Objekt); leer, wenn nicht erfasst |
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional` | wie in `api.segment` |
 
 ## api.cutout
