@@ -5,6 +5,7 @@ import json
 import psycopg
 import pytest
 
+from parkraum import database
 from parkraum.database import LOCK_RESULT
 from tests.integration.osm import OsmFile
 
@@ -115,6 +116,29 @@ def test_changed_tables_wait_for_running_calculation(one_street, command):
     code, output = command("process")
     assert (code, "Gerade läuft ein Import oder eine Berechnung" in output) == (1, True)
     assert one_street.execute("select count(*) from api.segment").fetchone() == (2,)
+
+
+def test_changed_tables_do_not_block_readers(one_street, command, monkeypatch):
+    """Wer lange liest, hielte sonst beim Erneuern auch alle neuen Anfragen der Karte auf."""
+    monkeypatch.setenv("PGOPTIONS", "-c statement_timeout=5s")  # statt ewig zu warten
+    monkeypatch.setattr(database, "RENEW_LOCK_TIMEOUT", "100ms")
+    monkeypatch.setattr(database, "RENEW_ATTEMPTS", 3)
+    pauses = []
+    monkeypatch.setattr(database, "sleep", pauses.append)
+    count = "select count(*) from api.segment"
+    one_street.execute("update meta.setting set value = 'alt' where key = 'core'")
+
+    with database.connect() as reader:
+        reader.execute("begin")
+        reader.execute(count)
+        code, output = command("process")
+        assert (code, "lesen gerade" in output, len(pauses)) == (1, True, 2)
+        assert one_street.execute(count).fetchone() == (2,)
+
+        # Wird der Leser zwischendurch fertig, gelingt es beim nächsten Versuch.
+        monkeypatch.setattr(database, "sleep", lambda _: reader.execute("rollback"))
+        assert "1 Kacheln" in command("process")[1]
+    assert one_street.execute(count).fetchone() == (2,)
 
 
 def test_reader_sees_only_results(one_street):

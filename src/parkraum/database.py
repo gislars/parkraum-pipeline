@@ -5,6 +5,7 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from time import sleep
 from typing import Any
 
 import psycopg
@@ -18,6 +19,12 @@ SQL_DIR = Path(__file__).parent / "sql"
 LOCK_SETUP = 7_275_000
 LOCK_RAW_DATA = 7_275_001  # nur ein Import oder Update zugleich
 LOCK_RESULT = 7_275_002  # Berechnungen teilen sie, ein Import braucht sie allein
+
+# Das Erneuern der Ergebnistabellen braucht sie für sich allein. Solange es wartet, warten alle
+# neuen Leser dahinter. Deshalb nur kurz warten, Leser vorlassen und es erneut versuchen.
+RENEW_LOCK_TIMEOUT = "2s"
+RENEW_PAUSE_SECONDS = 3
+RENEW_ATTEMPTS = 20
 
 Connection = psycopg.Connection[tuple[Any, ...]]
 
@@ -50,6 +57,20 @@ def setup(conn: Connection, *, renew_result: bool = False) -> bool:
     geleert und neu angelegt, damit das nicht bei einer Abfrage passiert. Meldet, ob das
     geschehen ist.
     """
+    for attempt in range(1, RENEW_ATTEMPTS + 1):
+        try:
+            return _setup(conn, renew_result=renew_result)
+        except (psycopg.errors.LockNotAvailable, psycopg.errors.DeadlockDetected) as error:
+            if attempt == RENEW_ATTEMPTS:
+                raise ParkraumError(
+                    "Karte, API oder ein Export lesen gerade das Ergebnis, es lässt sich nicht"
+                    " erneuern. Es bleibt stehen, bitte später erneut versuchen."
+                ) from error
+            sleep(RENEW_PAUSE_SECONDS)
+    return False
+
+
+def _setup(conn: Connection, *, renew_result: bool) -> bool:
     with conn.transaction():
         conn.execute("select pg_advisory_xact_lock(%s)", (LOCK_SETUP,))
         execute(conn, SQL_DIR / "setup.sql")
@@ -62,7 +83,11 @@ def setup(conn: Connection, *, renew_result: bool = False) -> bool:
         if (missing or renew_result) and (
             setting_changed(conn, "core", _core_version()) or missing
         ):
+            conn.execute(
+                sql.SQL("set local lock_timeout = {}").format(sql.Literal(RENEW_LOCK_TIMEOUT))
+            )
             execute(conn, SQL_DIR / "core.sql")
+            conn.execute("set local lock_timeout to default")
             enqueue_all(conn)
             return True
     return False

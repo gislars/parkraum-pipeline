@@ -61,6 +61,9 @@ Vollständig neu gerechnet wird nach einem Import, mit `process --all` und autom
 | Parameter oder SQL-Stufen | Das alte Ergebnis bleibt stehen und wird Stapel für Stapel ersetzt |
 | Tabellen oder Views (`core.sql`) | Das Ergebnis wird geleert und ist bis zum Ende der Berechnung unvollständig |
 
+Zum Leeren braucht `process` die Tabellen kurz für sich allein. Liest gerade jemand lange, etwa ein Export, lässt es neue
+Leser vor und versucht es knapp zwei Minuten lang immer wieder. Danach bricht es ab, das alte Ergebnis bleibt stehen.
+
 Ändern sich die Regeln zum Einlesen (`src/parkraum/lua/`), passt der OSM-Bestand nicht mehr. `process`,
 `update` und das Ändern von Regionen brechen dann ab und verlangen einen neuen Import. Regionen und das alte Ergebnis bleiben stehen.
 
