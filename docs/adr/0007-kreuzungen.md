@@ -11,7 +11,8 @@ Eine Kreuzung ist ein OSM-Knoten mit mindestens drei Armen. Freigehalten wird di
 Straße in der Nähe des Knotens, erweitert um 5 m. Zufahrten nutzen dasselbe Verfahren ohne Zuschlag.
 
 Ist die andere Straße kurz hinter dem Knoten in OSM geteilt, zählt das nächste Stück geradeaus mit. Sonst endet
-die Fläche an der Teilung und erreicht den Bordstein der querenden Straße nicht.
+die Fläche an der Teilung und erreicht den Bordstein der querenden Straße nicht. Erreichen mehrere
+Straßen des Knotens dasselbe Stück, etwa den Bogen einer Wendeschleife, kreuzt es keine von ihnen.
 
 Ebenso gilt der Abstand für den eigenen Parkstreifen hinter einer Teilung. Ist das Stück an der Kreuzung aber als
 Parkverbot erfasst, beginnt das Parken dort, wo es endet: Wer das einzeichnet, hat es schon genauer erfasst, wie bei
