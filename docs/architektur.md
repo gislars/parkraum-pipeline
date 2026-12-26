@@ -70,7 +70,7 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 
 1. `000_input`: Straßen, Parkflächen, Parkplätze, Haltestellen, Hindernisse, Carsharing-Stationen und
    Ladesäulen der Kacheln mit ihrem Umfeld
-2. `010_road`: Straßen mit gemessener oder angenommener Breite
+2. `010_road`: Straßen mit gemessener oder angenommener Breite und dem Platz, den Parken auf der Fahrbahn belegt
 3. `020_kerb_line`: linke und rechte Bordsteinlinie je Straße
 4. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
 5. `041_charging`: Stücke der Parkstreifen, die an einer Ladesäule zum Laden reserviert sind

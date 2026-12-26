@@ -458,6 +458,26 @@ alter table input_area add primary key (area_key);
 analyze input_road;
 analyze input_area;
 
+-- Separat erfasste Flächen, die auf der Fahrbahn dieser Straßen liegen können (010_road.sql). Erst
+-- hier, damit jede Straße im Umfeld dieselbe Breite hat wie in ihrer eigenen Kachel.
+create table input_carriageway_area as
+select
+    i.way_id,
+    a.osm_type,
+    a.osm_id
+from input_road as i
+cross join param as p
+inner join osm.parking_area as a
+    on st_dwithin(a.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+inner join param_carriageway_share as c on a.position = c.position and c.share > 0
+where
+    exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = i.way_id and ps.status = 'separate'
+    );
+
+analyze input_carriageway_area;
+
 -- Haltestellen mit ihrer nächsten Straße. Gesucht wird im ganzen Bestand, damit die
 -- Zuordnung nicht davon abhängt, welche Kacheln gerade gerechnet werden.
 create table input_stop as

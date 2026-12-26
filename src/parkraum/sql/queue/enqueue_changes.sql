@@ -13,9 +13,28 @@ box as (
     from changed
 ),
 
+-- Flächen auf der Fahrbahn verschieben den Bordstein der ganzen Straße, auch weit weg von ihnen
+-- (010_road.sql). Mit einer solchen Straße ist deshalb auch ihr Umfeld betroffen.
+source as (
+    select geom from box
+    union all
+    select r.geom
+    from osm.road as r
+    where
+        r.way_id in (
+            select near.way_id
+            from box as b
+            cross join param as p
+            inner join osm.road as near
+                on st_dwithin(near.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+            inner join osm.parking_side as ps
+                on near.way_id = ps.way_id and ps.status = 'separate'
+        )
+),
+
 nearby_road as (
     select distinct r.way_id
-    from box as b
+    from source as b
     cross join param as p
     inner join osm.road as r on st_dwithin(r.geom, b.geom, meta.web_meters(p.context_m, b.geom))
 ),
@@ -36,13 +55,13 @@ unit as (
     from affected_road as r
     union all
     select a.geom
-    from box as b
+    from source as b
     cross join param as p
     inner join osm.parking_area as a
         on st_dwithin(a.geom, b.geom, meta.web_meters(p.context_m, b.geom))
     union all
     select l.geom
-    from box as b
+    from source as b
     cross join param as p
     inner join osm.parking_lot as l
         on st_dwithin(l.geom, b.geom, meta.web_meters(p.context_m, b.geom))

@@ -26,7 +26,13 @@ Nicht übernommen werden zwei spätere Regeln der alten Pipeline: die Sonderrege
 für Einbahnstraßen und die symmetrische Breite bei einseitigem Parken. Für beide fand sich in Issues,
 Commits und OSM-Schema keine Begründung, und beide liegen weiter vom echten Bordstein entfernt.
 
+Dasselbe gilt für separat erfasste Flächen: Steht an einer Seite `separate` und liegt dort eine Fläche auf der
+Fahrbahn, belegt sie so viel Breite wie ein Parkstreifen ihrer Ausrichtung. Das gilt auch für Taxistände und
+private Flächen und für den ganzen Way, selbst wenn die Fläche nur neben einem Teil liegt: Eine Straße hat nur einen
+Abstand je Seite, und die Fahrgasse wird neben einer kurzen Fläche selten breiter.
+
 ## Folgen
 Über alle 2.005 verglichenen Seiten sinkt die mittlere Abweichung auf 0,26 m (alte Pipeline 0,44 m).
-Einseitiges Parken bleibt am ungenauesten. `placement` wird noch nicht ausgewertet; dort weichen alle
+Separate Flächen kamen später dazu und sind in
+diesem Vergleich nicht enthalten. Einseitiges Parken bleibt am ungenauesten. `placement` wird noch nicht ausgewertet; dort weichen alle
 Regeln um etwa 1 m ab.
