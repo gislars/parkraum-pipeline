@@ -462,3 +462,25 @@ inner join area_kerb as ak on s.area_key = ak.area_key and s.row_no = ak.row_no;
 
 create index on strip_kerb (kerb_line_id);
 analyze strip_kerb;
+
+-- Parkflächen neben Straßenseiten mit `separate`, nur für die Meldung fehlender Parkflächen.
+-- In schmalen Straßen reicht der Umkreis bis zur anderen Seite, deshalb zählt der nähere Bordstein.
+create table separate_area as
+select
+    k.id as kerb_line_id,
+    a.geom_local as geom
+from kerb_line as k
+cross join param as p
+inner join parking_area as a on st_dwithin(a.geom_local, k.geom, p.area_reach_m)
+where
+    k.status = 'separate'
+    and not exists (
+        select 1 from kerb_line as opposite
+        where
+            opposite.way_id = k.way_id
+            and opposite.side != k.side
+            and st_distance(opposite.geom, a.geom_local) < st_distance(k.geom, a.geom_local)
+    );
+
+create index on separate_area (kerb_line_id);
+analyze separate_area (kerb_line_id);

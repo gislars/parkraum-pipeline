@@ -17,6 +17,7 @@ GENERAL_KEYS = (
     "junction_reach_m",
     "min_driveway_radius_m",
     "area_reach_m",
+    "separate_gap_m",
     "point_reach_m",
     "straight_min_cosine",
     "opposite_min_cosine",

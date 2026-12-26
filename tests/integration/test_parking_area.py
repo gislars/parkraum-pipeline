@@ -156,9 +156,47 @@ def test_area_without_road_is_reported(osm, run):
     area = osm.area(20, 60, 30, 2)
     query = run()
     assert query(SEGMENTS) == []
-    assert query("select osm_type, osm_id, code from api.tag_issue") == [
+    assert query("select osm_type, osm_id, code from api.tag_issue where side is null") == [
         ("W", area, "area_without_road")
     ]
+
+
+SEPARATE_ISSUES = (
+    "select osm_id, side, detail like '%Parkplatz%' from api.tag_issue"
+    " where code = 'separate_without_area' order by osm_id"
+)
+
+
+def test_separate_side_without_area_is_reported(osm, run):
+    """Die Fläche gegenüber liegt im Umkreis, gehört aber zur anderen Seite."""
+    street = osm.way((0, 0), (100, 0), width="8", parking__both="separate")
+    osm.area(20, 4, 30, 2)
+    assert run()(SEPARATE_ISSUES) == [(street, "right", False)]
+
+
+@pytest.mark.parametrize("tags", [{"access": "private"}, {"taxi": "designated"}])
+def test_uncounted_area_explains_separate_side(osm, run, tags):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(20, 5, 30, 2, **tags)
+    assert run()(SEPARATE_ISSUES) == []
+
+
+@pytest.mark.parametrize("highway", ["residential", "service"])
+def test_separate_side_at_parking_lot(osm, run, highway):
+    """An der Straße ist die Fläche vielleicht falsch erfasst, an einer Zufahrt ist sie gemeint."""
+    street = osm.way((0, 0), (100, 0), **{**SEPARATE, "highway": highway})
+    osm.area(20, 6, 30, 20, parking="surface")
+    expected = [(street, "left", True)] if highway == "residential" else []
+    assert run()(SEPARATE_ISSUES) == expected
+
+
+@pytest.mark.parametrize(("length", "is_reported"), [(20, False), (80, True)])
+def test_separate_side_continues_to_area(osm, run, length, is_reported):
+    """Geteilte Straßen: Das Stück bis zur Kreuzung hat oft keine eigene Fläche."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    rest = osm.way((100, 0), (100 + length, 0), **SEPARATE)
+    osm.area(10 if is_reported else 40, 5, 30, 2)
+    assert run()(SEPARATE_ISSUES) == ([(rest, "left", False)] if is_reported else [])
 
 
 @pytest.mark.parametrize("y", [-7, 105])

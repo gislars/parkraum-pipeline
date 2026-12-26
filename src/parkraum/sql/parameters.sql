@@ -5,6 +5,7 @@ create table param (
     junction_reach_m double precision not null,
     min_driveway_radius_m double precision not null,
     area_reach_m double precision not null,
+    separate_gap_m double precision not null,
     point_reach_m double precision not null,
     straight_min_cosine double precision not null,
     opposite_min_cosine double precision not null,

@@ -576,7 +576,46 @@ select
     'Ladesäule am Parkstreifen, kein Ladeplatz in der Nähe erfasst'
 from charging_station as c
 inner join strip as s on c.parent_id = s.id
-where s.is_output;
+where s.is_output
+union all
+select
+    r.cell_x,
+    r.cell_y,
+    'W',
+    k.way_id,
+    k.side,
+    'separate_without_area',
+    case
+        when beside.is_lot
+            then 'parking=separate, aber in der Nähe ist nur ein Parkplatz erfasst'
+        else 'parking=separate, aber in der Nähe ist keine Parkfläche erfasst'
+    end
+from kerb_line as k
+inner join road as r on k.way_id = r.way_id
+cross join param as p
+cross join
+    lateral (
+        select count(*) > 0 as is_lot
+        from input_separate_lot as l
+        where
+            l.way_id = k.way_id
+            and st_dwithin(st_transform(l.geom, p.srid), k.geom, p.area_reach_m)
+    ) as beside
+where
+    r.is_output
+    and k.status = 'separate'
+    -- An der Zufahrt eines Parkplatzes sind dessen Stellplätze gemeint.
+    and not (r.is_service and beside.is_lot)
+    and not exists (
+        select 1 from separate_area as a
+        where a.kerb_line_id = k.id
+    )
+    -- Ein kurzes Stück einer geteilten Straße hat oft keine eigene Fläche.
+    and not exists (
+        select 1 from kerb_link as l
+        inner join separate_area as a on l.next_id = a.kerb_line_id
+        where l.kerb_line_id = k.id and st_dwithin(a.geom, k.geom, p.separate_gap_m)
+    );
 
 insert into
     core.parking_area (

@@ -9,6 +9,7 @@ junction_reach_m = 30     # so weit wirkt eine kreuzende Straße um den Knoten
 min_driveway_radius_m = 2 # Mindestabstand von der Mitte einer Zufahrt
 area_reach_m = 10         # so weit darf eine Parkfläche vom Bordstein entfernt sein
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
+separate_gap_m = 50       # so nah muss die Parkfläche sein, wenn sie erst an der Fortsetzung der Straßenseite liegt
 straight_min_cosine = 0.7 # Way führt geradeaus weiter: Kosinus der Abweichung, 0.7 sind rund 45°
 opposite_min_cosine = 0.7 # dasselbe Maß für den Bordstein, der an einem Mittelstreifen gegenüberliegt
 double_row_depth = 1.8    # Mittelstreifen: ab so vielen Parkstreifenbreiten zwei Reihen

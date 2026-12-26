@@ -262,4 +262,5 @@ Parkflächen leer. `detail` erklärt den Befund als Text, `code` steht für sein
 | `lane_too_narrow` | Beidseitiges Parken lässt laut `width` weniger als 2,5 m Fahrgasse frei. Vielleicht fehlt `parking:both:staggered=yes`, oder die Breite stimmt nicht |
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
 | `charging_without_space` | Ladesäule am Parkstreifen, aber kein Ladeplatz in der Nähe erfasst; die Plätze sind aus der Säule abgeleitet |
+| `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche in der Nähe; dort fehlen Stellplätze. Liegt ein Parkplatz daneben, ist er vielleicht falsch als `parking=surface` erfasst. Zufahrten an einem Parkplatz werden nicht gemeldet |
 | `area_without_road` | Keine Straße im Umkreis der Parkfläche, sie wird nicht verarbeitet |

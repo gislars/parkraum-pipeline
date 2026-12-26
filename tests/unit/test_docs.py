@@ -80,6 +80,7 @@ def test_issue_codes_are_described():
         "car_sharing_without_space",
         "charging_without_space",
         "lane_too_narrow",
+        "separate_without_area",
         "stop_without_side",
     }
     codes = {*re.findall(r'code = "(\w+)"', lua), *from_sql}

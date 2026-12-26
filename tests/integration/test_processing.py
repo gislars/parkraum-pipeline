@@ -182,7 +182,10 @@ def test_status_of_each_side(osm, run):
         ("right", "unknown"),
     ]
     assert query("select capacity, capacity_source from api.segment") == [(None, None)]
-    assert query("select code from api.tag_issue") == [("orientation_unusable",)]
+    assert query("select side, code from api.tag_issue order by osm_id") == [
+        ("left", "separate_without_area"),
+        ("left", "orientation_unusable"),
+    ]
 
 
 def test_implausible_capacity_is_estimated_and_reported(osm, run):

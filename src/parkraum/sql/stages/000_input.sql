@@ -496,6 +496,25 @@ where
 
 analyze input_carriageway_area;
 
+-- Parkplätze neben Straßen mit `separate`, nur für die Meldung fehlender Parkflächen.
+create table input_separate_lot as
+select
+    i.way_id,
+    l.geom
+from input_road as i
+cross join param as p
+inner join osm.parking_lot as l
+    on st_dwithin(l.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+where
+    i.is_output
+    and l.kind not in ('garage', 'carport')
+    and exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = i.way_id and ps.status = 'separate'
+    );
+
+analyze input_separate_lot (way_id);
+
 -- Haltestellen mit ihrer nächsten Straße. Gesucht wird im ganzen Bestand, damit die
 -- Zuordnung nicht davon abhängt, welche Kacheln gerade gerechnet werden.
 create table input_stop as
