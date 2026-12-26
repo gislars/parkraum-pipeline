@@ -55,3 +55,16 @@ def test_directory_and_search(search, conn):
     # Kartendienste dürfen suchen.
     conn.execute("set role parkraum_reader")
     assert search("müller") == [("Müllerweg", "West")]
+
+
+def test_directory_does_not_depend_on_the_order_of_rows(search, conn, command):
+    """Jeder Lauf schreibt die Bordsteine in anderer Reihenfolge, das Verzeichnis bleibt gleich."""
+    directory = "select id, kerb_m, st_astext(geom) from core.street order by id"
+    before = search.query(directory)
+    conn.execute(
+        "create temporary table shuffled as select * from core.kerb_line;"
+        " delete from core.kerb_line;"
+        " insert into core.kerb_line select * from shuffled order by id desc"
+    )
+    assert command("statistics")[0] == 0
+    assert search.query(directory) == before

@@ -28,14 +28,15 @@ select
     area.place_id,
     core.search_key(way.name) || ' '
     || core.search_key(min(place.name || array_to_string(place.regions, ''))) as search_text,
-    sum(way.kerb_m) as kerb_m,
-    st_collectionextract(st_collect(way.geom), 2) as geom
+    -- Mit fester Reihenfolge, sonst wechseln Linienstücke und letzte Stelle der Summe je Lauf.
+    sum(way.kerb_m order by way.way_id) as kerb_m,
+    st_collectionextract(st_collect(way.geom order by way.way_id), 2) as geom
 from (
     select
         way_id,
         name,
-        sum(length_m) as kerb_m,
-        st_collect(geom) as geom
+        sum(length_m order by id) as kerb_m,
+        st_collect(geom order by id) as geom
     from core.kerb_line
     where name is not null
     group by way_id, name
