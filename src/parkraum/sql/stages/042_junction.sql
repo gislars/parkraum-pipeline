@@ -19,28 +19,33 @@ group by geom
 having sum(arms) >= 3 and count(distinct way_id) >= 2;
 
 alter table junction add primary key (id);
+create index on junction using gist (geom);
+analyze junction;
 
--- Nur Knoten, an denen eine der Straßen einen Parkstreifen hat, sonst gibt es nichts freizuhalten.
+-- Nur Knoten, in deren Nähe eine Straße einen Parkstreifen hat, sonst gibt es nichts freizuhalten.
 create table parking_junction as
 with parking_way as (
-    select distinct k.way_id
+    select distinct
+        r.way_id,
+        r.geom
     from strip_kerb as sk
     inner join kerb_line as k on sk.kerb_line_id = k.id
+    inner join road as r on k.way_id = r.way_id
 )
 
 select distinct
     j.id,
     j.geom,
     j.way_ids
-from junction as j
-cross join lateral unnest(j.way_ids) as arm (way_id)
-inner join parking_way as w on arm.way_id = w.way_id;
+from parking_way as w
+cross join param as p
+inner join junction as j on st_dwithin(j.geom, w.geom, p.junction_reach_m);
 
 analyze parking_junction;
 
 -- Oft ist eine Straße in OSM kurz hinter dem Knoten geteilt. Dann gehört das nächste Stück
 -- geradeaus dazu, so weit die Kreuzung wirkt.
-create table junction_line as
+create table junction_member as
 with recursive way_end as (
     select
         r.way_id,
@@ -90,7 +95,10 @@ chain as (
         arm.way_id as current_id,
         d.step,
         0 as place,
-        d.step = -1 as leaves_at_start
+        d.step = -1 as leaves_at_start,
+        null::bigint as previous_id,
+        null::boolean as is_previous_reversed,
+        null::geometry as split_geom
     from parking_junction as j
     cross join lateral unnest(j.way_ids) as arm (way_id)
     cross join (values (1), (-1)) as d (step)
@@ -103,7 +111,10 @@ chain as (
         l.next_id,
         c.step,
         c.place + c.step,
-        not l.enters_at_start
+        not l.enters_at_start,
+        c.current_id,
+        c.leaves_at_start = (c.step = 1),
+        l.geom
     from chain as c
     cross join param as p
     inner join way_link as l
@@ -118,14 +129,31 @@ chain as (
 select
     c.junction_id,
     c.way_id,
-    st_makeline(
-        case when c.leaves_at_start = (c.step = 1) then st_reverse(r.geom) else r.geom end
-        order by c.place
-    ) as geom
+    c.current_id as member_id,
+    c.place,
+    -- läuft der Straße am Knoten entgegen, links und rechts sind also vertauscht
+    c.leaves_at_start = (c.step = 1) as is_reversed,
+    -- das Stück davor, vom Knoten aus gesehen, und wo es endet
+    c.previous_id,
+    c.is_previous_reversed,
+    c.split_geom
 from chain as c
-inner join road as r on c.current_id = r.way_id
-where c.place != 0 or c.step = 1
-group by c.junction_id, c.way_id;
+where c.place != 0 or c.step = 1;
+
+create index on junction_member (junction_id, way_id);
+analyze junction_member;
+
+create table junction_line as
+select
+    m.junction_id,
+    m.way_id,
+    st_makeline(
+        case when m.is_reversed then st_reverse(r.geom) else r.geom end
+        order by m.place
+    ) as geom
+from junction_member as m
+inner join road as r on m.member_id = r.way_id
+group by m.junction_id, m.way_id;
 
 create index on junction_line (junction_id);
 analyze junction_line;
@@ -144,6 +172,7 @@ select
             then st_lineinterpolatepoint(l.geom, 1 - away.share)
     end as away,
     l.geom as road_geom,
+    greatest(r.kerb_left_m, r.kerb_right_m) as kerb_m,
     area.geom,
     -- Größerer Abstand vor der Kreuzung für Straßen mit Radweg (ADR 0028).
     area.cycle_track_geom

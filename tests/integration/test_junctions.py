@@ -139,3 +139,52 @@ def test_street_turning_off_does_not_clear_beyond_the_turn(osm, run):
     osm.way((100, 0), (100, 12))
     osm.way((100, 12), (160, 12))
     assert lengths(run()(SIDES), "left") == [near(89.5), near(89.5)]
+
+
+def split_main_street(osm, split_m, middle, *, is_reversed=False, **tags):
+    """Straße von x = 0 bis 200, in der Mitte ein eigenes kurzes Stück um die Kreuzung."""
+    west, east = [(0, 0), (100 - split_m, 0)], [(100 + split_m, 0), (200, 0)]
+    osm.way(*(reversed(west) if is_reversed else west), **PARALLEL, **tags)
+    osm.way((100 - split_m, 0), (100, 0), (100 + split_m, 0), **middle, **tags)
+    osm.way(*(reversed(east) if is_reversed else east), **PARALLEL, **tags)
+
+
+@pytest.mark.parametrize("is_reversed", [False, True])
+@pytest.mark.parametrize(
+    ("split_m", "middle"), [(2, PARALLEL), (8, PARALLEL), (2, {"parking__both": "no"})]
+)
+def test_own_street_split_nearby_is_cleared_too(osm, run, split_m, middle, is_reversed):
+    split_main_street(osm, split_m, middle, is_reversed=is_reversed)
+    osm.way((100, -80), (100, 0), (100, 80))
+    assert [length for _, length in run()(SIDES)] == [near(89.5)] * 4
+
+
+def test_mapped_end_of_parking_before_a_junction_is_kept(osm, run):
+    """Wer das Parkverbot bis 8 m vor der Kreuzung einzeichnet, hat es schon genauer erfasst."""
+    split_main_street(osm, 8, {"parking__both": "no"})
+    osm.way((100, -80), (100, 0), (100, 80))
+    assert [length for _, length in run()(SIDES)] == [near(92)] * 4
+
+
+def test_own_street_ending_at_the_junction_is_cleared_when_split(osm, run):
+    osm.way((0, 0), (97, 0), **PARALLEL)
+    osm.way((97, 0), (100, 0), parking__both="no")
+    osm.way((100, -80), (100, 0), (100, 80))
+    assert run()(SIDES) == [("left", near(89.5)), ("right", near(89.5))]
+
+
+@pytest.mark.parametrize("is_reversed", [False, True])
+def test_opposite_side_stays_free_when_the_street_is_split(osm, run, is_reversed):
+    split_main_street(osm, 4, PARALLEL)
+    osm.way(*([(100, -80), (100, 0)] if is_reversed else [(100, 0), (100, -80)]))
+    rows = run()(SIDES)
+    assert sum(lengths(rows, "left")) == near(200)
+    assert lengths(rows, "right") == [near(89.5), near(89.5)]
+
+
+def test_cycle_track_clearance_reaches_beyond_a_split(osm, run):
+    split_main_street(osm, 4, PARALLEL, cycleway__both="track")
+    osm.way((100, -80), (100, 0), (100, 80))
+    rows = run()(SIDES)
+    assert lengths(rows, "right") == [near(86.5), near(89.5)]
+    assert lengths(rows, "left") == [near(89.5), near(86.5)]

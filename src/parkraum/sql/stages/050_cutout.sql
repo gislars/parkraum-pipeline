@@ -24,8 +24,9 @@ with meeting as (
         k.side,
         k.geom as kerb_geom,
         abs(k.offset_m) as kerb_m,
+        greatest(abs(k.offset_m), abs(beside.offset_m)) as strip_m,
         j.geom as junction_geom,
-        own_road.geom as road_geom,
+        own.road_geom,
         case k.side when 'left' then own_road.has_track_left else own_road.has_track_right end
             as has_cycle_track,
         other.way_id as other_id,
@@ -43,11 +44,24 @@ with meeting as (
         on own.junction_id = other.junction_id and own.way_id != other.way_id
     inner join road as own_road on own.way_id = own_road.way_id
     inner join kerb_line as k on own.way_id = k.way_id
-    inner join strip_kerb as sk on k.id = sk.kerb_line_id
+    -- Ist die eigene Straße kurz vor dem Knoten geteilt, gilt dasselbe für den Streifen dahinter.
+    inner join junction_member as jm on own.junction_id = jm.junction_id and own.way_id = jm.way_id
+    inner join kerb_line as beside
+        on jm.member_id = beside.way_id and (k.side = beside.side) = (not jm.is_reversed)
+    inner join strip_kerb as sk on beside.id = sk.kerb_line_id
     inner join strip as s
         on
             sk.strip_id = s.id
             and st_intersects(s.geom, coalesce(other.cycle_track_geom, other.geom))
+    left join kerb_line as before
+        on
+            jm.previous_id = before.way_id
+            and (k.side = before.side) = (not jm.is_previous_reversed)
+    -- Ein eingezeichnetes Parkverbot an der Kreuzung zeigt schon genauer, wo das Parken beginnt.
+    -- Endet es noch auf der Fahrbahn der anderen Straße, hat die Teilung einen anderen Grund.
+    where
+        before.status is distinct from 'no_parking'
+        or st_dwithin(jm.split_geom, other.road_geom, other.kerb_m)
 ),
 
 -- Dieselbe Bordsteinlinie im anschließenden Way.
@@ -133,7 +147,7 @@ cross join
                         when 'right' then st_linesubstring(c.road_geom, 0, at.share)
                         else st_linesubstring(c.road_geom, at.share, 1)
                     end,
-                    c.kerb_m + 1,
+                    c.strip_m + 1,
                     'endcap=flat'
                 )
             ) as geom
