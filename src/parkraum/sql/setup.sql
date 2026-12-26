@@ -97,6 +97,39 @@ create or replace function meta.object_key(osm_type text, osm_id bigint) returns
 language sql immutable parallel safe
 return osm_id * 4 + case osm_type when 'W' then 0 when 'R' then 1 else 2 end;
 
+-- Kacheln aller Objekte in den Regionen: Was hier fehlt, wird nicht berechnet und beim Entfernen
+-- einer Region gelöscht. PL/pgSQL, weil es die Rohdaten beim Anlegen noch nicht geben muss.
+create or replace function meta.wanted_cell() returns table (x integer, y integer)
+language plpgsql stable parallel safe
+as $$
+begin
+    return query
+    select
+        meta.cell_x(r.geom) as x,
+        meta.cell_y(r.geom) as y
+    from meta.region_part as p
+    inner join osm.road as r on st_intersects(r.geom, p.geom)
+    union
+    select
+        meta.cell_x(a.geom),
+        meta.cell_y(a.geom)
+    from meta.region_part as p
+    inner join osm.parking_area as a on st_intersects(a.geom, p.geom)
+    union
+    select
+        meta.cell_x(l.geom),
+        meta.cell_y(l.geom)
+    from meta.region_part as p
+    inner join osm.parking_lot as l on st_intersects(l.geom, p.geom)
+    union
+    select
+        meta.cell_x(e.geom),
+        meta.cell_y(e.geom)
+    from meta.region_part as p
+    inner join osm.parking_entrance as e on st_intersects(e.geom, p.geom);
+end
+$$;
+
 -- Alle Ways, über die gleiche Parkstreifen von diesen Ways aus weiterlaufen (ADR 0013).
 -- Findet eher zu viel: Ob ein Streifen unterwegs unterbrochen ist, zeigt erst die Berechnung.
 -- Kapazitäten über `max_capacity` zählen wie dort nicht als Angabe.
