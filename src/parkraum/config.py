@@ -42,6 +42,7 @@ GENERAL_KEYS = (
     "lot_overlap_share",
     "statistics_min_cover",
     "statistics_min_coverage",
+    "cutout_width_m",
     "label_offset_m",
     "context_m",
 )

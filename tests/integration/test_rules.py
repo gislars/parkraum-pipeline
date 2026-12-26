@@ -9,7 +9,7 @@ import re
 import pytest
 
 from parkraum import pipeline
-from parkraum.config import load_parameters
+from parkraum.config import GENERAL_KEYS, load_parameters
 from parkraum.database import SQL_DIR
 
 # Ein Fehler, den genau diese Prüfung finden muss.
@@ -98,14 +98,28 @@ def test_reason_cuts_out(osm, run, reason):
     assert query("select sum(length_m) < 199 from core.segment where area_id is null") == [(True,)]
 
 
-def test_cutouts_are_listed_once(osm, run):
-    """Eine Kreuzung sperrt beide Straßenseiten mit derselben Fläche."""
-    osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", name="Hauptstraße")
-    osm.way((50, -50), (50, 0), (50, 50), name="Querstraße")
+@pytest.mark.parametrize("reason", CAUSE)
+def test_shown_cutouts_fill_exactly_the_gaps(osm, run, reason):
+    """Karte und API zeigen nur, was wirklich vom Parkstreifen abgeht."""
+    osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", width="10")
+    CAUSE[reason](osm)
     query = run()
-    [(stored, different)] = query("select count(*), count(distinct geom) from core.cutout")
-    assert stored > different > 0
-    assert query("select count(*), min(reason), max(reason) from api.cutout") == [
-        (different, "junction", "junction")
+    width_m = load_parameters().general[GENERAL_KEYS.index("cutout_width_m")]
+    [(shown_m,)] = query("select st_area(st_union(st_transform(geom, 25833))) from api.cutout")
+    [(left_m,)] = query("select sum(length_m) from core.segment where area_id is null")
+    assert left_m + shown_m / width_m == pytest.approx(200, abs=0.5)
+
+
+def test_shown_cutouts_leave_other_streets_alone(osm, run):
+    """An der Einmündung wird gegenüber geparkt, dort liegt auch keine Fläche."""
+    osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", width="10", name="Hauptstraße")
+    osm.way((50, 0), (50, 50), parking__both="lane", width="10", name="Querstraße")
+    query = run()
+    assert query("""
+        select count(*) from api.cutout as c
+        inner join api.segment as s on st_length(st_intersection(s.geom, c.geom)::geography) > 0.1
+    """) == [(0,)]
+    assert query("select streets, count(*) from api.cutout group by 1 order by 1") == [
+        ("Hauptstraße", 1),
+        ("Querstraße", 2),
     ]
-    assert query("select distinct streets from api.cutout") == [("Hauptstraße",)]

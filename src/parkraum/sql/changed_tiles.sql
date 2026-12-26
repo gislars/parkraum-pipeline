@@ -33,7 +33,7 @@ with new_row as (
         t.strip_id,
         hash_record(t),
         null,
-        t.geom
+        st_collect(t.geom, t.trimmed_geom)
     from cell as c
     inner join core.cutout as t on c.x = t.cell_x and c.y = t.cell_y
     union all
