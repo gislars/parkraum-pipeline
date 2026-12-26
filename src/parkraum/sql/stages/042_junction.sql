@@ -53,7 +53,7 @@ cross join
 where e.geom = j.geom and not st_isclosed(r.geom) and not r.is_service;
 
 create index on carriageway_arm (junction_id);
-analyze carriageway_arm;
+analyze carriageway_arm (junction_id, way_id, name);
 
 create table carriageway_split as
 select distinct
@@ -102,7 +102,7 @@ from parking_way as w
 cross join param as p
 inner join junction as j on st_dwithin(j.geom, w.geom, p.junction_reach_m);
 
-analyze parking_junction;
+analyze parking_junction (id);
 
 -- Oft ist eine Straße in OSM kurz hinter dem Knoten geteilt. Dann gehört das nächste Stück
 -- geradeaus dazu, so weit die Kreuzung wirkt.
@@ -203,7 +203,7 @@ from chain as c
 where c.place != 0 or c.step = 1;
 
 create index on junction_member (junction_id, way_id);
-analyze junction_member;
+analyze junction_member (junction_id, way_id, member_id, previous_id);
 
 -- Ein Stück, das mehrere Straßen des Knotens erreichen, führt wie der Bogen einer Schleife zu ihm
 -- zurück. Es kreuzt keine von ihnen, sonst würde es sich selbst freihalten.
@@ -227,7 +227,7 @@ cross join
 group by m.junction_id, m.way_id;
 
 create index on junction_line (junction_id);
-analyze junction_line;
+analyze junction_line (junction_id, way_id);
 
 -- Je Knoten und Straße die Fläche, die in den anderen Straßen frei bleiben muss.
 create table junction_arm as
@@ -297,4 +297,4 @@ cross join lateral (
 ) as area;
 
 create index on junction_arm (junction_id);
-analyze junction_arm;
+analyze junction_arm (junction_id, way_id);

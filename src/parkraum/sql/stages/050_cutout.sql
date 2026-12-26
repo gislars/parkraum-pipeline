@@ -63,7 +63,10 @@ where
     before.status is distinct from 'no_parking'
     or st_dwithin(jm.split_geom, other.road_geom, other.kerb_m);
 
-analyze strip_crossing;
+analyze strip_crossing (
+    strip_id, kerb_line_id, way_id, side, other_id, junction_id, area_key, is_service,
+    has_cycle_track, is_passing
+);
 
 -- Bei Parkflächen ist der Abstand zur Kreuzung schon eingezeichnet. Sie werden nur geteilt, wo eine
 -- Zufahrt mitten hindurchführt.
@@ -81,7 +84,7 @@ inner join kerb_line as own on t.kerb_line_id = own.id
 inner join road as r on own.way_id = r.way_id
 inner join kerb_line as following on t.next_id = following.id;
 
-analyze kerb_continued;
+analyze kerb_continued (kerb_line_id, way_id);
 
 delete from strip_crossing as sc
 using kerb_continued as c
@@ -323,4 +326,4 @@ from obstacle_place
 where strip_id is not null;
 
 create index on cutout (strip_id);
-analyze cutout;
+analyze cutout (strip_id);

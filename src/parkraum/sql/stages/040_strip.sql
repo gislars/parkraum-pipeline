@@ -305,7 +305,7 @@ cross join
     ) as f;
 
 create index on area_kerb (area_key);
-analyze area_kerb;
+analyze area_kerb (area_key, row_no, kerb_line_id);
 
 create table strip as
 with piece as (
@@ -438,7 +438,10 @@ source as (
 select * from source;
 
 alter table strip add primary key (id);
-analyze strip;
+analyze strip (
+    id, kerb_line_id, area_key, row_no, is_output, orientation, position, capacity_group,
+    capacity_tagged
+);
 
 -- Bordsteine, an denen ein Streifen liegt.
 create table strip_kerb as

@@ -17,6 +17,8 @@ from parkraum.config import load_parameters
         # Laufen nur mit den Kennzahlen, nach der Berechnung.
         ("statistics.sql", False),
         ("street.sql", False),
+        # Rechte des Prüfdienstes
+        ("monitor_role.sql", False),
     ],
 )
 def test_only_rules_trigger_recalculation(tmp_path, monkeypatch, name, is_rule):

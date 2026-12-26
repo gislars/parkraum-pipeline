@@ -61,23 +61,36 @@ unit as (
     from affected_road as r
     union all
     select a.geom
-    from source as b
-    cross join param as p
-    inner join osm.parking_area as a
-        on st_dwithin(a.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+    from osm.parking_area as a
+    where
+        (a.osm_type, a.osm_id) in (
+            select
+                n.osm_type,
+                n.osm_id
+            from source as b
+            cross join param as p
+            inner join osm.parking_area as n
+                on st_dwithin(n.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+        )
     union all
+    -- Auch Parkplätze, deren Schätzung von den Parkstreifen dieser Straßen abhängt. Jeden nur
+    -- einmal betrachten, denn oft liegen viele der Straßen in seiner Nähe.
     select l.geom
-    from source as b
-    cross join param as p
-    inner join osm.parking_lot as l
-        on st_dwithin(l.geom, b.geom, meta.web_meters(p.context_m, b.geom))
-    union all
-    -- Parkplätze, deren Schätzung von den Parkstreifen dieser Straßen abhängt.
-    select l.geom
-    from affected_road as r
-    cross join param as p
-    inner join osm.parking_lot as l
-        on st_dwithin(l.geom, r.geom, meta.web_meters(p.context_m, r.geom))
+    from osm.parking_lot as l
+    where
+        (l.osm_type, l.osm_id) in (
+            select
+                n.osm_type,
+                n.osm_id
+            from (
+                select geom from source
+                union all
+                select geom from affected_road
+            ) as b
+            cross join param as p
+            inner join osm.parking_lot as n
+                on st_dwithin(n.geom, b.geom, meta.web_meters(p.context_m, b.geom))
+        )
     union all
     select e.geom
     from box as b

@@ -47,7 +47,7 @@ where p.length_m > 0.05;
 
 alter table part add primary key (part_id);
 create index on part (strip_id);
-analyze part;
+analyze part (part_id, strip_id, reaches_start, reaches_end);
 
 -- Wo ein Streifen hinter dem Ende des Ways gleich weitergeht (ADR 0013).
 create table part_link as
@@ -291,4 +291,4 @@ from final;
 alter table segment add primary key (id);
 create index on segment (strip_id);
 create index on segment using gist (geom);
-analyze segment;
+analyze segment (id, strip_id, capacity);
