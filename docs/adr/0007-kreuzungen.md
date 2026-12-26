@@ -19,6 +19,10 @@ Parkverbot erfasst, beginnt das Parken dort, wo es endet: Wer das einzeichnet, h
 Wendeplätzen ([ADR 0028](0028-radwege-und-wendeplaetze.md)). Ausgenommen sind Stücke, die noch auf der Fahrbahn der
 anderen Straße enden. Sie sind aus einem anderen Grund geteilt.
 
+Teilt sich eine Straße in zwei Richtungsfahrbahnen, treffen sich auch drei Arme. Diese Äste halten sich nicht
+gegenseitig frei: Sie tragen denselben Namen, sind Einbahnstraßen in Gegenrichtung und führen geradeaus weiter. Quert
+am selben Knoten eine andere Straße, gilt deren Abstand weiter.
+
 ## Folgen
 Keine Reste in Einmündungen und keine Sonderfälle für geteilte Ways. An T-Kreuzungen bleibt die
 durchgehende Seite frei zum Parken. Straßen, die in OSM keinen gemeinsamen Knoten haben, gelten nicht

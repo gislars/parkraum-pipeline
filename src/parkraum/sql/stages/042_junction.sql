@@ -22,6 +22,66 @@ alter table junction add primary key (id);
 create index on junction using gist (geom);
 analyze junction;
 
+-- Wo sich eine Straße in zwei Richtungsfahrbahnen teilt, treffen sich auch drei Arme. Sie sind
+-- dieselbe Straße und halten sich nicht gegenseitig frei (ADR 0007).
+create table carriageway_arm as
+select
+    j.id as junction_id,
+    r.way_id,
+    r.name,
+    r.oneway in ('yes', '-1') as is_carriageway,
+    -- Führt der Verkehr vom Knoten weg?
+    e.is_start = (r.oneway = 'yes') as is_leaving,
+    e.inward
+from junction as j
+cross join lateral unnest(j.way_ids) as a (way_id)
+inner join road as r on a.way_id = r.way_id
+cross join
+    lateral (
+        values
+            (
+                true,
+                st_startpoint(r.geom),
+                st_azimuth(st_pointn(r.geom, 1), st_pointn(r.geom, 2))
+            ),
+            (
+                false,
+                st_endpoint(r.geom),
+                st_azimuth(st_pointn(r.geom, -1), st_pointn(r.geom, -2))
+            )
+    ) as e (is_start, geom, inward)
+where e.geom = j.geom and not st_isclosed(r.geom) and not r.is_service;
+
+create index on carriageway_arm (junction_id);
+analyze carriageway_arm;
+
+create table carriageway_split as
+select distinct
+    whole.junction_id,
+    own.way_id,
+    other.way_id as other_id
+from carriageway_arm as whole
+inner join carriageway_arm as leaving
+    on
+        whole.junction_id = leaving.junction_id
+        and whole.name = leaving.name
+        and leaving.is_carriageway
+        and leaving.is_leaving
+        and cos(whole.inward - leaving.inward) < -0.7
+inner join carriageway_arm as entering
+    on
+        whole.junction_id = entering.junction_id
+        and whole.name = entering.name
+        and entering.is_carriageway
+        and not entering.is_leaving
+        and cos(whole.inward - entering.inward) < -0.7
+cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as own (way_id)
+cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as other (way_id)
+where whole.is_carriageway is not true and own.way_id != other.way_id;
+
+create index on carriageway_split (junction_id, way_id);
+analyze carriageway_split;
+
 -- Nur Knoten, in deren Nähe eine Straße einen Parkstreifen hat, sonst gibt es nichts freizuhalten.
 create table parking_junction as
 with parking_way as (

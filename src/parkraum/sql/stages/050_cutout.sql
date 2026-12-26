@@ -25,6 +25,7 @@ with meeting as (
         k.geom as kerb_geom,
         abs(k.offset_m) as kerb_m,
         greatest(abs(k.offset_m), abs(beside.offset_m)) as strip_m,
+        j.id as junction_id,
         j.geom as junction_geom,
         own.road_geom,
         case k.side when 'left' then own_road.has_track_left else own_road.has_track_right end
@@ -88,6 +89,13 @@ crossed as (
                 c.kerb_line_id = m.kerb_line_id
                 and c.way_id = m.other_id
                 and c.geom = m.junction_geom
+        )
+        and not exists (
+            select 1 from carriageway_split as cs
+            where
+                cs.junction_id = m.junction_id
+                and cs.way_id = m.way_id
+                and cs.other_id = m.other_id
         )
         -- Endet die andere Straße hier, bleibt die gegenüberliegende Seite unberührt: Sie ist
         -- dort um mehr als die halbe Fahrbahn weiter entfernt.
