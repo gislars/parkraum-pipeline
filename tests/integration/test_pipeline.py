@@ -90,6 +90,14 @@ def test_changed_rules_and_tables_trigger_recalculation(one_street, command):
         assert one_street.execute(count).fetchall() == [(2,)]
 
 
+def test_changed_tables_wait_for_running_calculation(one_street, command):
+    one_street.execute("update meta.setting set value = 'alt' where key = 'core'")
+    one_street.execute("select pg_advisory_lock_shared(%s)", (LOCK_RESULT,))
+    code, output = command("process")
+    assert (code, "Gerade läuft ein Import oder eine Berechnung" in output) == (1, True)
+    assert one_street.execute("select count(*) from api.segment").fetchone() == (2,)
+
+
 def test_reader_sees_only_results(one_street):
     one_street.execute("set role parkraum_reader")
     assert one_street.execute("select count(*) from api.segment").fetchone() == (2,)
@@ -100,7 +108,8 @@ def test_reader_sees_only_results(one_street):
 
 def test_other_import_rules_need_a_new_import(conn, run, osm, command, street):
     run()
-    conn.execute("update meta.setting set value = 'alt' where key = 'style'")
+    # Auch wenn sich zugleich die Ergebnistabellen geändert haben, bleibt das alte Ergebnis stehen.
+    conn.execute("update meta.setting set value = 'alt' where key in ('style', 'core')")
     # Tabellen neuer Regeln fehlen in einem alten Bestand.
     conn.execute("drop table osm.parking_lot")
     for arguments in (
@@ -111,5 +120,6 @@ def test_other_import_rules_need_a_new_import(conn, run, osm, command, street):
     ):
         code, output = command(*arguments)
         assert (code, "passt nicht mehr zu dieser Version" in output) == (1, True)
+        assert conn.execute("select count(*) from api.segment").fetchone() == (2,)
     command("import", street)
     assert command("process")[0] == 0

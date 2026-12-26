@@ -21,6 +21,7 @@ from parkraum.database import (
     execute,
     lock,
     require_raw_data,
+    result_outdated,
     setting_changed,
     setup,
 )
@@ -76,7 +77,14 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
     Jeder Stapel Kacheln ist eine Transaktion. Scheitert eine Kachel, bleibt dort
     das alte Ergebnis stehen, und die übrigen laufen weiter.
     """
-    if setup(conn, renew_result=True):
+    renewed = setup(conn)
+    if result_outdated(conn):
+        # Erst prüfen, dann leeren: Ohne passenden Bestand bliebe die Karte leer.
+        busy = "Gerade läuft ein Import oder eine Berechnung. Bitte danach erneut versuchen."
+        with lock(conn, LOCK_RESULT, busy):
+            require_raw_data(conn)
+            renewed = setup(conn, renew_result=True)
+    if renewed:
         tile_version.renew()
     tile_version.prepare()
     busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."

@@ -63,6 +63,32 @@ def test_regions_are_added_and_removed_without_import(conn, town, command, tmp_p
     assert conn.execute("select count(*) from meta.cell").fetchone() == (1,)
 
 
+def test_removed_region_leaves_nothing_behind(conn, town, command, tmp_path):
+    town.area(8020, 5, 30, 2)
+    command("import", town.write(tmp_path / "flaeche.osm"))
+    command("region", "add", "west", "--bbox", box(-500, 500))
+    command("region", "add", "ost", "--bbox", box(7500, 8500))
+    command("process")
+    assert conn.execute("select count(*) from core.parking_area").fetchone() == (1,)
+
+    command("region", "remove", "ost")
+
+    # Alle Ergebnistabellen je Kachel, auch künftige.
+    tables = conn.execute(
+        "select c.table_name from information_schema.columns as c"
+        " inner join information_schema.tables as t using (table_schema, table_name)"
+        " where c.table_schema = 'core' and c.column_name = 'cell_x'"
+        " and t.table_type = 'BASE TABLE'"
+    ).fetchall()
+    assert ("parking_area",) in tables
+    for (table,) in tables:
+        left = conn.execute(
+            f"select count(*) from core.{table} as t where not exists ("
+            " select 1 from meta.cell as c where c.x = t.cell_x and c.y = t.cell_y)"
+        ).fetchone()
+        assert left == (0,), table
+
+
 def test_export_of_one_region(town, command, tmp_path):
     command("region", "add", "west", "--bbox", box(-500, 500))
     command("region", "add", "alles", "--bbox", box(-500, 9000))

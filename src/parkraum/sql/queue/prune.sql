@@ -43,6 +43,8 @@ delete from core.space as t using dropped as d
 where t.cell_x = d.x and t.cell_y = d.y;
 delete from core.cutout as t using dropped as d
 where t.cell_x = d.x and t.cell_y = d.y;
+delete from core.parking_area as t using dropped as d
+where t.cell_x = d.x and t.cell_y = d.y;
 delete from core.parking_lot as t using dropped as d
 where t.cell_x = d.x and t.cell_y = d.y;
 delete from core.parking_entrance as t using dropped as d

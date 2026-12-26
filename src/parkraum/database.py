@@ -47,15 +47,24 @@ def setup(conn: Connection, *, renew_result: bool = False) -> bool:
         if password := os.environ.get("READER_PASSWORD"):
             # Anmeldung für Kartendienste, siehe compose.yaml.
             conn.execute(sql.SQL("alter role parkraum_reader login password {}").format(password))
-        path = SQL_DIR / "core.sql"
         missing = conn.execute("select to_regclass('core.segment')").fetchone() == (None,)
-        if missing or renew_result:
-            version = hashlib.sha256(path.read_bytes()).hexdigest()
-            if setting_changed(conn, "core", version) or missing:
-                execute(conn, path)
-                enqueue_all(conn)
-                return True
+        if (missing or renew_result) and (
+            setting_changed(conn, "core", _core_version()) or missing
+        ):
+            execute(conn, SQL_DIR / "core.sql")
+            enqueue_all(conn)
+            return True
     return False
+
+
+def result_outdated(conn: Connection) -> bool:
+    """Ob die Ergebnistabellen aus einer anderen Version stammen."""
+    row = conn.execute("select value from meta.setting where key = 'core'").fetchone()
+    return row != (_core_version(),)
+
+
+def _core_version() -> str:
+    return hashlib.sha256((SQL_DIR / "core.sql").read_bytes()).hexdigest()
 
 
 def enqueue_all(conn: Connection) -> None:
