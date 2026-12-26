@@ -468,6 +468,32 @@ inner join osm.tag_issue as i
     on o.osm_type = i.osm_type and o.osm_id = i.osm_id
 union all
 select
+    o.cell_x,
+    o.cell_y,
+    o.osm_type,
+    o.osm_id,
+    tagged.side,
+    'capacity_unusable',
+    'capacity=' || tagged.capacity || ' ist unplausibel hoch, Kapazität geschätzt'
+from object as o
+cross join param as p
+cross join
+    lateral (
+        select
+            ps.side,
+            ps.capacity
+        from osm.parking_side as ps
+        where o.osm_type = 'W' and ps.way_id = o.osm_id and ps.status = 'parking'
+        union all
+        select
+            null,
+            a.capacity
+        from osm.parking_area as a
+        where a.osm_type = o.osm_type and a.osm_id = o.osm_id
+    ) as tagged
+where tagged.capacity > p.street_max_capacity
+union all
+select
     a.cell_x,
     a.cell_y,
     a.osm_type,

@@ -46,7 +46,11 @@ affected_road as (
         r.way_id in (select n.way_id from nearby_road as n)
         or r.way_id in (
             select c.way_id
-            from meta.strip_chain((select array_agg(n.way_id) from nearby_road as n)) as c
+            from param as p
+            cross join
+                meta.strip_chain(
+                    (select array_agg(n.way_id) from nearby_road as n), p.street_max_capacity
+                ) as c
         )
 ),
 

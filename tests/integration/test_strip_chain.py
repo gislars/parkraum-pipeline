@@ -129,6 +129,7 @@ def test_long_chain_over_many_cells(conn, osm, run, diff_server, monkeypatch):
     """Eine Änderung am Anfang wirkt bis ans Ende, auch weit außerhalb von context_m."""
     ends = range(0, 4001, 200)
     ways = [osm.way((a, 0), (b, 0), **LANE) for a, b in pairwise(ends)]
+    osm.tag(ways[10], parking__left__capacity="12000")  # Tippfehler, zählt wie ohne Angabe
     query = run()
     assert query("select sum(capacity) from api.segment") == [(769,)]
     spaces = (

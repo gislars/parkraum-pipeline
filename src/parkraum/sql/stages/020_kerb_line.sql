@@ -11,7 +11,8 @@ select
     ) as status,
     ps.position,
     ps.orientation,
-    ps.capacity as capacity_tagged,
+    -- Unplausibel viele Plätze zählen wie keine Angabe und stehen in api.tag_issue.
+    case when ps.capacity <= p.street_max_capacity then ps.capacity end as capacity_tagged,
     ps.fee,
     ps.fee_conditional,
     ps.access,
@@ -31,6 +32,7 @@ select
     -- Beim Versetzen zerfallen Linien manchmal an Stützpunkten; wieder verbinden.
     st_linemerge(st_offsetcurve(r.geom, s.offset_m)) as geom
 from road as r
+cross join param as p
 cross join
     lateral (values ('left', r.kerb_left_m), ('right', -r.kerb_right_m)) as s (side, offset_m)
 left join osm.parking_side as ps on r.way_id = ps.way_id and s.side = ps.side

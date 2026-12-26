@@ -12,7 +12,7 @@ select
     a.position,
     a.location,
     a.orientation,
-    a.capacity,
+    case when a.capacity <= p.street_max_capacity then a.capacity end as capacity,
     a.restrictions || a.restrictions_temporary
     && array['disabled', 'disabled_private'] as is_for_disabled,
     a.disabled,

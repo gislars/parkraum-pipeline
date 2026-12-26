@@ -118,7 +118,11 @@ select
     false as is_output,
     true as is_computed,
     r.geom
-from meta.strip_chain((select array_agg(i.way_id) from input_road as i)) as c
+from param as p
+cross join
+    meta.strip_chain(
+        (select array_agg(i.way_id) from input_road as i), p.street_max_capacity
+    ) as c
 inner join osm.road as r on c.way_id = r.way_id
 where
     not exists (
