@@ -117,5 +117,4 @@ cross join lateral (
 ) as lane;
 
 alter table road add primary key (way_id);
-create index on road using gist (geom);
 analyze road;

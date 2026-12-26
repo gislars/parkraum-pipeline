@@ -253,9 +253,11 @@ cross join
     lateral (
         select least(p.junction_reach_m / 2 / st_length(l.geom), 1) as share
     ) as away
+-- `offset 0`, sonst verschneidet PostgreSQL für jeden der beiden Abstände neu.
 cross join
     lateral (
         select st_intersection(l.crossing_geom, st_buffer(j.geom, p.junction_reach_m)) as geom
+        offset 0 -- noqa: AM09, PRS
     ) as arm_line
 cross join lateral (
     select

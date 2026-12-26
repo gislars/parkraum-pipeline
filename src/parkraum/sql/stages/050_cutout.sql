@@ -259,25 +259,35 @@ where st_dwithin(r.geom, point.geom, 0.5) and st_intersects(s.geom, kept.geom);
 
 -- Haltestellen, auch wenn der Way davor oder dahinter endet. Parkbuchten sind schon so
 -- eingezeichnet, wie dort geparkt werden kann.
+with reached as (
+    select
+        kerb_line_id,
+        kind,
+        geom
+    from stop_place
+    union all
+    select
+        l.kerb_line_id,
+        sp.kind,
+        sp.geom
+    from stop_place as sp
+    inner join kerb_link as l on sp.kerb_line_id = l.next_id
+)
+
 insert into cutout (strip_id, reason, kind, geom)
 select distinct
     s.id,
     'stop',
     sp.kind,
     st_buffer(sp.geom, p.stop_clearance_m)
-from stop_place as sp
+from reached as sp
 cross join param as p
 inner join strip as s
     on
-        s.area_key is null
+        sp.kerb_line_id = s.kerb_line_id
+        and s.area_key is null
         and s.position is distinct from 'street_side'
-        and st_dwithin(s.geom, sp.geom, p.stop_clearance_m)
-where
-    s.kerb_line_id = sp.kerb_line_id
-    or exists (
-        select 1 from kerb_link as l
-        where l.kerb_line_id = s.kerb_line_id and l.next_id = sp.kerb_line_id
-    );
+        and st_dwithin(s.geom, sp.geom, p.stop_clearance_m);
 
 -- Hindernisse an der Straßenlinie, auch wenn der Way davor oder dahinter endet.
 with reached as (
