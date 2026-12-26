@@ -77,6 +77,7 @@ create table core.segment (
     restrictions_temporary text[] not null,
     access_type text not null,
     is_staggered boolean not null,
+    is_remnant boolean not null,
     offset_m double precision not null,
     lane_width_m double precision not null,
     label_geom geometry (point, 4326),
@@ -372,6 +373,7 @@ select
     is_staggered,
     lane_width_m,
     core.parking_rule(management, restrictions) as parking_rule,
+    is_remnant,
     geom
 from core.segment;
 

@@ -325,6 +325,8 @@ function cql() {
 }
 
 function mapFilter() {
+  // Einzelne Reststücke, auf die kein Fahrzeug passt, sähen sonst aus wie Parkplätze.
+  const whole = ['!=', ['get', 'is_remnant'], true]
   const parts = Object.keys(THEMES)
     .filter((key) => hidden[key].size)
     .map((key) => [
@@ -333,7 +335,7 @@ function mapFilter() {
       ...known(key).flatMap((value) => [value, !hidden[key].has(value)]),
       !hidden[key].has('other'),
     ])
-  return parts.length ? ['all', ...parts] : null
+  return ['all', whole, ...parts]
 }
 
 /** Gedreht oder gekippt ist das Rechteck der API größer als der sichtbare Ausschnitt. */

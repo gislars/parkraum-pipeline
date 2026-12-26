@@ -101,6 +101,28 @@ def test_diagonal_vehicles_stand_at_54_degrees(osm, run):
     assert run()("select capacity from api.segment") == [(2,)]
 
 
+def test_remnant_without_space_for_a_vehicle_is_marked(osm, run):
+    """Lydia-Rabinowitsch-Straße in Berlin: 3 m zwischen zwei Zufahrten sind kein Parkplatz."""
+    osm.way((0, 0), (50, 0), (57, 0), (100, 0), parking__right="lane")
+    for x in (50, 57):
+        osm.way((x, 0), (x, -40), highway="service", service="driveway")
+    rows = run()("select length_m, capacity, is_remnant from api.segment order by st_xmin(geom)")
+    assert [(capacity > 0, is_remnant) for _, capacity, is_remnant in rows] == [
+        (True, False),
+        (False, True),
+        (True, False),
+    ]
+    assert rows[1][0] == pytest.approx(3, abs=0.1)
+
+
+def test_short_end_of_a_longer_strip_is_no_remnant(osm, run):
+    """Am Way-Wechsel gehört das kurze Stück zum Streifen nebenan, auch mit anderen Regeln."""
+    osm.way((0, 0), (50, 0), parking__right="lane", parking__right__fee="no")
+    osm.way((50, 0), (53, 0), parking__right="lane", parking__right__fee="yes")
+    rows = run()("select capacity > 0, is_remnant from api.segment order by st_xmin(geom)")
+    assert rows == [(True, False), (False, False)]
+
+
 def test_side_street_clears_only_its_own_side(osm, run):
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
     osm.way((100, 0), (100, -80))

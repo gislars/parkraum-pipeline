@@ -53,6 +53,7 @@ GENERAL_KEYS = (
     "statistics_min_cover",
     "statistics_min_coverage",
     "cutout_width_m",
+    "remnant_gap_m",
     "label_offset_m",
     "context_m",
 )

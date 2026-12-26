@@ -48,6 +48,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `restrictions_temporary` | Einschränkungen, die nur zu bestimmten Zeiten gelten, mit denselben Werten |
 | `access_type` | Für wen der Parkplatz gedacht ist, siehe unten |
 | `is_staggered` | In schmalen Straßen wird mal links, mal rechts geparkt; `capacity` ist schon halbiert ([ADR 0017](adr/0017-versetztes-parken.md)) |
+| `is_remnant` | Reststück, auf das kein Fahrzeug passt (`capacity` ist 0) und das an kein anderes Segment grenzt. Die Karte zeigt es nicht |
 | `lane_width_m` | Freie Fahrgasse der Straße neben den Parkstreifen, aus derselben Breite wie `width_m` |
 | `parking_rule` | Wie `management`, aber `reserved` für Plätze, die nicht allen offenstehen; siehe unten |
 | `disabled` | Behindertenparkplatz (`designated`, `private`) |

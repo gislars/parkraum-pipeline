@@ -16,7 +16,7 @@ SNAPSHOT = [
     " st_astext(st_snaptogrid(geom, 1e-6)) from core.kerb_line order by id",
     "select id, way_id, side, area_id, node_id, name, position, orientation, capacity,"
     " capacity_source, management, restrictions, restrictions_temporary, access_type, is_staggered,"
-    " disabled, round(length_m::numeric, 2), st_astext(st_snaptogrid(geom, 1e-6))"
+    " is_remnant, disabled, round(length_m::numeric, 2), st_astext(st_snaptogrid(geom, 1e-6))"
     " from core.segment order by id",
     "select id, segment_id, round(angle_deg::numeric, 1), st_astext(st_snaptogrid(geom, 1e-6))"
     " from core.space order by id",
@@ -87,7 +87,8 @@ def test_only_changed_cells_are_calculated(conn, run, osm, command, diff_server)
 
 def test_area_on_the_carriageway_reaches_the_far_end_of_the_street(conn, run, osm, diff_server):
     """Sie verschiebt den Bordstein des ganzen Ways und damit auch weit entfernte Kreuzungen."""
-    osm.way((0, 0), (2000, 0), width="10", parking__left="separate")
+    # Ohne oneway verschiebt einseitiges Längsparken den Bordstein nicht (ADR 0008).
+    osm.way((0, 0), (2000, 0), width="10", oneway="yes", parking__left="separate")
     crossing = osm.way((2000, 0), (2000, 60), parking__both="lane")
     osm.way((2000, 0), (2000, -60))
     area = osm.area(50, 3, 20, 2, parking="lane")
@@ -137,17 +138,18 @@ def test_split_junction_does_not_depend_on_the_batch(
 
     Die Straße, die ihn kürzt, berührt ihn nicht: Dazwischen liegt noch ein kurzer Way.
     """
-    parking = {"parking__both": "lane", "parking__both__orientation": "parallel"}
+    width = {"width": "11"}
+    parking = {**width, "parking__both": "lane", "parking__both__orientation": "parallel"}
     if is_own_street_split:
         street = osm.way((400, 0), (492, 0), **parking)
         # Anders beparkt, denn gleiche Streifen lädt schon `meta.strip_chain`.
         osm.way((500, 0), (492, 0), **{**parking, "parking__both": "half_on_kerb"})
-        osm.way((500, 80), (500, 0), (500, -80))
+        osm.way((500, 80), (500, 0), (500, -80), **width)
     else:
         street = osm.way((400, 0), (500, 0), (600, 0), **parking)
-        osm.way((500, 4), (500, 0), (500, -4))
-        osm.way((500, 4), (500, 80))
-        osm.way((500, -4), (500, -80))
+        osm.way((500, 4), (500, 0), (500, -4), **width)
+        osm.way((500, 4), (500, 80), **width)
+        osm.way((500, -4), (500, -80), **width)
     query = run()
     cells = f"select count(distinct cell_x) from core.kerb_line where way_id {{}} {street}"
     assert query(cells.format("=")) == query(cells.format("!=")) == [(1,)]

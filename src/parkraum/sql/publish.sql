@@ -306,6 +306,7 @@ insert into
         restrictions_temporary,
         access_type,
         is_staggered,
+        is_remnant,
         offset_m,
         lane_width_m,
         label_geom,
@@ -348,6 +349,7 @@ select
     t.restrictions_temporary,
     t.access_type,
     t.is_staggered,
+    s.is_remnant,
     k.offset_m,
     greatest(r.width_m - r.strips_m, 0),
     st_transform(

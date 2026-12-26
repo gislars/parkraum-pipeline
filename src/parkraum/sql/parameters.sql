@@ -42,6 +42,7 @@ create table param (
     statistics_min_cover double precision not null,
     statistics_min_coverage double precision not null,
     cutout_width_m double precision not null,
+    remnant_gap_m double precision not null,
     label_offset_m double precision not null,
     context_m double precision not null,
     -- metrisches Koordinatensystem dieser Berechnung, je nach Lage der Kacheln
