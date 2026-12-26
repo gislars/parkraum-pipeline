@@ -941,11 +941,14 @@ const DETAILS = {
     p.name ?? LOTS[p.kind] ?? 'Parkplatz',
     [['Art', LOTS[p.kind] ?? p.kind], ...pick(p, 'capacity', 'management', 'restrictions', 'temporary', 'zone', 'maxstay')],
   ],
-  parking_entrance: (p) => [
+  parking_entrance: (p, lot) => [
     LOTS[p.kind] ? `Einfahrt: ${LOTS[p.kind]}` : 'Einfahrt',
     [
       // Zählt nirgends mit: Mehrere Einfahrten können zur selben Garage gehören.
-      ['Stellplätze', missing(p.capacity_tagged) ? 'nicht erfasst' : `${number(p.capacity_tagged)} (OSM, nicht mitgezählt)`],
+      lot
+        ? rows.capacity(lot)
+        : ['Stellplätze', missing(p.capacity_tagged) ? 'nicht erfasst' : `${number(p.capacity_tagged)} (OSM, nicht mitgezählt)`],
+      ['Garage', lot && 'als Fläche eingezeichnet'],
       ['Zugang', missing(p.access) ? 'nicht erfasst' : ACCESS[p.access_type]],
     ],
   ],
@@ -957,6 +960,18 @@ const DETAILS = {
       ...pick(p, 'length', 'side'),
     ],
   ],
+}
+
+// Die eingezeichnete Garage, an deren Rand oder in der eine Einfahrt liegt
+async function lotOf({ properties: { kind }, geometry: { coordinates: [x, y] } }) {
+  // Ein Meter Spielraum, weil Kacheln die Lage runden
+  const dy = 1 / 111320
+  const dx = dy / Math.cos((y * Math.PI) / 180)
+  const { features } = await getJson(`${items('parking_lot')}?bbox=${[x - dx, y - dy, x + dx, y + dy]}`)
+  return (features ?? [])
+    .map(({ properties }) => properties)
+    .filter((lot) => ['underground', 'multi_storey', 'rooftop'].includes(lot.kind) && (!kind || lot.kind === kind))
+    .sort((a, b) => a.id - b.id)[0]
 }
 
 map.on('click', (event) => {
@@ -992,15 +1007,13 @@ map.on('click', (event) => {
     return
   }
   const p = feature.properties
-  const [title, values] = DETAILS[feature.source](p)
   const object = feature.source === 'parking_entrance'
     ? `node/${p.id}`
     : p.osm_id ? `${TYPES[p.osm_type]}/${p.osm_id}` : `way/${p.way_id}`
   const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
   // Namen stammen aus OpenStreetMap, deshalb nur als Text einsetzen.
-  const content = details(
-    title,
-    values,
+  const content = (lot) => details(
+    ...DETAILS[feature.source](p, lot),
     element(
       'p',
       { className: 'links' },
@@ -1009,7 +1022,10 @@ map.on('click', (event) => {
       link('JSON', `${items(feature.source)}?id=${p.id}`),
     ),
   )
-  new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content).addTo(map)
+  const popup = new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content()).addTo(map)
+  if (feature.source === 'parking_entrance') {
+    lotOf(feature).then((lot) => lot && popup.setDOMContent(content(lot))).catch(console.error)
+  }
 })
 for (const { ids } of [...Object.values(LAYERS), { ids: ['districts'] }]) {
   for (const id of ids) {
