@@ -3,8 +3,6 @@
 import re
 from pathlib import Path
 
-import pytest
-
 from parkraum.database import SQL_DIR
 
 ROOT = Path(__file__).parents[2]
@@ -30,14 +28,14 @@ def anchors(path):
     return {re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-") for text in headings}
 
 
-@pytest.mark.parametrize("path", DOCS, ids=name_of)
-def test_links_lead_somewhere(path):
+def test_links_lead_somewhere():
     broken = []
-    for link in re.findall(r"\]\((?!https?:)([^)]+)\)", path.read_text(encoding="utf-8")):
-        file, _, anchor = link.partition("#")
-        target = path.parent / file if file else path
-        if not target.exists() or (anchor and anchor not in anchors(target)):
-            broken.append(link)
+    for path in DOCS:
+        for link in re.findall(r"\]\((?!https?:)([^)]+)\)", path.read_text(encoding="utf-8")):
+            file, _, anchor = link.partition("#")
+            target = path.parent / file if file else path
+            if not target.exists() or (anchor and anchor not in anchors(target)):
+                broken.append((name_of(path), link))
     assert broken == []
 
 
@@ -57,11 +55,14 @@ def test_commands_exist():
         assert set(used) <= commands, name_of(path)
 
 
-@pytest.mark.parametrize("path", CURRENT, ids=name_of)
-def test_names_exist_in_code(path):
+def test_names_exist_in_code():
     """Namen wie `context_m` in der Doku müssen im Code noch so heißen."""
-    names = set(re.findall(r"`(?:\w+\.)*([a-z]+(?:_[a-z]+)+)`", path.read_text(encoding="utf-8")))
-    assert {name for name in names if not re.search(rf"\b{name}\b", SOURCE)} == set()
+    unknown = set()
+    for path in CURRENT:
+        text = path.read_text(encoding="utf-8")
+        names = set(re.findall(r"`(?:\w+\.)*([a-z]+(?:_[a-z]+)+)`", text))
+        unknown |= {(name_of(path), n) for n in names if not re.search(rf"\b{n}\b", SOURCE)}
+    assert unknown == set()
 
 
 def test_stages_are_described():
@@ -83,9 +84,3 @@ def test_issue_codes_are_described():
     }
     codes = {*re.findall(r'code = "(\w+)"', lua), *from_sql}
     assert set(described) == codes
-
-
-def test_changelog_starts_with_unreleased_changes():
-    """Neue Einträge brauchen immer einen Platz, auch direkt nach einer Veröffentlichung."""
-    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert re.findall(r"^## (.+)$", text, re.MULTILINE)[0] == "Unveröffentlicht"

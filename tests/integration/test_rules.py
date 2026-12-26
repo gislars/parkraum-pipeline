@@ -90,23 +90,16 @@ def test_checks_prevent_publishing(conn, osm, run, monkeypatch):
 
 
 @pytest.mark.parametrize("reason", CAUSE)
-def test_reason_cuts_out(osm, run, reason):
-    osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", width="10")
-    CAUSE[reason](osm)
-    query = run()
-    assert query("select distinct reason from core.cutout") == [(reason,)]
-    assert query("select sum(length_m) < 199 from core.segment where area_id is null") == [(True,)]
-
-
-@pytest.mark.parametrize("reason", CAUSE)
 def test_shown_cutouts_fill_exactly_the_gaps(osm, run, reason):
     """Karte und API zeigen nur, was wirklich vom Parkstreifen abgeht."""
     osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", width="10")
     CAUSE[reason](osm)
     query = run()
+    assert query("select distinct reason from core.cutout") == [(reason,)]
     width_m = load_parameters().general[GENERAL_KEYS.index("cutout_width_m")]
     [(shown_m,)] = query("select st_area(st_union(st_transform(geom, 25833))) from api.cutout")
     [(left_m,)] = query("select sum(length_m) from core.segment where area_id is null")
+    assert left_m < 199
     assert left_m + shown_m / width_m == pytest.approx(200, abs=0.5)
 
 

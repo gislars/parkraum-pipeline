@@ -1,15 +1,18 @@
 .DEFAULT_GOAL := help
 COMPOSE_TEST := docker compose -f compose.test.yaml
+# Harte Grenze je Prüfung in Sekunden, siehe AGENTS.md. Danach bricht sie ab (Fehler 124).
+LIMIT := timeout 20
 PYTEST := pytest -p no:cacheprovider -n auto --maxprocesses 8 --dist loadgroup
 REFERENCE = $(COMPOSE_TEST) build --quiet tests && $(COMPOSE_TEST) run --rm --user $(UID):$(GID) -v "$(CURDIR)/tests/reference:/app/tests/reference" tests
 # Per Prüfsumme festgelegt: 2026 waren Trivy-Veröffentlichungen zeitweise manipuliert.
 TRIVY := ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 PROMETHEUS = $(shell sed -n "s/^ *image: \(prom.prometheus.*\)/\1/p" compose.yaml)
 PIPELINE := docker compose run --rm pipeline
+PARTS := lint-python lint-sql lint-lua lint-docker lint-monitoring
 export UID := $(shell id -u)
 export GID := $(shell id -g)
 
-.PHONY: help setup reader up down import region history history-save history-load process update follow unfollow health monitor unmonitor metrics unmetrics export downloads serve unserve statistics status lint format unit test reference bench readme security check
+.PHONY: help setup reader up down import region history history-save history-load process update follow unfollow health monitor unmonitor metrics unmetrics export downloads serve unserve statistics status lint format unit test reference bench webtest readme security check $(PARTS)
 
 help: ## Diese Übersicht
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -29,6 +32,7 @@ up: ## Datenbank starten
 
 down: ## Datenbank stoppen (Daten bleiben erhalten)
 	docker compose down
+	$(COMPOSE_TEST) down --volumes
 
 import: up ## OSM-Datei laden: make import FILE=data/berlin.osm.pbf
 	@test -n "$(FILE)" || { echo "Bitte Datei angeben: make import FILE=data/berlin.osm.pbf"; exit 2; }
@@ -95,14 +99,25 @@ status: up ## Läufe und Kennzahlen
 	$(PIPELINE) status
 
 lint: ## Stil, Typen, SQL, Lua und Dockerfile prüfen
+	@$(LIMIT) $(MAKE) --no-print-directory --jobs --output-sync=target $(PARTS)
+
+lint-python:
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
-	uv run sqlfluff lint src/parkraum/sql
+
+lint-sql:
+	uv run sqlfluff lint --processes 4 src/parkraum/sql
+
+lint-lua:
 	docker run --rm -v "$(CURDIR):/data:ro" ghcr.io/lunarmodules/luacheck:v1.2.0 --no-cache src/parkraum/lua
+
+lint-docker:
 	docker run --rm -i hadolint/hadolint:v2.12.0-alpine hadolint --ignore DL3008 - < Dockerfile
 	for file in web/Dockerfile web/tileserv/Dockerfile web/featureserv/Dockerfile; do \
 		docker run --rm -i hadolint/hadolint:v2.12.0-alpine < $$file || exit 1; done
+
+lint-monitoring:
 	docker run --rm -v "$(CURDIR)/monitoring:/etc/prometheus:ro" --entrypoint promtool $(PROMETHEUS) check config /etc/prometheus/prometheus.yml
 	docker run --rm -v "$(CURDIR)/monitoring:/etc/prometheus:ro" --entrypoint promtool $(PROMETHEUS) test rules /etc/prometheus/alerts.test.yml
 
@@ -112,11 +127,12 @@ format: ## Python und SQL automatisch formatieren
 	uv run sqlfluff fix src/parkraum/sql
 
 unit: ## Schnelle Tests ohne Datenbank
-	uv run pytest -m "not integration"
+	$(LIMIT) uv run pytest -m "not integration"
 
 test: ## Alle Tests mit Abdeckung in Containern; einzelne mit ARGS="-k name"
+	@# Bei einzelnen Tests läuft die Datenbank weiter, der nächste Lauf startet dann schneller.
 	$(COMPOSE_TEST) up --detach --quiet-pull db & $(COMPOSE_TEST) build --quiet tests && wait
-	$(COMPOSE_TEST) run --rm tests $(PYTEST) $(or $(ARGS),--cov --cov-report=term-missing:skip-covered); status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+	$(COMPOSE_TEST) run --rm tests $(if $(ARGS),$(LIMIT) pytest -p no:cacheprovider,$(PYTEST)) $(or $(ARGS),--cov --cov-report=term-missing:skip-covered); status=$$?; $(if $(ARGS),,$(COMPOSE_TEST) down --volumes;) exit $$status
 
 reference: ## Sollwerte neu schreiben, wenn sich Ergebnisse absichtlich ändern
 	$(REFERENCE) python -m tests.reference.neukoelln tests/reference/neukoelln.json; status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
@@ -124,6 +140,9 @@ reference: ## Sollwerte neu schreiben, wenn sich Ergebnisse absichtlich ändern
 
 bench: ## Rechenzeit je Stufe mit den Richtwerten vergleichen
 	$(REFERENCE) python -m tests.reference.bench $(ARGS); status=$$?; $(COMPOSE_TEST) down --volumes; exit $$status
+
+webtest: ## Webserver, Kacheln, API, Limits und Sperren mit einem kleinen Netz prüfen
+	tests/web.sh
 
 readme: ## Die Schritte aus dem README in einer Kopie ausführen
 	tests/readme.sh
@@ -142,4 +161,4 @@ security: ## Abhängigkeiten, Docker-Images, Workflows und Zugangsdaten prüfen
 		'cat > /tmp/image.tar && trivy image --input /tmp/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --quiet' \
 		|| exit 1; done
 
-check: lint test security readme ## Alles prüfen, vor jedem Commit
+check: lint test webtest security readme ## Alles prüfen, vor jedem Commit

@@ -1,7 +1,5 @@
 """Eingeteilte Parkregeln von den OSM-Tags bis zu den Views (ADR 0014)."""
 
-import pytest
-
 CONDITIONS = (
     "select management, restrictions, restrictions_temporary, access_type"
     " from api.segment order by area_id nulls first"
@@ -43,18 +41,19 @@ def test_old_condition_class_has_no_unknown_and_no_duplicates(osm, run):
     ]
 
 
-@pytest.mark.parametrize(
-    ("tag", "value", "segments"),
-    [
-        ("motorcar", "designated", 1),
-        ("disabled", "private", 1),
-        ("car_sharing", "designated", 1),
-        ("bus", "designated", 0),
-        ("taxi", "designated", 0),
-    ],
-)
-def test_parking_only_for_some_cars_is_no_prohibition(osm, run, tag, value, segments):
+def test_parking_only_for_some_cars_is_no_prohibition(osm, run):
     """access=no mit motorcar=designated heißt: nur Pkw (#86)."""
-    osm.way((0, 0), (100, 0), parking__left="lane", parking__left__access="no",
-            **{f"parking__left__{tag}": value})  # fmt: skip
-    assert run()("select count(*) from api.segment") == [(segments,)]
+    tags = {
+        "motorcar": "designated",
+        "disabled": "private",
+        "car_sharing": "designated",
+        "bus": "designated",
+        "taxi": "designated",
+    }
+    streets = [
+        osm.way((0, y), (100, y), parking__left="lane", parking__left__access="no",
+                **{f"parking__left__{tag}": value})
+        for y, (tag, value) in zip(range(0, 500, 100), tags.items(), strict=True)
+    ]  # fmt: skip
+    found = run()("select way_id from api.segment order by way_id")
+    assert found == [(way,) for way in streets[:3]]

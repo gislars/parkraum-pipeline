@@ -39,9 +39,9 @@ def test_marked_points(osm, run, tags, gap):
     assert run()(SUMS) == [("left", near(100)), ("right", near(100 - gap))]
 
 
-@pytest.mark.parametrize(
-    "tags",
-    [
+def test_without_the_tag_nothing_happens(osm, run):
+    street(osm)
+    harmless = [
         {"natural": "tree"},
         {"barrier": "bollard"},
         {"amenity": "loading_ramp", "obstacle:parking": "no"},
@@ -49,11 +49,9 @@ def test_marked_points(osm, run, tags, gap):
         {"amenity": "bicycle_parking", "bicycle_parking:position": "sidewalk"},
         {"amenity": "mobility_hub"},
         {"amenity": "mobility_hub", "position": "sidewalk"},
-    ],
-)
-def test_without_the_tag_nothing_happens(osm, run, tags):
-    street(osm)
-    osm.node((50, -5.5), **tags)
+    ]
+    for number, tags in enumerate(harmless, start=1):
+        osm.node((number * 12, -5.5), **tags)
     assert run()(SUMS) == [("left", near(100)), ("right", near(100))]
 
 
@@ -79,9 +77,8 @@ def test_loading_ramp_needs_no_tag(osm, run):
     assert run()(SUMS) == [("left", near(100)), ("right", near(97.2))]
 
 
-@pytest.mark.parametrize(
-    "tags",
-    [
+def test_areas_count_with_their_own_length(osm, run):
+    areas = [
         {"area:highway": "prohibited"},
         {"leisure": "parklet"},
         {"leisure": "outdoor_seating", "outdoor_seating": "parklet"},
@@ -91,12 +88,16 @@ def test_loading_ramp_needs_no_tag(osm, run):
         {"amenity": "mobility_hub", "position": "lane"},
         {"amenity": "mobility_hub", "position": "street_side"},
         {"natural": "shrubbery", "obstacle:parking": "yes"},
-    ],
-)
-def test_areas_count_with_their_own_length(osm, run, tags):
-    street(osm)
-    outline(osm, 40, -7, 10, 2, **tags)
-    assert run()(SUMS) == [("left", near(100)), ("right", near(89.4))]
+    ]
+    streets = {}
+    for number, tags in enumerate(areas):
+        y = number * 60
+        streets[osm.way((0, y), (100, y), **BOTH)] = tags
+        outline(osm, 40, y - 7, 10, 2, **tags)
+    query = run()
+    sums = "select way_id, sum(length_m) from api.segment where side = '{}' group by 1"
+    assert dict(query(sums.format("right"))) == {way: near(89.4) for way in streets}
+    assert dict(query(sums.format("left"))) == {way: near(100) for way in streets}
 
 
 def test_mobility_hub_as_a_point(osm, run):

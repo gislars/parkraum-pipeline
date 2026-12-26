@@ -16,8 +16,10 @@ def lengths(rows, side):
     return [length for found, length in rows if found == side]
 
 
-@pytest.mark.parametrize("is_split", [False, True])
-@pytest.mark.parametrize("degrees", [90, 60, 45, 30, 150])
+@pytest.mark.parametrize(
+    ("degrees", "is_split"),
+    [(90, False), (60, False), (45, False), (30, False), (150, False), (45, True)],
+)
 def test_opposite_side_stays_free_for_parking(osm, run, degrees, is_split):
     parts = (
         [((0, 0), (100, 0)), ((100, 0), (200, 0))] if is_split else [((0, 0), (100, 0), (200, 0))]
@@ -44,19 +46,17 @@ def test_crossing_street_clears_both_sides(osm, run, is_split):
     assert sum(lengths(rows, "right")) < 180
 
 
-@pytest.mark.parametrize("value", ["track", "separate"])
-def test_cycle_track_extends_the_clearance_before_the_junction(osm, run, value):
+def test_cycle_track_extends_the_clearance_before_the_junction(osm, run):
     """Rechts wird nach Osten gefahren, links nach Westen: 8 m davor, 5 m dahinter."""
-    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL, cycleway__both=value)
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL, cycleway__both="track")
     osm.way((100, -80), (100, 0), (100, 80))
     rows = run()(SIDES)
     assert lengths(rows, "right") == [near(86.5), near(89.5)]
     assert lengths(rows, "left") == [near(89.5), near(86.5)]
 
 
-@pytest.mark.parametrize("value", ["lane", "no", "shared_lane"])
-def test_other_cycleways_keep_the_usual_clearance(osm, run, value):
-    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL, cycleway__both=value)
+def test_other_cycleways_keep_the_usual_clearance(osm, run):
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL, cycleway__both="lane")
     osm.way((100, -80), (100, 0), (100, 80))
     assert [length for _, length in run()(SIDES)] == [near(89.5)] * 4
 

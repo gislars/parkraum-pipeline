@@ -59,6 +59,7 @@ def test_columns_and_types_stay_the_same(run, osm):
         found.setdefault(view, {})[column] = kind
     for view, expected in COLUMNS.items():
         assert expected.items() <= found[view].items(), view
+    assert {"id", "geom"} <= found["parking_segments"].keys()
 
 
 def test_every_layer_has_a_known_geometry(run, osm):
@@ -89,6 +90,8 @@ def test_segments_show_bans_and_gaps(run, osm):
     assert query("select count(*) = count(distinct id) from processing.parking_segments") == [
         (True,)
     ]
+    assert query("select count(*) from processing.parking_spaces") == [(19,)]
+    assert query("select count(*) from processing.parking_lanes") == [(6,)]
 
 
 @pytest.mark.parametrize(("side", "direction"), [("left", 1), ("right", -1)])
