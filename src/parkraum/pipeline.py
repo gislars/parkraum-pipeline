@@ -324,7 +324,7 @@ def _fingerprint(parameters: Parameters) -> str:
     rules = {name: value for name, value in asdict(parameters).items() if name != "history"}
     digest = hashlib.sha256(json.dumps(rules, sort_keys=True).encode())
     paths = set(SQL_DIR.rglob("*.sql")) - {
-        SQL_DIR / name for name in ("core.sql", STATISTICS, STAMP, FOLLOW, *HISTORY)
+        SQL_DIR / name for name in ("core.sql", STATISTICS, STREETS, STAMP, FOLLOW, *HISTORY)
     }
     for path in sorted(paths):
         digest.update(path.read_bytes())
