@@ -51,6 +51,7 @@ const LAYERS = {
     color: '#b79ae0',
     ids: ['parking_lot', 'parking_lot_point'],
   },
+  parking_entrance: { label: 'Einfahrten von Garagen', color: '#4c1d95', ids: ['parking_entrance'] },
   no_parking: { label: 'Kein Parken laut OSM', color: '#4a5058', ids: ['no_parking'] },
   kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: '#d6247a', ids: ['kerb_line'] },
   cutout: { label: 'Freigehaltene Flächen', ids: ['cutout', 'cutout_border'], from: 15 },
@@ -123,6 +124,7 @@ const map = new maplibregl.Map({
       space: source('space', 16),
       parking_area: source('parking_area'),
       parking_lot: source('parking_lot'),
+      parking_entrance: source('parking_entrance'),
       kerb_line: source('kerb_line'),
       cutout: source('cutout', 15),
       statistics: source('statistics', 8),
@@ -194,6 +196,12 @@ const map = new maplibregl.Map({
         'circle-stroke-color': '#fff',
         'circle-stroke-width': 1.5,
       }, { minzoom: LAYERS.space.from }),
+      layer('parking_entrance', 'circle', 'parking_entrance', {
+        'circle-color': LAYERS.parking_entrance.color,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 6],
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 1.5,
+      }),
       {
         id: 'place',
         type: 'line',
@@ -893,6 +901,7 @@ const KINDS = {
   mobility_hub: 'Mobilitätsstation',
   loading_ramp: 'Laderampe',
 }
+const ACCESS = { public: 'öffentlich', customers: 'nur für Kunden', private: 'privat', other: 'eingeschränkt' }
 const TYPES = { N: 'node', W: 'way', R: 'relation' }
 const named = (key, value) => THEMES[key].values[classOf(key, value)][0]
 const missing = (value) => value === undefined || value === null
@@ -931,6 +940,14 @@ const DETAILS = {
   parking_lot: (p) => [
     p.name ?? LOTS[p.kind] ?? 'Parkplatz',
     [['Art', LOTS[p.kind] ?? p.kind], ...pick(p, 'capacity', 'management', 'restrictions', 'temporary', 'zone', 'maxstay')],
+  ],
+  parking_entrance: (p) => [
+    LOTS[p.kind] ? `Einfahrt: ${LOTS[p.kind]}` : 'Einfahrt',
+    [
+      // Zählt nirgends mit: Mehrere Einfahrten können zur selben Garage gehören.
+      ['Stellplätze', missing(p.capacity_tagged) ? 'nicht erfasst' : `${number(p.capacity_tagged)} (OSM, nicht mitgezählt)`],
+      ['Zugang', missing(p.access) ? 'nicht erfasst' : ACCESS[p.access_type]],
+    ],
   ],
   kerb_line: (p) => [
     p.name ?? 'Straße ohne Namen',
@@ -976,7 +993,9 @@ map.on('click', (event) => {
   }
   const p = feature.properties
   const [title, values] = DETAILS[feature.source](p)
-  const object = p.osm_id ? `${TYPES[p.osm_type]}/${p.osm_id}` : `way/${p.way_id}`
+  const object = feature.source === 'parking_entrance'
+    ? `node/${p.id}`
+    : p.osm_id ? `${TYPES[p.osm_type]}/${p.osm_id}` : `way/${p.way_id}`
   const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
   // Namen stammen aus OpenStreetMap, deshalb nur als Text einsetzen.
   const content = details(
