@@ -61,20 +61,21 @@ select distinct
     own.way_id,
     other.way_id as other_id
 from carriageway_arm as whole
+cross join param as p
 inner join carriageway_arm as leaving
     on
         whole.junction_id = leaving.junction_id
         and whole.name = leaving.name
         and leaving.is_carriageway
         and leaving.is_leaving
-        and cos(whole.inward - leaving.inward) < -0.7
+        and cos(whole.inward - leaving.inward) < -p.straight_min_cosine
 inner join carriageway_arm as entering
     on
         whole.junction_id = entering.junction_id
         and whole.name = entering.name
         and entering.is_carriageway
         and not entering.is_leaving
-        and cos(whole.inward - entering.inward) < -0.7
+        and cos(whole.inward - entering.inward) < -p.straight_min_cosine
 cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as own (way_id)
 cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as other (way_id)
 where whole.is_carriageway is not true and own.way_id != other.way_id;
@@ -139,9 +140,10 @@ way_link as (
         f.way_id as next_id,
         f.is_start as enters_at_start
     from way_end as o
+    cross join param as p
     inner join way_end as f
         on o.geom = f.geom and o.way_id != f.way_id and o.is_service = f.is_service
-    where cos(o.inward - f.inward) < -0.7
+    where cos(o.inward - f.inward) < -p.straight_min_cosine
     order by o.way_id, o.is_start, cos(o.inward - f.inward), f.way_id
 ),
 

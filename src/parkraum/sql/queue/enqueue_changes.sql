@@ -49,7 +49,9 @@ affected_road as (
             from param as p
             cross join
                 meta.strip_chain(
-                    (select array_agg(n.way_id) from nearby_road as n), p.street_max_capacity
+                    (select array_agg(n.way_id) from nearby_road as n),
+                    p.street_max_capacity,
+                    p.straight_min_cosine
                 ) as c
         )
 ),

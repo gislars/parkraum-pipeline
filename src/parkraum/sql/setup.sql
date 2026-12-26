@@ -101,8 +101,9 @@ return osm_id * 4 + case osm_type when 'W' then 0 when 'R' then 1 else 2 end;
 -- Findet eher zu viel: Ob ein Streifen unterwegs unterbrochen ist, zeigt erst die Berechnung.
 -- Kapazitäten über `max_capacity` zählen wie dort nicht als Angabe.
 drop function if exists meta.strip_chain(bigint[]);
-create or replace function meta.strip_chain(start_ids bigint[], max_capacity double precision)
-returns table (way_id bigint)
+create or replace function meta.strip_chain(
+    start_ids bigint[], max_capacity double precision, min_cosine double precision
+) returns table (way_id bigint)
 language plpgsql stable parallel safe
 as $$
 begin
@@ -138,7 +139,8 @@ begin
         where
             o.geom = f.geom
             -- Etwas großzügiger als kerb_link, das in anderen Koordinaten misst.
-            and cos(st_azimuth(o.geom, o.inner_geom) - st_azimuth(f.geom, f.inner_geom)) < -0.69
+            and cos(st_azimuth(o.geom, o.inner_geom) - st_azimuth(f.geom, f.inner_geom))
+            < 0.01 - min_cosine
             and following.status = 'parking'
             -- Dieselben Bedingungen wie bei part_link in Stufe 060.
             and (own.capacity <= max_capacity) is not true

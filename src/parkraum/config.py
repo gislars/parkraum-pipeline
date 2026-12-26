@@ -18,6 +18,8 @@ GENERAL_KEYS = (
     "min_driveway_radius_m",
     "area_reach_m",
     "point_reach_m",
+    "straight_min_cosine",
+    "opposite_min_cosine",
     "double_row_depth",
     "turning_circle_radius_m",
     "turning_loop_radius_m",

@@ -62,6 +62,7 @@ select distinct on (own.id, o.is_start)
     following.id as next_id,
     f.is_start as enters_at_start
 from way_end as o
+cross join param as p
 inner join way_end as f on o.geom = f.geom and o.way_id != f.way_id
 inner join kerb_line as own on o.way_id = own.way_id
 inner join kerb_line as following
@@ -69,7 +70,7 @@ inner join kerb_line as following
         f.way_id = following.way_id
         -- Treffen zwei Anfänge oder zwei Enden zusammen, tauschen links und rechts.
         and (own.side = following.side) = (o.is_start != f.is_start)
-where cos(o.inward - f.inward) < -0.7
+where cos(o.inward - f.inward) < -p.straight_min_cosine
 order by own.id, o.is_start, cos(o.inward - f.inward), following.id;
 
 create index on kerb_link (kerb_line_id);
@@ -133,7 +134,7 @@ cross join
             and cos(
                 st_azimuth(center.geom, st_closestpoint(k.geom, center.geom))
                 - st_azimuth(center.geom, st_closestpoint(own.geom, center.geom))
-            ) < -0.7
+            ) < -p.opposite_min_cosine
         order by st_distance(k.geom, center.geom), k.id
         limit 1
     ) as opposite

@@ -121,7 +121,9 @@ select
 from param as p
 cross join
     meta.strip_chain(
-        (select array_agg(i.way_id) from input_road as i), p.street_max_capacity
+        (select array_agg(i.way_id) from input_road as i),
+        p.street_max_capacity,
+        p.straight_min_cosine
     ) as c
 inner join osm.road as r on c.way_id = r.way_id
 where

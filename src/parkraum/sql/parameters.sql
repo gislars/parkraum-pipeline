@@ -6,6 +6,8 @@ create table param (
     min_driveway_radius_m double precision not null,
     area_reach_m double precision not null,
     point_reach_m double precision not null,
+    straight_min_cosine double precision not null,
+    opposite_min_cosine double precision not null,
     double_row_depth double precision not null,
     turning_circle_radius_m double precision not null,
     turning_loop_radius_m double precision not null,
