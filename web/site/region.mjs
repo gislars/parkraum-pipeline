@@ -1,7 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
   $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, boundsOf, coverage, coverageCell, details, element, fileLinks, getJson, items, loadRegions,
-  number, share, showTable,
+  number, share, showTable, swatch,
 } from './common.mjs'
 import { showHistory } from './history.mjs'
 
@@ -118,12 +118,6 @@ function showSummary(region) {
   $('lots').textContent = region.lot_capacity
     ? `Dazu kommen ${number(region.lot_capacity)} Stellplätze abseits der Straße, etwa auf Parkplätzen und in Garagen. ${share(region.lot_capacity_estimated, region.lot_capacity)} davon sind berechnet.`
     : ''
-}
-
-const swatch = (color) => {
-  const node = element('i')
-  node.style.background = color
-  return node
 }
 
 function row(area, derived) {

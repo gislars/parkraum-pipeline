@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, titled,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled,
 } from './common.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 
@@ -432,11 +432,11 @@ function showNumbers() {
         update()
         $('classes').querySelectorAll('input')[Object.keys(values).indexOf(key)].focus()
       })
-      const bar = element('i')
+      const bar = element('i', { className: 'bar' })
       bar.style.setProperty('--color', color)
       bar.style.setProperty('--share', all ? `${(100 * sums[key]) / all}%` : '0')
-      const row = element('label', {}, box, label, element('b', { textContent: sums ? number(sums[key]) : '' }), bar)
-      row.className = `${off ? 'off' : ''} ${sums ? '' : 'plain'}`
+      const value = element('b', { textContent: sums ? number(sums[key]) : '' })
+      const row = element('label', { className: off ? 'off' : '' }, box, swatch(color), label, value, ...(sums ? [bar] : []))
       if (all) row.title = `${number((100 * sums[key]) / all, 1)} %`
       return element('li', {}, row)
     }),
@@ -656,11 +656,6 @@ $('layers').append(
       for (const id of ids) map.setLayoutProperty(id, 'visibility', box.checked ? 'visible' : 'none')
       if (box.checked && from && map.getZoom() < from) map.easeTo({ zoom: from + 0.5 })
     })
-    const swatch = (background) => {
-      const node = element('i')
-      node.style.background = background
-      return node
-    }
     // Parkstreifen und freigehaltene Flächen haben mehrere Farben.
     const row = element('label', {}, box, ...(key === 'segment' || !color ? [] : [swatch(color)]), label)
     row.append(element('small', { textContent: `ab ZL ${from ?? MIN_ZOOM}`, title: 'Zoomstufe, ab der die Ebene erscheint' }))

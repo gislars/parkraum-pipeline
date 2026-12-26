@@ -35,6 +35,13 @@ export const element = (tag, properties = {}, ...children) => {
   return node
 }
 
+/** Farbfeld einer Legende */
+export const swatch = (color) => {
+  const node = element('i', { className: 'swatch' })
+  node.style.background = color
+  return node
+}
+
 /** Inhalt eines Popups: Überschrift und Tabelle, Zeilen ohne Wert entfallen. */
 export const details = (title, rows, ...more) =>
   element(

@@ -34,15 +34,14 @@ button { padding: 0; font: inherit; color: var(--link); background: none; border
 .drawing .maplibregl-canvas { cursor: crosshair !important; }
 .field { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .6rem; }
 #classes { margin-top: .6rem; }
-#classes label { display: grid; grid-template-columns: auto 1fr auto; gap: 0 .5rem; align-items: center; cursor: pointer; }
+#classes label { display: grid; grid-template-columns: auto auto 1fr auto; gap: 0 .4rem; align-items: center; cursor: pointer; }
 #classes b { font-weight: 400; font-variant-numeric: tabular-nums; }
-#classes i { grid-column: 2 / 4; height: 8px; border-radius: 0 4px 4px 0; background: var(--track); overflow: hidden; }
-#classes i::before { content: ""; display: block; height: 100%; width: var(--share); border-radius: 0 4px 4px 0; background: var(--color); }
-/* Ohne Zahlen nur ein Farbfeld, kein Balken */
-#classes .plain i { width: 1.6rem; border-radius: 0; }
-#classes .plain i::before { width: 100%; border-radius: 0; }
+#classes .bar { grid-column: 2 / 5; height: 8px; border-radius: 0 4px 4px 0; background: var(--track); overflow: hidden; }
+#classes .bar::before { content: ""; display: block; height: 100%; width: var(--share); border-radius: 0 4px 4px 0; background: var(--color); }
+/* Schmal, damit lange Namen neben der Zahl Platz haben */
+#classes .swatch { width: .8rem; }
 #classes .off { color: var(--muted); }
-#classes .off i::before { opacity: .3; }
+#classes .off .swatch, #classes .off .bar::before { opacity: .3; }
 .facts { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; margin: .8rem 0 0; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -50,7 +49,7 @@ button { padding: 0; font: inherit; color: var(--link); background: none; border
 .legend { padding-left: 1.7rem; font-size: .9rem; }
 .legend li { display: flex; gap: .5rem; align-items: center; padding: .05rem 0; }
 #layers label:not(:has(:checked)) + .legend { display: none; }
-#layers i { flex: none; width: 1.3rem; height: .8rem; border-radius: 2px; }
+.swatch { flex: none; width: 1.3rem; height: .8rem; border-radius: 2px; }
 #layers small { margin-left: auto; white-space: nowrap; color: var(--muted); }
 code { display: block; padding: .5rem .6rem; font: 12.5px/1.45 ui-monospace, monospace; background: var(--track); border-radius: 4px; overflow-wrap: anywhere; }
 #request { max-height: 8.5rem; overflow: auto; }
