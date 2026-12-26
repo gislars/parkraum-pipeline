@@ -146,7 +146,8 @@ inner join osm.parking_area as a
         and meta.cell_x(a.geom) = c.x
         and meta.cell_y(a.geom) = c.y;
 
--- Flächen an den Straßen, denn sie unterbrechen deren Parkstreifen.
+-- Flächen an den Straßen, denn sie unterbrechen deren Parkstreifen. Dazu Flächen neben einzelnen
+-- Stellplätzen, denn dort ist derselbe Platz gemeint (ADR 0016).
 insert into input_area
 select distinct on (a.osm_type, a.osm_id)
     meta.object_key(a.osm_type, a.osm_id) as area_key,
@@ -156,10 +157,15 @@ select distinct on (a.osm_type, a.osm_id)
     meta.cell_y(a.geom) as cell_y,
     false as is_output,
     a.geom
-from input_road as r
+from (
+    select geom from input_road
+    union all
+    select geom from input_area
+    where osm_type = 'N'
+) as i
 cross join param as p
 inner join osm.parking_area as a
-    on st_dwithin(a.geom, r.geom, meta.web_meters(p.context_m, r.geom))
+    on st_dwithin(a.geom, i.geom, meta.web_meters(p.context_m, i.geom))
 where
     not exists (
         select 1 from input_area as known

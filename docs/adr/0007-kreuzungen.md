@@ -10,6 +10,14 @@ dazwischen ein Rest stehen, und Fortsetzungen derselben Straße mussten über de
 Eine Kreuzung ist ein OSM-Knoten mit mindestens drei Armen. Freigehalten wird die Fläche jeder anderen
 Straße in der Nähe des Knotens, erweitert um 5 m. Zufahrten nutzen dasselbe Verfahren ohne Zuschlag.
 
+Ist die andere Straße kurz hinter dem Knoten in OSM geteilt, zählt das nächste Stück geradeaus mit. Sonst endet
+die Fläche an der Teilung und erreicht den Bordstein der querenden Straße nicht.
+
+Ebenso gilt der Abstand für den eigenen Parkstreifen hinter einer Teilung. Ist das Stück an der Kreuzung aber als
+Parkverbot erfasst, beginnt das Parken dort, wo es endet: Wer das einzeichnet, hat es schon genauer erfasst, wie bei
+Wendeplätzen ([ADR 0028](0028-radwege-und-wendeplaetze.md)). Ausgenommen sind Stücke, die noch auf der Fahrbahn der
+anderen Straße enden. Sie sind aus einem anderen Grund geteilt.
+
 ## Folgen
 Keine Reste in Einmündungen und keine Sonderfälle für geteilte Ways. An T-Kreuzungen bleibt die
 durchgehende Seite frei zum Parken. Straßen, die in OSM keinen gemeinsamen Knoten haben, gelten nicht
