@@ -51,14 +51,30 @@ analyze part;
 
 -- Wo ein Streifen hinter dem Ende des Ways gleich weitergeht (ADR 0013).
 create table part_link as
+with strip_side as not materialized (
+    select
+        id,
+        kerb_line_id,
+        orientation,
+        -- Nur Streifen mit gleichen Regeln zählen gemeinsam. Neue Regeln auch in meta.strip_chain
+        -- eintragen, das diese Ways lädt.
+        row(
+            position, fee, fee_conditional, access, access_conditional, zone, maxstay,
+            maxstay_conditional, restriction, restriction_conditional, disabled, management,
+            restrictions, restrictions_temporary, access_type, is_staggered
+        ) as rules
+    from strip
+    where area_key is null and capacity_tagged is null
+)
+
 select
     a.part_id,
     t.leaves_at_start,
     b.part_id as next_id,
     t.enters_at_start
 from kerb_through as t
-inner join strip as own on t.kerb_line_id = own.kerb_line_id and own.area_key is null
-inner join strip as following on t.next_id = following.kerb_line_id and following.area_key is null
+inner join strip_side as own on t.kerb_line_id = own.kerb_line_id
+inner join strip_side as following on t.next_id = following.kerb_line_id
 inner join part as a
     on
         own.id = a.strip_id
@@ -67,24 +83,7 @@ inner join part as b
     on
         following.id = b.strip_id
         and case when t.enters_at_start then b.reaches_start else b.reaches_end end
-where
-    -- Neue Bedingungen auch in meta.strip_chain eintragen, das diese Ways lädt.
-    own.capacity_tagged is null
-    and following.capacity_tagged is null
-    and own.orientation = following.orientation
-    and (
-        own.position, own.fee, own.fee_conditional, own.access, own.access_conditional,
-        own.zone, own.maxstay, own.maxstay_conditional, own.restriction,
-        own.restriction_conditional, own.disabled, own.management, own.restrictions,
-        own.restrictions_temporary, own.access_type, own.is_staggered
-    ) is not distinct from (
-        following.position, following.fee, following.fee_conditional, following.access,
-        following.access_conditional, following.zone, following.maxstay,
-        following.maxstay_conditional, following.restriction,
-        following.restriction_conditional, following.disabled, following.management,
-        following.restrictions, following.restrictions_temporary, following.access_type,
-        following.is_staggered
-    );
+where own.orientation = following.orientation and own.rules is not distinct from following.rules;
 
 create index on part_link (part_id);
 analyze part_link;

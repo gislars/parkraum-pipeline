@@ -11,129 +11,127 @@ create table cutout (
     geom geometry not null
 );
 
--- Bei Parkflächen ist der Abstand zur Kreuzung schon eingezeichnet. Sie werden nur
--- geteilt, wo eine Zufahrt oder Querung mitten hindurchführt. Die eigene Fortsetzung
--- hinter dem Ende des Ways ist keine kreuzende Straße.
-with meeting as (
-    select
-        s.id as strip_id,
-        s.geom as strip_geom,
-        s.area_key,
-        k.id as kerb_line_id,
-        k.way_id,
-        k.side,
-        k.geom as kerb_geom,
-        abs(k.offset_m) as kerb_m,
-        greatest(abs(k.offset_m), abs(beside.offset_m)) as strip_m,
-        j.id as junction_id,
-        j.geom as junction_geom,
-        own.road_geom,
-        case k.side when 'left' then own_road.has_track_left else own_road.has_track_right end
-            as has_cycle_track,
-        other.way_id as other_id,
-        other.is_service,
-        other.away,
-        other.geom,
-        other.cycle_track_geom,
-        other.road_geom as other_geom,
-        -- Hier läuft die eigene Straße über den Knoten hinweg weiter.
-        st_isclosed(own_road.geom) or not st_intersects(j.geom, st_boundary(own_road.geom))
-            as is_passing
-    from junction_arm as own
-    inner join junction as j on own.junction_id = j.id
-    inner join junction_arm as other
-        on own.junction_id = other.junction_id and own.way_id != other.way_id
-    inner join road as own_road on own.way_id = own_road.way_id
-    inner join kerb_line as k on own.way_id = k.way_id
-    -- Ist die eigene Straße kurz vor dem Knoten geteilt, gilt dasselbe für den Streifen dahinter.
-    inner join junction_member as jm on own.junction_id = jm.junction_id and own.way_id = jm.way_id
-    inner join kerb_line as beside
-        on jm.member_id = beside.way_id and (k.side = beside.side) = (not jm.is_reversed)
-    inner join strip_kerb as sk on beside.id = sk.kerb_line_id
-    inner join strip as s
-        on
-            sk.strip_id = s.id
-            and st_intersects(s.geom, coalesce(other.cycle_track_geom, other.geom))
-    left join kerb_line as before
-        on
-            jm.previous_id = before.way_id
-            and (k.side = before.side) = (not jm.is_previous_reversed)
-    -- Ein eingezeichnetes Parkverbot an der Kreuzung zeigt schon genauer, wo das Parken beginnt.
-    -- Endet es noch auf der Fahrbahn der anderen Straße, hat die Teilung einen anderen Grund.
-    where
-        before.status is distinct from 'no_parking'
-        or st_dwithin(jm.split_geom, other.road_geom, other.kerb_m)
-),
+-- Kreuzungen und Zufahrten: erst jeder Streifen mit jeder Straße, die er an einem Knoten trifft,
+-- dann streicht jede Ausnahme ihre Paare. Was übrig bleibt, wird ausgestanzt.
+create table strip_crossing as
+select
+    s.id as strip_id,
+    s.geom as strip_geom,
+    s.area_key,
+    k.id as kerb_line_id,
+    k.way_id,
+    k.side,
+    k.geom as kerb_geom,
+    abs(k.offset_m) as kerb_m,
+    greatest(abs(k.offset_m), abs(beside.offset_m)) as strip_m,
+    j.id as junction_id,
+    j.geom as junction_geom,
+    own.road_geom,
+    case k.side when 'left' then own_road.has_track_left else own_road.has_track_right end
+        as has_cycle_track,
+    other.way_id as other_id,
+    other.is_service,
+    other.away,
+    other.geom,
+    other.cycle_track_geom,
+    other.road_geom as other_geom,
+    -- Hier läuft die eigene Straße über den Knoten hinweg weiter.
+    st_isclosed(own_road.geom) or not st_intersects(j.geom, st_boundary(own_road.geom))
+        as is_passing
+from junction_arm as own
+inner join junction as j on own.junction_id = j.id
+inner join junction_arm as other
+    on own.junction_id = other.junction_id and own.way_id != other.way_id
+inner join road as own_road on own.way_id = own_road.way_id
+inner join kerb_line as k on own.way_id = k.way_id
+-- Ist die eigene Straße kurz vor dem Knoten geteilt, gilt dasselbe für den Streifen dahinter.
+inner join junction_member as jm on own.junction_id = jm.junction_id and own.way_id = jm.way_id
+inner join kerb_line as beside
+    on jm.member_id = beside.way_id and (k.side = beside.side) = (not jm.is_reversed)
+inner join strip_kerb as sk on beside.id = sk.kerb_line_id
+inner join strip as s
+    on
+        sk.strip_id = s.id
+        and st_intersects(s.geom, coalesce(other.cycle_track_geom, other.geom))
+left join kerb_line as before
+    on
+        jm.previous_id = before.way_id
+        and (k.side = before.side) = (not jm.is_previous_reversed)
+-- Ein eingezeichnetes Parkverbot an der Kreuzung zeigt schon genauer, wo das Parken beginnt.
+-- Endet es noch auf der Fahrbahn der anderen Straße, hat die Teilung einen anderen Grund.
+where
+    before.status is distinct from 'no_parking'
+    or st_dwithin(jm.split_geom, other.road_geom, other.kerb_m);
 
--- Dieselbe Bordsteinlinie im anschließenden Way.
-continued as (
-    select
-        t.kerb_line_id,
-        following.way_id,
-        case when t.leaves_at_start then st_startpoint(r.geom) else st_endpoint(r.geom) end
-            as geom
-    from kerb_through as t
-    inner join kerb_line as own on t.kerb_line_id = own.id
-    inner join road as r on own.way_id = r.way_id
-    inner join kerb_line as following on t.next_id = following.id
-),
+analyze strip_crossing;
 
-crossed as (
-    select m.*
-    from meeting as m
-    where
-        (m.area_key is null or (m.is_service and st_intersects(m.strip_geom, m.other_geom)))
-        and not exists (
-            select 1 from continued as c
-            where
-                c.kerb_line_id = m.kerb_line_id
-                and c.way_id = m.other_id
-                and c.geom = m.junction_geom
+-- Bei Parkflächen ist der Abstand zur Kreuzung schon eingezeichnet. Sie werden nur geteilt, wo eine
+-- Zufahrt mitten hindurchführt.
+delete from strip_crossing
+where area_key is not null and not (is_service and st_intersects(strip_geom, other_geom));
+
+-- Die eigene Fortsetzung hinter dem Ende des Ways ist keine kreuzende Straße.
+create table kerb_continued as
+select
+    t.kerb_line_id,
+    following.way_id,
+    case when t.leaves_at_start then st_startpoint(r.geom) else st_endpoint(r.geom) end as geom
+from kerb_through as t
+inner join kerb_line as own on t.kerb_line_id = own.id
+inner join road as r on own.way_id = r.way_id
+inner join kerb_line as following on t.next_id = following.id;
+
+analyze kerb_continued;
+
+delete from strip_crossing as sc
+using kerb_continued as c
+where
+    sc.kerb_line_id = c.kerb_line_id
+    and sc.other_id = c.way_id
+    and sc.junction_geom = c.geom;
+
+-- Teilt sich nur die Fahrbahn, kreuzt niemand.
+delete from strip_crossing as sc
+using carriageway_split as cs
+where
+    sc.junction_id = cs.junction_id
+    and sc.way_id = cs.way_id
+    and sc.other_id = cs.other_id;
+
+-- Endet die andere Straße hier und läuft die eigene weiter, bleibt die gegenüberliegende Seite
+-- unberührt: Sie ist dort um mehr als die halbe Fahrbahn weiter entfernt.
+delete from strip_crossing as sc
+using kerb_line as facing
+where
+    sc.away is not null
+    and (
+        sc.is_passing
+        or exists (
+            select 1 from kerb_continued as c
+            where c.kerb_line_id = sc.kerb_line_id and c.geom = sc.junction_geom
         )
-        and not exists (
-            select 1 from carriageway_split as cs
-            where
-                cs.junction_id = m.junction_id
-                and cs.way_id = m.way_id
-                and cs.other_id = m.other_id
-        )
-        -- Endet die andere Straße hier, bleibt die gegenüberliegende Seite unberührt: Sie ist
-        -- dort um mehr als die halbe Fahrbahn weiter entfernt.
-        and not (
-            m.away is not null
-            and (
-                m.is_passing
-                or exists (
-                    select 1 from continued as c
-                    where c.kerb_line_id = m.kerb_line_id and c.geom = m.junction_geom
-                )
-            )
-            and exists (
-                select 1 from kerb_line as facing
-                where
-                    facing.way_id = m.way_id
-                    and facing.side != m.side
-                    and st_distance(m.away, m.kerb_geom) - st_distance(m.away, facing.geom)
-                    > (m.kerb_m + abs(facing.offset_m)) / 2
-            )
-        )
-)
+    )
+    and sc.way_id = facing.way_id
+    and sc.side != facing.side
+    and st_distance(sc.away, sc.kerb_geom) - st_distance(sc.away, facing.geom)
+    > (sc.kerb_m + abs(facing.offset_m)) / 2;
 
 insert into cutout (strip_id, reason, geom)
 select
     strip_id,
     case when is_service then 'driveway' else 'junction' end,
     geom
-from crossed
-where st_intersects(strip_geom, geom)
-union all
+from strip_crossing
+where st_intersects(strip_geom, geom);
+
 -- Vor der Kreuzung gilt neben einem Radweg der größere Abstand: rechts in Zeichenrichtung
 -- der Straße, links entgegen. Geteilt wird, wo die andere Straße den Bordstein kreuzt.
+insert into cutout (strip_id, reason, geom)
 select
     c.strip_id,
     'junction',
     ahead.geom
-from crossed as c
+from strip_crossing as c
 cross join
     lateral (
         select

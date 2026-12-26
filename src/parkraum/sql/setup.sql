@@ -141,18 +141,35 @@ language plpgsql stable parallel safe
 as $$
 begin
     return query
-    with recursive member as (
+    with recursive parking as not materialized (
+        select
+            ps.way_id,
+            ps.side,
+            ps.orientation,
+            (ps.capacity <= max_capacity) is true as has_capacity,
+            -- Dieselben Regeln wie bei part_link in Stufe 060.
+            row(
+                ps.position, ps.fee, ps.fee_conditional, ps.access, ps.access_conditional,
+                ps.zone, ps.maxstay, ps.maxstay_conditional, ps.restriction,
+                ps.restriction_conditional, ps.disabled, ps.management, ps.restrictions,
+                ps.restrictions_temporary, ps.access_type, ps.is_staggered
+            ) as rules
+        from osm.parking_side as ps
+        where ps.status = 'parking'
+    ),
+
+    member as (
         select
             ps.way_id,
             ps.side
-        from osm.parking_side as ps
-        where ps.way_id = any(start_ids) and ps.status = 'parking'
+        from parking as ps
+        where ps.way_id = any(start_ids)
         union
         select
             following.way_id,
             following.side
         from member as m
-        inner join osm.parking_side as own on m.way_id = own.way_id and m.side = own.side
+        inner join parking as own on m.way_id = own.way_id and m.side = own.side
         inner join osm.road as r on m.way_id = r.way_id
         cross join lateral (
             values
@@ -165,7 +182,7 @@ begin
                 (true, st_startpoint(n.geom), st_pointn(n.geom, 2)),
                 (false, st_endpoint(n.geom), st_pointn(n.geom, -2))
         ) as f (is_start, geom, inner_geom)
-        inner join osm.parking_side as following
+        inner join parking as following
             on
                 n.way_id = following.way_id
                 and (own.side = following.side) = (o.is_start != f.is_start)
@@ -174,25 +191,10 @@ begin
             -- Etwas großzügiger als kerb_link, das in anderen Koordinaten misst.
             and cos(st_azimuth(o.geom, o.inner_geom) - st_azimuth(f.geom, f.inner_geom))
             < 0.01 - min_cosine
-            and following.status = 'parking'
-            -- Dieselben Bedingungen wie bei part_link in Stufe 060.
-            and (own.capacity <= max_capacity) is not true
-            and (following.capacity <= max_capacity) is not true
+            and not own.has_capacity
+            and not following.has_capacity
             and own.orientation = following.orientation
-            and (
-                own.position, own.fee, own.fee_conditional, own.access,
-                own.access_conditional, own.zone, own.maxstay, own.maxstay_conditional,
-                own.restriction, own.restriction_conditional, own.disabled, own.management,
-                own.restrictions, own.restrictions_temporary, own.access_type,
-                own.is_staggered
-            ) is not distinct from (
-                following.position, following.fee, following.fee_conditional,
-                following.access, following.access_conditional, following.zone,
-                following.maxstay, following.maxstay_conditional, following.restriction,
-                following.restriction_conditional, following.disabled, following.management,
-                following.restrictions, following.restrictions_temporary,
-                following.access_type, following.is_staggered
-            )
+            and own.rules is not distinct from following.rules
     )
 
     select distinct m.way_id
