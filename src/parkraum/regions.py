@@ -93,7 +93,7 @@ def _add(  # noqa: PLR0913, PLR0917 - kleine Hilfsfunktion für drei Quellen
             if added is None:
                 raise ParkraumError(empty)
             conn.execute(
-                "insert into meta.region_part"
+                "insert into meta.region_part (region, geom)"
                 " select name, st_subdivide(geom, 128) from meta.region where name = %s",
                 (name,),
             )

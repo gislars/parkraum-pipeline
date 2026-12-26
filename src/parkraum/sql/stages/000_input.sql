@@ -38,7 +38,7 @@ inner join osm.parking_lot as l
         and meta.cell_x(l.geom) = c.x
         and meta.cell_y(l.geom) = c.y;
 
-insert into input_lot
+insert into input_lot (osm_type, osm_id, cell_x, cell_y, is_output, is_in_street_area, geom)
 select distinct on (l.osm_type, l.osm_id)
     l.osm_type,
     l.osm_id,
@@ -93,7 +93,7 @@ where
         where ps.way_id = r.way_id and ps.status = 'parking'
     );
 
-insert into input_road
+insert into input_road (way_id, cell_x, cell_y, is_output, is_computed, geom)
 select distinct on (r.way_id)
     r.way_id,
     meta.cell_x(r.geom) as cell_x,
@@ -110,7 +110,7 @@ where
     )
 order by r.way_id;
 
-insert into input_road
+insert into input_road (way_id, cell_x, cell_y, is_output, is_computed, geom)
 select
     r.way_id,
     meta.cell_x(r.geom) as cell_x,
@@ -184,7 +184,7 @@ analyze input_surrounding;
 
 -- Flächen an den Straßen, denn sie unterbrechen deren Parkstreifen. Dazu Flächen neben einzelnen
 -- Stellplätzen, denn dort ist derselbe Platz gemeint (ADR 0016).
-insert into input_area
+insert into input_area (area_key, osm_type, osm_id, cell_x, cell_y, is_output, geom)
 select distinct on (a.osm_type, a.osm_id)
     meta.object_key(a.osm_type, a.osm_id) as area_key,
     a.osm_type,
@@ -388,7 +388,7 @@ where
 create index on input_origin using gist (geom);
 analyze input_origin;
 
-insert into input_road
+insert into input_road (way_id, cell_x, cell_y, is_output, is_computed, geom)
 with surrounding as (
     select
         st_expand(
@@ -433,7 +433,7 @@ order by r.way_id;
 
 -- Straßen, die mit den bisherigen eine Kreuzung bilden. `offset 0` gibt die Reihenfolge vor: von
 -- den bekannten Straßen über den Index. Sonst liest PostgreSQL hier den ganzen Bestand.
-insert into input_road
+insert into input_road (way_id, cell_x, cell_y, is_output, is_computed, geom)
 with neighbor as materialized (
     select n.way_id
     from input_road as i

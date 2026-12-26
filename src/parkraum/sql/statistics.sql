@@ -110,7 +110,7 @@ create table open_cell (x integer, y integer, geom geometry);
 -- Eine Anweisung, damit alle Zahlen vom selben Stand sind, auch wenn gleichzeitig Kacheln
 -- berechnet werden. Danach wird `core` nicht mehr gelesen.
 with moment_copy as (
-    insert into moment
+    insert into moment (calculated_at, osm_timestamp)
     select
         statement_timestamp(),
         (
@@ -121,7 +121,7 @@ with moment_copy as (
 ),
 
 kerb_copy as (
-    insert into kerb_point
+    insert into kerb_point (id, way_id, status, position, length_m, geom)
     select
         id,
         way_id,
@@ -134,7 +134,21 @@ kerb_copy as (
 ),
 
 segment_copy as (
-    insert into segment_point
+    insert into
+        segment_point (
+            id,
+            length_m,
+            capacity,
+            capacity_source,
+            access_type,
+            management,
+            parking_rule,
+            restrictions,
+            restrictions_temporary,
+            position,
+            orientation,
+            geom
+        )
     select
         id,
         length_m,
@@ -152,7 +166,7 @@ segment_copy as (
 ),
 
 lot_copy as (
-    insert into lot_point
+    insert into lot_point (id, capacity, access_type, capacity_source, geom)
     select
         id,
         capacity,
@@ -163,7 +177,7 @@ lot_copy as (
 ),
 
 cell_copy as (
-    insert into open_cell
+    insert into open_cell (x, y, geom)
     select
         x,
         y,
@@ -172,7 +186,7 @@ cell_copy as (
     where queued_at is not null or error is not null
 )
 
-insert into strip_space
+insert into strip_space (segment_id, total, geom)
 select
     segment_id,
     count(*),
@@ -189,7 +203,72 @@ analyze kerb_point, segment_point, strip_space, lot_point, open_cell;
 delete from core.statistics;
 
 -- Ein Objekt auf der Kante zweier Stücke käme doppelt vor, deshalb `distinct`.
-insert into core.statistics
+insert into
+    core.statistics (
+        id,
+        relation_id,
+        name,
+        admin_level,
+        regions,
+        area_km2,
+        kerb_km,
+        kerb_recorded_km,
+        coverage_percent,
+        parking_km,
+        parking_km_without_capacity,
+        capacity,
+        capacity_estimated,
+        capacity_public,
+        capacity_free,
+        capacity_paid,
+        capacity_mixed,
+        capacity_residents,
+        capacity_management_unknown,
+        capacity_restricted,
+        capacity_on_kerb,
+        capacity_position_lane,
+        capacity_position_street_side,
+        capacity_position_half_on_kerb,
+        capacity_position_on_kerb,
+        capacity_position_shoulder,
+        capacity_position_other,
+        capacity_orientation_parallel,
+        capacity_orientation_diagonal,
+        capacity_orientation_perpendicular,
+        capacity_orientation_unknown,
+        lot_capacity,
+        lot_capacity_public,
+        lot_capacity_estimated,
+        open_cells,
+        calculated_at,
+        is_comparable,
+        kerb_parking_km,
+        kerb_no_parking_km,
+        kerb_separate_km,
+        kerb_unknown_km,
+        capacity_disabled,
+        capacity_disabled_private,
+        capacity_loading,
+        capacity_charging,
+        capacity_car_sharing,
+        capacity_restricted_temporary,
+        capacity_loading_temporary,
+        capacity_area_m2,
+        osm_timestamp,
+        capacity_rule_free,
+        capacity_rule_paid,
+        capacity_rule_mixed,
+        capacity_rule_residents,
+        capacity_rule_reserved,
+        capacity_rule_unknown,
+        road_km,
+        road_lane_km,
+        road_street_side_km,
+        road_on_kerb_km,
+        road_half_on_kerb_km,
+        road_unknown_km,
+        geom
+    )
 with area_kerb as (
     select distinct
         p.area_id,

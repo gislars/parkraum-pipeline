@@ -10,9 +10,10 @@ from threading import Lock
 from time import perf_counter
 
 import psycopg
+from psycopg import sql
 
 from parkraum import tile_version
-from parkraum.config import Parameters
+from parkraum.config import GENERAL_KEYS, Parameters
 from parkraum.database import (
     LOCK_RESULT,
     SQL_DIR,
@@ -287,13 +288,21 @@ def _check(conn: Connection) -> None:
 def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> None:
     execute(conn, SQL_DIR / "parameters.sql")
     with conn.cursor() as cursor:
-        marks = ", ".join(["%s"] * (len(parameters.general) + 1))
-        cursor.execute(f"insert into param values ({marks})", (*parameters.general, srid))  # noqa: S608 - nur Platzhalter
+        # Mit Namen, damit die Reihenfolge in config.py und parameters.sql egal ist.
+        names = [*GENERAL_KEYS, "srid"]
+        cursor.execute(
+            sql.SQL("insert into param ({}) values ({})").format(
+                sql.SQL(", ").join(map(sql.Identifier, names)),
+                sql.SQL(", ").join([sql.Placeholder()] * len(names)),
+            ),
+            (*parameters.general, srid),
+        )
         cursor.executemany(
             "insert into param_road_width values (%s, %s)", parameters.road_widths.items()
         )
         cursor.executemany(
-            "insert into param_vehicle values (%s, %s, %s, %s)",
+            "insert into param_vehicle (orientation, spacing_m, footprint_m, angle_deg)"
+            " values (%s, %s, %s, %s)",
             [(name, *values) for name, values in parameters.vehicles.items()],
         )
         cursor.executemany(
@@ -348,6 +357,6 @@ def _finish_run(conn: Connection, result: Result, message: str | None) -> None:
     )
     with conn.cursor() as cursor:
         cursor.executemany(
-            "insert into meta.run_stage values (%s, %s, %s)",
+            "insert into meta.run_stage (run_id, stage, seconds) values (%s, %s, %s)",
             [(result.run_id, stage, seconds) for stage, seconds in result.stages.items()],
         )

@@ -222,7 +222,8 @@ def load(conn: Connection, source: Path) -> int:
                 for row in rows:
                     copy.write_row(row)
             conn.execute(
-                "insert into meta.history select * from loaded"
+                "insert into meta.history (place_id, day, none_km, old_km, new_km)"
+                " select place_id, day, none_km, old_km, new_km from loaded"
                 " on conflict (place_id, day) do update set none_km = excluded.none_km,"
                 " old_km = excluded.old_km, new_km = excluded.new_km"
             )

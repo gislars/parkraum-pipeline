@@ -37,7 +37,7 @@ cross join
 where s.state is not null;
 analyze road_side;
 
-insert into meta.history
+insert into meta.history (place_id, day, none_km, old_km, new_km)
 -- Eine Seite auf der Kante zweier Stücke käme doppelt vor, deshalb `distinct`.
 with place_side as materialized (
     select distinct

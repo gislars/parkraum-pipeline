@@ -21,7 +21,7 @@ analyze street_part;
 
 delete from core.street;
 
-insert into core.street
+insert into core.street (id, name, place_id, search_text, kerb_m, geom)
 select
     min(way.way_id) as id,
     way.name,

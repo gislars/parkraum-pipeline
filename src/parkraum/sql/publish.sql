@@ -15,7 +15,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'kerb_line',
     id,
@@ -30,7 +30,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'segment',
     id,
@@ -45,7 +45,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'space',
     id,
@@ -60,7 +60,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'cutout',
     strip_id,
@@ -75,7 +75,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_area',
     id,
@@ -90,7 +90,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_lot',
     id,
@@ -105,7 +105,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_entrance',
     id,
@@ -123,7 +123,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'kerb_line',
     id,
@@ -138,7 +138,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'segment',
     id,
@@ -153,7 +153,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'space',
     id,
@@ -168,7 +168,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_area',
     id,
@@ -183,7 +183,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_lot',
     id,
@@ -198,7 +198,7 @@ with gone as (
     returning t.*
 )
 
-insert into old_row
+insert into old_row (source, id, hash, area_id, geom)
 select
     'parking_entrance',
     id,
