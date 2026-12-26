@@ -1,32 +1,32 @@
 {
   "Segmente, Meter, Stellplätze je Ausrichtung und Quelle": {
-    "Fläche, diagonal, estimated": [35, 1340, 406],
+    "Fläche, diagonal, estimated": [35, 1341, 406],
     "Fläche, diagonal, tag": [36, 785, 247],
-    "Fläche, parallel, estimated": [158, 5520, 1008],
+    "Fläche, parallel, estimated": [159, 5522, 1008],
     "Fläche, parallel, tag": [180, 1747, 290],
     "Fläche, perpendicular, estimated": [192, 3931, 1538],
-    "Fläche, perpendicular, tag": [235, 3703, 1405],
+    "Fläche, perpendicular, tag": [235, 3702, 1405],
     "Punkt, parallel, estimated": [4, 31, 6],
     "Punkt, parallel, tag": [21, 134, 22],
     "Straße, diagonal, estimated": [191, 8927, 2745],
     "Straße, diagonal, tag": [2, 37, 11],
-    "Straße, parallel, estimated": [2887, 92751, 16953],
+    "Straße, parallel, estimated": [2885, 92752, 16948],
     "Straße, parallel, tag": [7, 69, 10],
-    "Straße, perpendicular, estimated": [129, 4029, 1587],
-    "Straße, perpendicular, tag": [22, 426, 126]
+    "Straße, perpendicular, estimated": [128, 4003, 1577],
+    "Straße, perpendicular, tag": [22, 428, 126]
   },
   "Bordsteine, Meter je Status": {
-    "no_parking": [1726, 57357],
+    "no_parking": [1726, 57345],
     "not_expected": [4, 632],
-    "parking": [1615, 131784],
-    "separate": [279, 26965],
+    "parking": [1615, 131774],
+    "separate": [279, 26964],
     "unknown": [55, 2548]
   },
   "Ausstanzungen je Grund": {
     "crossing": [1448],
     "driveway": [1474],
-    "junction": [1181],
-    "obstacle": [817],
+    "junction": [1180],
+    "obstacle": [825],
     "parking_area": [136],
     "stop": [54],
     "turning": [14]
@@ -38,15 +38,15 @@
     "orientation_assumed": [5]
   },
   "Stellplätze je Bewirtschaftung": {
-    "free": [21990],
-    "mixed": [3979],
+    "free": [21973],
+    "mixed": [3981],
     "paid": [4],
     "unknown": [381]
   },
   "Stellplätze je Zugang": {
     "other": [21],
     "private": [63],
-    "public": [26270]
+    "public": [26255]
   },
   "Stellplätze je Einschränkung": {
     "dauerhaft, access_restriction": [63],
@@ -88,6 +88,6 @@
     "underground": [151]
   },
   "Summe": {
-    "Segmente, Meter, Stellplätze": [4099, 123431, 26354]
+    "Segmente, Meter, Stellplätze": [4097, 123409, 26339]
   }
 }

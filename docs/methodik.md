@@ -82,8 +82,8 @@ eingetragen, gilt ein typischer Wert:
 | Grundstückszufahrt | 2,5 m |
 
 Die Linie gilt als Mitte der freien Fahrgasse. Wird nur auf einer Seite auf der Fahrbahn geparkt, liegt der Bordstein
-dort also weiter von der Linie entfernt. Eigens eingezeichnete Parkflächen auf der Fahrbahn zählen
-dabei mit. Im Test mit 2.005 Straßenseiten in Nord-Neukölln lag der berechnete Bordstein im Mittel (Median) 0,26 m
+dort also weiter von der Linie entfernt. Beim Längsparken gilt das nur in Einbahnstraßen
+mit eingetragener Breite. Eigens eingezeichnete Parkflächen auf der Fahrbahn zählen dabei mit. Im Test mit 2.005 Straßenseiten in Nord-Neukölln lag der berechnete Bordstein im Mittel (Median) 0,26 m
 neben dem kartierten.
 
 Teilt sich eine Straße in zwei Richtungsfahrbahnen, knickt die Linie zur Seite. Der äußere Bordstein läuft dort

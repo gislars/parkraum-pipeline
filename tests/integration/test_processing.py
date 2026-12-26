@@ -41,7 +41,8 @@ def test_straight_street(osm, run):
     ],
 )
 def test_kerb_position(osm, run, tags, left, right):
-    osm.way((0, 0), (100, 0), width="10", **{f"parking:{k}": v for k, v in tags.items()})
+    parking = {f"parking:{k}": v for k, v in tags.items()}
+    osm.way((0, 0), (100, 0), width="10", oneway="yes", **parking)
     rows = run()(
         "select k.side, st_y(st_centroid(st_transform(k.geom, 25833)))"
         " - st_y(st_centroid(st_transform(r.geom, 25833)))"
@@ -51,6 +52,25 @@ def test_kerb_position(osm, run, tags, left, right):
         ("left", pytest.approx(left, abs=0.05)),
         ("right", pytest.approx(-right, abs=0.05)),
     ]
+
+
+@pytest.mark.parametrize(
+    ("tags", "offsets"),
+    [
+        ({"parking__right": "lane"}, (5.5, -5.5)),
+        ({"parking__right": "half_on_kerb"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "width": "11"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "oneway": "yes"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "width": "11", "oneway": "yes"}, (4.5, -6.5)),
+        ({"parking__right": "lane", "parking__right__orientation": "perpendicular"}, (3, -8)),
+        ({"parking__both": "lane", "parking__right__orientation": "perpendicular"}, (4, -7)),
+    ],
+)
+def test_kerb_is_not_shifted_by_parallel_parking_on_one_side(osm, run, tags, offsets):
+    """Regina-Jonas-Straße in Berlin: Sonst springt der Bordstein, wo das Parken wechselt."""
+    osm.way((0, 0), (100, 0), **{"parking__right__orientation": "parallel", **tags})
+    rows = run()("select offset_m from core.kerb_line order by side")
+    assert rows == [(offset,) for offset in offsets]
 
 
 def test_kerb_stays_on_its_side_of_narrow_streets(osm, run):
@@ -106,7 +126,7 @@ def test_construction_without_road_class_is_ignored(osm, run, construction):
 def test_junction_clearance_follows_the_kerb(osm, run):
     """Bei einseitigem Parken liegt auch die Einmündung nicht mittig zur OSM-Linie."""
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
-    osm.way((100, 0), (100, -80), width="10", parking__left="lane")
+    osm.way((100, 0), (100, -80), width="10", oneway="yes", parking__left="lane")
     # nach Süden gezeichnet: links ist Osten, dort 6 m + 5 m, im Westen 4 m + 5 m
     assert lengths(run()(SEGMENTS), "right") == [
         pytest.approx(89, abs=0.3),
