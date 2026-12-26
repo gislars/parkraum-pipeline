@@ -32,8 +32,8 @@ Noch gibt es keine veröffentlichte Version. Die erste wird 0.1.0.
 - **Statistik** je Region und Verwaltungsgebiet in `api.statistics`, auch als Excel und CSV. `is_comparable` nennt
   Gebiete, die für Vergleiche gut genug erfasst sind ([ADR 0020](docs/adr/0020-statistik.md)).
 - **Website** mit `make serve`: Startseite, Regionen mit Statistik, Karte, Vektorkacheln, API und Downloads. Die Karte
-  zählt je Gebiet, Ausschnitt oder gezeichneter Fläche, filtert und findet Straßen
-  ([ADR 0021](docs/adr/0021-webserver.md)).
+  zählt je Gebiet, Ausschnitt oder gezeichneter Fläche, filtert und findet Straßen. Als Hintergrund gibt es auch
+  Luftbilder, passend zur Region ([ADR 0021](docs/adr/0021-webserver.md)).
 - **Regionen**, die jederzeit dazukommen können ([ADR 0010](docs/adr/0010-regionen.md)).
 - **Aktualisierung** einmal am Tag mit `make follow`: OSM-Änderungen von Geofabrik, Karte, Statistik und Downloads
   ([ADR 0024](docs/adr/0024-taegliche-aenderungen.md)).
