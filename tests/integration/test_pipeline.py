@@ -79,6 +79,25 @@ def test_import_waits_for_running_calculation(conn, run, osm, command, street):
     assert "Gerade wird gerechnet" in command("import", street)[1]
 
 
+def test_queries_do_not_wait_for_a_running_calculation(one_street, command, monkeypatch):
+    monkeypatch.setenv("PGOPTIONS", "-c lock_timeout=1s")
+    with one_street.transaction():
+        # Diese Sperren hält ein Stapel, während er rechnet und veröffentlicht.
+        one_street.execute("lock table meta.cell, meta.run in row exclusive mode")
+        assert "38 Stellplätze" in command("status")[1]
+        assert "Region test" in command("region", "list")[1]
+
+
+def test_queries_leave_an_empty_database_untouched(conn, command):
+    assert "Noch kein Lauf" in command("status")[1]
+    assert "Noch keine Region" in command("region", "list")[1]
+    assert conn.execute("select to_regnamespace('meta')").fetchone() == (None,)
+
+    assert command("prepare")[0] == 0
+    assert conn.execute("select count(*) from api.segment").fetchone() == (0,)
+    assert "Noch kein Lauf" in command("status")[1]
+
+
 def test_changed_rules_and_tables_trigger_recalculation(one_street, command):
     count = "select count(*) from api.segment"
     assert "Nichts zu tun" in command("process")[1]

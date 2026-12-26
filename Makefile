@@ -86,7 +86,7 @@ downloads: up ## Alle Regionen für den Webserver nach output/downloads schreibe
 	$(PIPELINE) downloads $(ARGS)
 
 serve: reader up ## Karte, Kacheln, API und Downloads auf http://localhost:8080
-	@$(PIPELINE) status > /dev/null # trägt das Passwort der Leserolle in die Datenbank ein
+	@$(PIPELINE) prepare # trägt das Passwort der Leserolle in die Datenbank ein
 	docker compose --profile web up -d --build --wait
 
 unserve: ## Webserver, Kacheln und API beenden

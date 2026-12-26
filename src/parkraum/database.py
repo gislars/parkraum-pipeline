@@ -32,8 +32,19 @@ def connect() -> Connection:
         ) from error
 
 
+def is_set_up(conn: Connection) -> bool:
+    """Ob es Steuerung und Ergebnistabellen gibt. Für Abfragen, sie legen nichts an."""
+    row = conn.execute(
+        "select to_regclass('meta.region') is not null and to_regclass('core.segment') is not null"
+    ).fetchone()
+    return row == (True,)
+
+
 def setup(conn: Connection, *, renew_result: bool = False) -> bool:
     """Legt Steuerung und Ergebnistabellen an, falls sie fehlen.
+
+    Sperrt dabei Tabellen, auch wenn es sie schon gibt, und wartet auf laufende Berechnungen.
+    Reine Abfragen nehmen deshalb `is_set_up`.
 
     Haben sich die Ergebnistabellen geändert, werden sie nur mit `renew_result`
     geleert und neu angelegt, damit das nicht bei einer Abfrage passiert. Meldet, ob das
