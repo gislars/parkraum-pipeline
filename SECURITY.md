@@ -33,4 +33,5 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
 - Für die Messwerte lesen `node` das Dateisystem und `monitor` das Verzeichnis `/sys` des Servers, beide nur lesend
   und ohne Root. Den Docker-Socket bekommt kein Container.
 - Die Kartenansicht der API lädt OpenLayers von openlayers.org, die Karten laden den Hintergrund von basemap.de.
-  Beide Anbieter sehen dadurch die IP-Adressen der Besucher.
+  Auf der großen Karte lassen sich OpenStreetMap, openstreetmap.de, OpenFreeMap und Luftbilder der Länder wählen, sie
+  laden erst dann. Alle Anbieter sehen dadurch die IP-Adressen der Besucher.

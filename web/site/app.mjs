@@ -1,7 +1,8 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled,
 } from './common.mjs'
+import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 
 // `other` sammelt alle Werte, die hier nicht einzeln stehen, auch fehlende.
@@ -43,7 +44,7 @@ const THEMES = {
   },
 }
 const LAYERS = {
-  segment: { label: 'Parkstreifen', color: '#0b5cad', ids: ['segment'], on: true },
+  segment: { label: 'Parkstreifen', color: '#0b5cad', ids: ['segment_edge', 'segment'], on: true },
   space: { label: 'Einzelne Stellplätze', color: '#1c2530', ids: ['space'], from: 17 },
   parking_area: { label: 'Parkflächen an der Straße', color: '#8fb8e0', ids: ['parking_area'] },
   parking_lot: {
@@ -116,10 +117,10 @@ const map = new maplibregl.Map({
   center: [13.43, 52.483],
   zoom: 15,
   maxZoom: 20,
+  transformRequest: (url) => ({ url: lightAerial(url) }),
   style: {
     version: 8,
     sources: {
-      background,
       segment: source('segment'),
       space: source('space', 16),
       parking_area: source('parking_area'),
@@ -133,7 +134,6 @@ const map = new maplibregl.Map({
       area: { type: 'geojson', data: NOTHING },
     },
     layers: [
-      { id: 'background', type: 'raster', source: 'background' },
       // In der Übersicht statt der Parkstreifen: Gebiete zum Anklicken.
       {
         id: 'districts',
@@ -189,6 +189,8 @@ const map = new maplibregl.Map({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#7fe3f0', 'line-opacity': 0.8, 'line-width': width(2.6) },
       },
+      // Heller Rand, damit sich die Streifen vom Luftbild abheben, siehe showBackground()
+      layer('segment_edge', 'line', 'segment', { 'line-color': '#fff', 'line-width': width(1.5), 'line-opacity': 0 }),
       layer('segment', 'line', 'segment', { 'line-color': NONE, 'line-width': width(1) }),
       layer('space', 'circle', 'space', {
         'circle-color': LAYERS.space.color,
@@ -246,6 +248,8 @@ map.addControl(new maplibregl.GeolocateControl({
 map.addControl(new maplibregl.FullscreenControl())
 // Unten würde ihn auf dem Handy die Quellenangabe verdecken.
 map.addControl(new maplibregl.ScaleControl(), 'top-left')
+let chosenBackground = address.get('hintergrund') in BACKGROUNDS ? address.get('hintergrund') : DEFAULT
+map.addControl(new BackgroundControl({ value: chosenBackground, before: 'districts', changed: showBackground }), 'top-left')
 const loaded = new Promise((resolve) => map.once('style.load', resolve))
 
 // ---- Auswahl: Aufteilung, abgewählte Klassen, Gebiet
@@ -281,12 +285,22 @@ function writeAddress() {
     thema: theme === 'parking_rule' ? undefined : theme,
     ohne: without.length ? without.join(',') : undefined,
     ebenen: layers.join() === 'segment' ? undefined : layers.join(','),
+    hintergrund: chosenBackground === DEFAULT ? undefined : chosenBackground,
   }
   const query = Object.entries(parts)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => `${key}=${encodeURIComponent(value).replaceAll('%2F', '/').replaceAll('%2C', ',').replaceAll('%3B', ';')}`)
     .join('&')
   history.replaceState(history.state, '', `${location.pathname}${query && `?${query}`}${location.hash}`)
+}
+
+/** Auf dem Luftbild brauchen Streifen einen Rand und dunkle Linien eine helle Farbe. */
+function showBackground(value) {
+  chosenBackground = value
+  const aerial = value === 'luftbild'
+  map.setPaintProperty('segment_edge', 'line-opacity', aerial ? 0.9 : 0)
+  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', aerial ? '#fff' : '#1c2530')
+  writeAddress()
 }
 
 const known = (key) => Object.keys(THEMES[key].values).filter((value) => value !== 'other')
@@ -546,7 +560,7 @@ function update() {
     const { values } = THEMES[theme]
     const stops = known(theme).flatMap((value) => [value, values[value][1]])
     map.setPaintProperty('segment', 'line-color', ['match', ['coalesce', ['get', theme], ''], ...stops, NONE])
-    map.setFilter('segment', mapFilter())
+    for (const id of LAYERS.segment.ids) map.setFilter(id, mapFilter())
   })
   showNumbers()
   showRequest()

@@ -45,7 +45,7 @@ Die Statistik je Region und Verwaltungsgebiet gibt es dort auch als Tabelle (`st
 | `/` | Startseite: worum es geht, wie gerechnet wird, Wege zu Regionen, Karte und Daten |
 | `/regionen.html` | Alle Regionen auf einer Karte und als Tabelle |
 | `/region.html?name=berlin` | Statistik einer Region mit Bezirken und Stadtteilen, Downloads |
-| `/karte.html` | Karte mit Suche und Filtern, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf |
+| `/karte.html` | Karte mit Suche, Filtern und Luftbild, Stellplätze im Ausschnitt oder je Gebiet, passender API-Aufruf |
 | `/api/` | API nach OGC API Features mit Dokumentation (`/api/api.html`) und Kartenansicht |
 | `/tiles/` | Vektorkacheln mit Vorschau, zum Beispiel `/tiles/api.segment/{z}/{x}/{y}.pbf` |
 | `/export/` | Dateien je Region, geschrieben von `make downloads` |

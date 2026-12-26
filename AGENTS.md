@@ -13,6 +13,7 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `src/parkraum/sql/core.sql`: Ergebnistabellen, öffentliche Views `api`, alte Schnittstelle `processing`.
   Deren Namen, Spalten und Typen lesen fremde Anwendungen: nie ändern (ADR 0021).
 - `web/`: Webserver, Startseite und Einstellungen für Kacheln und API. Limits je Besucher: `limits.conf` (ADR 0030).
+- `web/site/background.mjs`: Hintergründe der Karte und Luftbild je Region. Neue Region dort bei ihrem Land ergänzen.
 - `web/tileserv/`, `web/featureserv/`: Kacheldienst und API, selbst gebaut aus fremden Quellen (ADR 0031).
 - `proxy/`: Vorlagen für nginx und fail2ban auf dem Server, davon startet nichts in Docker.
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
