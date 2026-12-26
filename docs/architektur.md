@@ -133,6 +133,9 @@ Ergebnis dieser Kacheln. Bei einem Fehler wird der Stapel halbiert, bis die fehl
 `parkraum status` nennt gescheiterte Kacheln, die Meldung steht in `meta.cell.error`. Sie werden erneut
 berechnet, sobald sich dort etwas ändert, oder mit `parkraum process --retry`.
 
+Eine Störung der Datenbank, etwa eine volle Platte oder eine abgebrochene Abfrage, gilt nicht als Fehler der
+Kachel: Tritt sie auch bei einer einzelnen Kachel auf, bricht der Lauf ab.
+
 Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
 einen Import während einer Berechnung.
 

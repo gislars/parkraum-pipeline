@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from threading import Lock
 from time import perf_counter
@@ -36,6 +37,10 @@ FOLLOW = "follow.sql"
 # Verlauf der Erfassung, ohne Einfluss auf das Ergebnis
 HISTORY = ("history.sql", "history_present.sql", "history_table.sql", "history_thin.sql")
 
+# Speicher oder Platte voll, Eingriff von außen, Fehler im Dateisystem (Klassen von SQLSTATE):
+# Daran ist keine Kachel schuld.
+TEMPORARY = ("53", "57", "58")
+
 Cells = list[tuple[int, int]]
 Tile = tuple[int, int, int]  # Zoom, x, y
 
@@ -54,7 +59,6 @@ class Result:
         """Zählt ein Teilergebnis hinzu."""
         self.cells += other.cells
         self.failures.update(other.failures)
-        self.tiles |= other.tiles
         for stage, seconds in other.stages.items():
             self.add_time(stage, seconds)
 
@@ -112,7 +116,9 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
         try:
             _run_jobs(parameters, jobs, result, report)
         except Exception as error:
-            _finish_run(conn, result, str(error))
+            # Bei voller Platte scheitert auch das, der eigentliche Fehler ist wichtiger.
+            with suppress(psycopg.Error):
+                _finish_run(conn, result, str(error))
             raise
         _finish_run(conn, result, "\n".join(result.failures.values()) or None)
         execute(conn, SQL_DIR / STAMP)
@@ -156,8 +162,6 @@ def _run_jobs(
             while cells := _next_cells(conn):
                 done = _process_cells(conn, parameters, cells)
                 with guard:
-                    tile_version.mark(done.tiles)
-                    done.tiles.clear()
                     result.add(done)
                     report(result)
 
@@ -198,6 +202,10 @@ def _process_cells(conn: Connection, parameters: Parameters, cells: Cells) -> Re
         if conn.closed:
             raise ParkraumError(f"Verbindung zur Datenbank verloren: {error}") from error
         if len(cells) == 1:
+            if _is_temporary(error):
+                raise ParkraumError(
+                    f"Störung der Datenbank, die offenen Kacheln warten weiter: {error}"
+                ) from error
             return _give_up(conn, cells[0], str(error))
         # Den Stapel halbieren, bis die fehlerhafte Kachel allein ist.
         middle = len(cells) // 2
@@ -205,8 +213,16 @@ def _process_cells(conn: Connection, parameters: Parameters, cells: Cells) -> Re
         for part in (cells[:middle], cells[middle:]):
             combined.add(_process_cells(conn, parameters, part))
         return combined
+    # Sofort, denn scheitert der Rest des Stapels, ist dieser Teil trotzdem veröffentlicht.
+    tile_version.mark(result.tiles)
     conn.execute("discard temp")
     return result
+
+
+def _is_temporary(error: Exception) -> bool:
+    """Ob die Datenbank gestört war. Fehler einer Stufe stecken in einem ParkraumError."""
+    cause = error if isinstance(error, psycopg.Error) else error.__cause__
+    return isinstance(cause, psycopg.Error) and (cause.sqlstate or "").startswith(TEMPORARY)
 
 
 def _claim(conn: Connection, cells: Cells) -> int | None:
