@@ -44,13 +44,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &environment
       PGHOST: db
       PGUSER: parkraum
       PGDATABASE: parkraum
       PGPASSWORD: ${DB_PASSWORD}
-      # Damit setzt die Pipeline das Passwort der Leserolle
+      # Damit setzt die Pipeline die Passwörter der Rollen für Kartendienste und Prüfdienst
       READER_PASSWORD: ${READER_PASSWORD:-}
+      MONITOR_PASSWORD: ${MONITOR_PASSWORD:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       # Neue Ergebnisse machen damit die gespeicherten Kacheln des Webservers ungültig
       TILE_VERSION_DIR: /app/output/downloads
@@ -90,6 +91,13 @@ services:
     restart: unless-stopped
     init: true
     mem_limit: 256m
+    # Eigene Rolle nur mit Leserechten, andere Passwörter bekommt der Dienst nicht.
+    environment:
+      <<: *environment
+      PGUSER: parkraum_monitor
+      PGPASSWORD: ${MONITOR_PASSWORD:-}
+      READER_PASSWORD: ""
+      MONITOR_PASSWORD: ""
     volumes:
       - ./output:/app/output:ro
       # Verbrauch der Container und Netzwerk des Servers, ohne Zugriff auf Docker

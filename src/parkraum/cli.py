@@ -226,7 +226,7 @@ def history_load(
 
 @app.command()
 def prepare() -> None:
-    """Tabellen und Anmeldung für den Webserver anlegen, ohne zu rechnen."""
+    """Tabellen und Leserollen für Webserver und Prüfdienst anlegen, ohne zu rechnen."""
     with connect() as conn:
         setup(conn)
 

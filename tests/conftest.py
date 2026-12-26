@@ -18,9 +18,11 @@ def pytest_configure(config):
     else:
         # Rollen gelten für den ganzen Server, die Prozesse kämen sich beim Anlegen in die Quere.
         with connect() as connection:
-            role = "select 1 from pg_roles where rolname = 'parkraum_reader'"
-            if connection.execute(role).fetchone() is None:
+            known = {name for (name,) in connection.execute("select rolname from pg_roles")}
+            if "parkraum_reader" not in known:
                 connection.execute("create role parkraum_reader nologin")
+            if "parkraum_monitor" not in known:
+                connection.execute("create role parkraum_monitor nologin in role pg_read_all_stats")
 
 
 def pytest_collection_modifyitems(items):

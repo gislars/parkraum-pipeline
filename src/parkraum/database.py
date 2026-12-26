@@ -26,6 +26,9 @@ RENEW_LOCK_TIMEOUT = "2s"
 RENEW_PAUSE_SECONDS = 3
 RENEW_ATTEMPTS = 20
 
+# Rollen für Kartendienste und Prüfdienst, die Passwörter kommen aus compose.yaml.
+LOGINS = {"parkraum_reader": "READER_PASSWORD", "parkraum_monitor": "MONITOR_PASSWORD"}
+
 Connection = psycopg.Connection[tuple[Any, ...]]
 
 
@@ -76,9 +79,14 @@ def _setup(conn: Connection, *, renew_result: bool) -> bool:
         execute(conn, SQL_DIR / "setup.sql")
         execute(conn, SQL_DIR / "follow.sql")
         execute(conn, SQL_DIR / "history_table.sql")
-        if password := os.environ.get("READER_PASSWORD"):
-            # Anmeldung für Kartendienste, siehe compose.yaml.
-            conn.execute(sql.SQL("alter role parkraum_reader login password {}").format(password))
+        execute(conn, SQL_DIR / "monitor_role.sql")
+        for role, variable in LOGINS.items():
+            if password := os.environ.get(variable):
+                conn.execute(
+                    sql.SQL("alter role {} login password {}").format(
+                        sql.Identifier(role), password
+                    )
+                )
         missing = conn.execute("select to_regclass('core.segment')").fetchone() == (None,)
         if (missing or renew_result) and (
             setting_changed(conn, "core", _core_version()) or missing
