@@ -38,8 +38,9 @@ nämlich zu der, in der ihr erster Punkt liegt. Ragt eine Straße in die Region,
 Kachel außerhalb der Grenze berechnet.
 
 Nachbarn beeinflussen sich, zum Beispiel an Kreuzungen. Beim Rechnen kommen darum anliegende Objekte dazu,
-und bei einer Änderung wird alles im Umkreis von `context_m` neu berechnet. Der Wert in
-`parameters.toml` muss größer sein als alle anderen Reichweiten dort.
+bei Parkstreifen alle Straßen im Umkreis von `context_m`, denn Kreuzungen wirken auch über kurze, geteilte
+Ways hinweg. Bei einer Änderung wird alles in diesem Umkreis neu berechnet. Der Wert in `parameters.toml` muss
+größer sein als alle anderen Reichweiten dort.
 
 Weiter wirken nur gleiche Parkstreifen über mehrere Ways, denn sie werden gemeinsam gezählt. Alle Ways eines
 solchen Streifens kommen beim Rechnen dazu und werden bei einer Änderung zusammen neu berechnet, siehe

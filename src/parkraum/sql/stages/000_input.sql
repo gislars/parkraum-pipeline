@@ -387,6 +387,32 @@ where
     )
 order by r.way_id;
 
+-- Kreuzungen wirken über kurze, geteilte Ways hinweg: vom Parkstreifen bis zum Knoten und von dort
+-- in die andere Straße (042_junction.sql). Die Nachbarn der Straße allein genügen dafür nicht.
+insert into input_road
+select distinct on (r.way_id)
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from input_road as i
+cross join param as p
+inner join osm.road as r
+    on st_dwithin(r.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+where
+    i.is_computed
+    and exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = i.way_id and ps.status = 'parking'
+    )
+    and not exists (
+        select 1 from input_road as known
+        where known.way_id = r.way_id
+    )
+order by r.way_id;
+
 -- Straßen, die mit den bisherigen eine Kreuzung bilden. `offset 0` gibt die Reihenfolge vor: von
 -- den bekannten Straßen über den Index. Sonst liest PostgreSQL hier den ganzen Bestand.
 insert into input_road
