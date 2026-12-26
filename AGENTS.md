@@ -47,6 +47,10 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `make unit`: Sekunden, ohne Docker
 - `make test`: alle Tests gegen eine Wegwerf-Datenbank
 - `make check`: alle Prüfungen; muss vor jedem Commit grün sein
+- Ändert sich nur Doku, genügen vor dem Commit statt `make check`:
+  - `make unit`: Links, Befehle, Namen und Stufen in der Doku passen zum Code
+  - `make test ARGS="-k test_data_model"`: `docs/datenmodell.md` nennt alle Views und Spalten in `api`
+  - `make readme`, nur wenn sich das README ändert: Schritte unter „Loslegen“ funktionieren
 - `make bench`: Rechenzeit je Stufe, nach Änderungen am SQL
 - `make reference`: Sollwerte neu schreiben. Nur wenn die Änderung der Ergebnisse gewollt ist, nie um einen
   Test grün zu bekommen
