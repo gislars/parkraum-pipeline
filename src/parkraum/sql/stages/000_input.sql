@@ -146,6 +146,36 @@ inner join osm.parking_area as a
         and meta.cell_x(a.geom) = c.x
         and meta.cell_y(a.geom) = c.y;
 
+create index on input_area using gist (geom);
+analyze input_area;
+
+-- Suchgebiet je Kachel: alles, was höchstens `context_m` entfernt sein kann. Erst darin suchen und
+-- dann genau prüfen, denn von jeder Straße aus gesucht fände sich jedes Objekt dutzendfach.
+-- Der Abstand gilt am Ort der Straße. Den Index nutzt nur ein Umkreis am Ort des Objekts, deshalb
+-- dort zuerst mit einem Zehntel Zugabe: Auf so kurzer Strecke ändert sich der Maßstab kaum.
+create table input_surrounding as
+select
+    st_expand(
+        st_setsrid(st_extent(i.geom), 3857), max(meta.web_meters(p.context_m, i.geom))
+    ) as geom
+from (
+    select
+        cell_x,
+        cell_y,
+        geom
+    from input_road
+    union all
+    select
+        cell_x,
+        cell_y,
+        geom
+    from input_area
+) as i
+cross join param as p
+group by i.cell_x, i.cell_y;
+
+analyze input_surrounding;
+
 -- Flächen an den Straßen, denn sie unterbrechen deren Parkstreifen. Dazu Flächen neben einzelnen
 -- Stellplätzen, denn dort ist derselbe Platz gemeint (ADR 0016).
 insert into input_area
@@ -157,19 +187,28 @@ select distinct on (a.osm_type, a.osm_id)
     meta.cell_y(a.geom) as cell_y,
     false as is_output,
     a.geom
-from (
-    select geom from input_road
-    union all
-    select geom from input_area
-    where osm_type = 'N'
-) as i
+from input_surrounding as s
 cross join param as p
-inner join osm.parking_area as a
-    on st_dwithin(a.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+inner join osm.parking_area as a on s.geom && a.geom
 where
     not exists (
         select 1 from input_area as known
         where known.osm_type = a.osm_type and known.osm_id = a.osm_id
+    )
+    and (
+        exists (
+            select 1 from input_road as i
+            where
+                i.geom && st_expand(a.geom, 1.1 * meta.web_meters(p.context_m, a.geom))
+                and st_dwithin(a.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+        )
+        or exists (
+            select 1 from input_area as i
+            where
+                i.osm_type = 'N'
+                and i.geom && st_expand(a.geom, 1.1 * meta.web_meters(p.context_m, a.geom))
+                and st_dwithin(a.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+        )
     )
 order by a.osm_type, a.osm_id;
 
@@ -195,27 +234,7 @@ where
         )
     );
 
--- Straßen an den Flächen.
-insert into input_road
-select distinct on (r.way_id)
-    r.way_id,
-    meta.cell_x(r.geom) as cell_x,
-    meta.cell_y(r.geom) as cell_y,
-    false as is_output,
-    false as is_computed,
-    r.geom
-from input_area as a
-cross join param as p
-inner join osm.road as r
-    on st_dwithin(r.geom, a.geom, meta.web_meters(p.context_m, a.geom))
-where
-    not exists (
-        select 1 from input_road as known
-        where known.way_id = r.way_id
-    )
-order by r.way_id;
-
--- Hindernisse und alle Straßen, an denen sie liegen könnten.
+-- Hindernisse an den berechneten Straßen und Flächen.
 create table input_obstacle as
 select distinct on (o.osm_type, o.osm_id)
     o.osm_type,
@@ -224,36 +243,24 @@ select distinct on (o.osm_type, o.osm_id)
     o.is_marked,
     o.capacity,
     o.geom
-from (
-    select geom from input_road
-    where is_computed
-    union all
-    select geom from input_area
-    where is_output
-) as i
+from input_surrounding as s
 cross join param as p
-inner join osm.obstacle as o
-    on st_dwithin(o.geom, i.geom, meta.web_meters(p.context_m, i.geom))
-order by o.osm_type, o.osm_id;
-
-insert into input_road
-select distinct on (r.way_id)
-    r.way_id,
-    meta.cell_x(r.geom) as cell_x,
-    meta.cell_y(r.geom) as cell_y,
-    false as is_output,
-    false as is_computed,
-    r.geom
-from input_obstacle as o
-cross join param as p
-inner join osm.road as r
-    on st_dwithin(r.geom, o.geom, meta.web_meters(p.context_m, o.geom))
+inner join osm.obstacle as o on s.geom && o.geom
 where
-    not exists (
-        select 1 from input_road as known
-        where known.way_id = r.way_id
+    exists (
+        select 1 from input_road as i
+        where
+            i.geom && st_expand(o.geom, 1.1 * meta.web_meters(p.context_m, o.geom))
+            and st_dwithin(o.geom, i.geom, meta.web_meters(p.context_m, i.geom))
     )
-order by r.way_id;
+    or exists (
+        select 1 from input_area as i
+        where
+            i.is_output
+            and i.geom && st_expand(o.geom, 1.1 * meta.web_meters(p.context_m, o.geom))
+            and st_dwithin(o.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+    )
+order by o.osm_type, o.osm_id;
 
 -- Carsharing-Stationen an diesen Straßen, zu denen kein Stellplatz erfasst ist.
 create table input_car_sharing as
@@ -301,26 +308,6 @@ where
             and 'car_sharing' = any(ps.restrictions || ps.restrictions_temporary)
     );
 
--- Alle Straßen, an denen die Stationen liegen könnten.
-insert into input_road
-select distinct on (r.way_id)
-    r.way_id,
-    meta.cell_x(r.geom) as cell_x,
-    meta.cell_y(r.geom) as cell_y,
-    false as is_output,
-    false as is_computed,
-    r.geom
-from input_car_sharing as s
-cross join param as p
-inner join osm.road as r
-    on st_dwithin(r.geom, s.geom, meta.web_meters(p.context_m, s.geom))
-where
-    not exists (
-        select 1 from input_road as known
-        where known.way_id = r.way_id
-    )
-order by r.way_id;
-
 -- Ladesäulen an den berechneten Straßen, zu denen kein Ladeplatz erfasst ist.
 create table input_charging as
 with station as (
@@ -329,11 +316,16 @@ with station as (
         c.capacity,
         c.geom,
         meta.web_meters(p.charging_reach_m, c.geom) as reach
-    from input_road as i
+    from input_surrounding as s
     cross join param as p
-    inner join osm.charging_station as c
-        on st_dwithin(c.geom, i.geom, meta.web_meters(p.context_m, i.geom))
-    where i.is_computed
+    inner join osm.charging_station as c on s.geom && c.geom
+    where
+        exists (
+            select 1 from input_road as i
+            where
+                i.geom && st_expand(c.geom, 1.1 * meta.web_meters(p.context_m, c.geom))
+                and st_dwithin(c.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+        )
     order by c.node_id
 )
 
@@ -367,49 +359,69 @@ where
             and 'charging' = any(ps.restrictions || ps.restrictions_temporary)
     );
 
--- Alle Straßen, an denen die Säulen liegen könnten.
-insert into input_road
-select distinct on (r.way_id)
-    r.way_id,
-    meta.cell_x(r.geom) as cell_x,
-    meta.cell_y(r.geom) as cell_y,
-    false as is_output,
-    false as is_computed,
-    r.geom
-from input_charging as c
-cross join param as p
-inner join osm.road as r
-    on st_dwithin(r.geom, c.geom, meta.web_meters(p.context_m, c.geom))
+-- Alle Straßen, an denen Flächen, Hindernisse, Stationen und Ladesäulen liegen könnten. Dazu das
+-- Umfeld der Parkstreifen: Kreuzungen wirken über kurze, geteilte Ways hinweg, vom Parkstreifen bis
+-- zum Knoten und von dort in die andere Straße (042_junction.sql). Die Nachbarn der Straße allein
+-- genügen dafür nicht.
+create table input_origin as
+select geom from input_area
+union all
+select geom from input_obstacle
+union all
+select geom from input_car_sharing
+union all
+select geom from input_charging
+union all
+select i.geom from input_road as i
 where
-    not exists (
-        select 1 from input_road as known
-        where known.way_id = r.way_id
-    )
-order by r.way_id;
-
--- Kreuzungen wirken über kurze, geteilte Ways hinweg: vom Parkstreifen bis zum Knoten und von dort
--- in die andere Straße (042_junction.sql). Die Nachbarn der Straße allein genügen dafür nicht.
-insert into input_road
-select distinct on (r.way_id)
-    r.way_id,
-    meta.cell_x(r.geom) as cell_x,
-    meta.cell_y(r.geom) as cell_y,
-    false as is_output,
-    false as is_computed,
-    r.geom
-from input_road as i
-cross join param as p
-inner join osm.road as r
-    on st_dwithin(r.geom, i.geom, meta.web_meters(p.context_m, i.geom))
-where
-    i.is_computed
-    and exists (
+    exists (
         select 1 from osm.parking_side as ps
         where ps.way_id = i.way_id and ps.status = 'parking'
-    )
-    and not exists (
-        select 1 from input_road as known
-        where known.way_id = r.way_id
+    );
+
+create index on input_origin using gist (geom);
+analyze input_origin;
+
+insert into input_road
+with surrounding as (
+    select
+        st_expand(
+            st_setsrid(st_extent(i.geom), 3857), max(meta.web_meters(p.context_m, i.geom))
+        ) as geom
+    from input_origin as i
+    cross join param as p
+    group by meta.cell_x(i.geom), meta.cell_y(i.geom)
+),
+
+candidate as materialized (
+    select distinct on (r.way_id)
+        r.way_id,
+        r.geom
+    from surrounding as s
+    inner join osm.road as r on s.geom && r.geom
+    where
+        not exists (
+            select 1 from input_road as known
+            where known.way_id = r.way_id
+        )
+    order by r.way_id
+)
+
+select
+    r.way_id,
+    meta.cell_x(r.geom) as cell_x,
+    meta.cell_y(r.geom) as cell_y,
+    false as is_output,
+    false as is_computed,
+    r.geom
+from candidate as r
+cross join param as p
+where
+    exists (
+        select 1 from input_origin as i
+        where
+            i.geom && st_expand(r.geom, 1.1 * meta.web_meters(p.context_m, r.geom))
+            and st_dwithin(r.geom, i.geom, meta.web_meters(p.context_m, i.geom))
     )
 order by r.way_id;
 
