@@ -73,9 +73,7 @@ eingetragen, gilt ein typischer Wert:
 
 | Straße | Angenommene Fahrbahnbreite |
 |---|---|
-| große Hauptstraße (`primary`) | 17 m |
-| Hauptstraße (`secondary`) | 15 m |
-| Verbindungsstraße (`tertiary`) | 13 m |
+| Hauptstraße und Verbindungsstraße (`primary`, `secondary`, `tertiary`) | 11 m |
 | Wohnstraße und alle übrigen | 8 m |
 | Fußgängerzone | 5 m |
 | Zufahrts- und Betriebsweg | 4 m |

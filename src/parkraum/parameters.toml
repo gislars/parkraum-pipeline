@@ -50,9 +50,9 @@ context_m = 120           # so weit beeinflusst ein Objekt andere; größer als 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist
 [road_width_m]
 default = 8                # Wohnstraßen und alle übrigen, wie street_parking.py seit Juni 2026
-primary = 17
-secondary = 15
-tertiary = 13
+primary = 11              # Hauptstraßen: gemessen an kartierten Bordsteinen in Berlin
+secondary = 11
+tertiary = 11
 service = 4
 pedestrian = 5            # Median der Berliner Fußgängerzonen mit Breitenangabe
 driveway = 2.5            # highway=service + service=driveway

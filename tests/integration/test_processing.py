@@ -58,6 +58,9 @@ def test_kerb_position(osm, run, tags, left, right):
     ("tags", "offsets"),
     [
         ({"parking__right": "lane"}, (4, -4)),
+        ({"parking__right": "lane", "highway": "primary"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "highway": "secondary"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "highway": "tertiary"}, (5.5, -5.5)),
         ({"parking__right": "half_on_kerb"}, (4, -4)),
         ({"parking__right": "lane", "width": "11"}, (5.5, -5.5)),
         ({"parking__right": "lane", "oneway": "yes"}, (4, -4)),
