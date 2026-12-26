@@ -49,7 +49,7 @@ context_m = 120           # so weit beeinflusst ein Objekt andere; größer als 
 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist
 [road_width_m]
-default = 11
+default = 8                # Wohnstraßen und alle übrigen, wie street_parking.py seit Juni 2026
 primary = 17
 secondary = 15
 tertiary = 13

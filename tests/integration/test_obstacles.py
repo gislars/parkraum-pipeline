@@ -3,8 +3,8 @@
 import pytest
 
 SUMS = "select side, sum(length_m) from api.segment group by side order by side"
-BOTH = {"parking__both": "lane", "parking__both__orientation": "parallel"}
 # Bordstein bei y = 5,5 und -5,5
+BOTH = {"width": "11", "parking__both": "lane", "parking__both__orientation": "parallel"}
 TREE = {"natural": "tree", "obstacle:parking": "yes"}
 
 

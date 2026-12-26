@@ -31,6 +31,7 @@
 | Kapazität gerundet, unterschiedlich je Tabelle | nur ganze Fahrzeuge, überall gleich | [ADR 0006](adr/0006-kapazitaet.md) |
 | jede erfasste Kapazität zählt | über 500 am Straßenrand ein Tippfehler, geschätzt und gemeldet | [ADR 0006](adr/0006-kapazitaet.md) |
 | Schrägparken mit 45° gerechnet | 54° wie im Methodenbericht, dazu passt der Abstand von 3,1 m | [parameters.toml](../src/parkraum/parameters.toml) |
+| Wohnstraßen ohne `width` 11 m breit | 8 m | näher am kartierten Bordstein, wie [street_parking.py](https://github.com/SupaplexOSM/street_parking.py) seit Juni 2026 |
 | Schnittpunkte der Bordsteinlinien ausgestanzt | Fläche der kreuzenden Straße ausgestanzt | [ADR 0007](adr/0007-kreuzungen.md) |
 | `parking:both` und `parking:left` zusammen: Seite verworfen | Seite gilt, Widerspruch wird gemeldet | weniger Datenverlust |
 | `restriction=no_parking/no_stopping` nur als Attribut | gilt als Parkverbot | entspricht der Bedeutung des Tags |

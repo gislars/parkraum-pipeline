@@ -7,6 +7,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 ## Unveröffentlicht
 
 ### Geändert
+- **Straßenbreite:** Wohnstraßen und alle übrigen ohne `width` gelten als 8 statt 11 m breit. Die Parkstreifen liegen
+  dort je Seite meist 1,5 m näher an der Straßenmitte.
 - **Betreiber:** `operator_type` in `api.segment` nennt bei Parkflächen und einzelnen Stellplätzen deren eigenen
   Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
 - **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest. Das Passwort

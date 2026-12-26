@@ -38,19 +38,19 @@ def test_kerb_continues_straight_at_a_split(osm, run, is_split, oneway):
     """Nur die OSM-Linie knickt zur Seite, der Bordstein nicht."""
     fork(
         osm,
-        north=[(112, 5), (200, 5)],
-        south=[(112, -5), (200, -5)],
+        north=[(112, 3.5), (200, 3.5)],
+        south=[(112, -3.5), (200, -3.5)],
         is_split=is_split,
         oneway=oneway,
     )
-    assert run()(BESIDE) == [(-5.5, -5.5), (5.5, 5.5)]
+    assert run()(BESIDE) == [(-4, -4), (4, 4)]
 
 
 def test_kerb_stays_straight_around_a_traffic_island(osm, run):
     """Beide Fahrbahnen laufen ohne gerades Stück wieder zusammen."""
     fork(osm, north=[(106, 3), (112, 0)], south=[(106, -3), (112, 0)])
     osm.way((112, 0), (200, 0), name="Hermannstraße", **BOTH)
-    assert run()(BESIDE) == [(-5.5, -5.5), (5.5, 5.5)]
+    assert run()(BESIDE) == [(-4, -4), (4, 4)]
 
 
 def test_street_that_really_widens_keeps_its_kerb(osm, run):
@@ -63,7 +63,7 @@ def test_street_that_really_widens_keeps_its_kerb(osm, run):
 
 def test_area_beside_the_straight_piece_is_kept(osm, run):
     """Friedenstraße in Berlin: Dort hat der Bordstein zwei Stücke, das längere liegt daneben."""
-    fork(osm, north=[(112, 5), (200, 5)], south=[(112, -5), (200, -5)])
-    area = osm.area(103, -5.5, 6, 2, parking="lane")
+    fork(osm, north=[(112, 3.5), (200, 3.5)], south=[(112, -3.5), (200, -3.5)])
+    area = osm.area(103, -4, 6, 2, parking="lane")
     rows = run()(f"select length_m from api.segment where area_id = {area}")
     assert rows == [(pytest.approx(6, abs=0.1),)]

@@ -63,7 +63,7 @@ def test_stop_on_the_road_without_platform_is_reported(osm, run):
     ],
 )
 def test_tram_counts_only_at_the_kerb(osm, run, platform_y, right):
-    osm.way((0, 0), (100, 0), **LANE)
+    osm.way((0, 0), (100, 0), width="11", **LANE)
     osm.node((50, platform_y - 4), railway="tram_stop")
     platform(osm, platform_y)
     assert run()(SUMS) == [("left", near(100)), ("right", near(right))]

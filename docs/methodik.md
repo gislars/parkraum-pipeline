@@ -36,7 +36,7 @@ Fahrbahn geparkt wird. Dazwischen liegen eine Grundstückszufahrt und ein Baum, 
 
 | Was abgezogen wird | Länge |
 |---|---|
-| zwei Querstraßen: je halbe Breite (5,5 m) und 5 m Abstand | 21 m |
+| zwei Querstraßen, 11 m breit: je halbe Breite (5,5 m) und 5 m Abstand | 21 m |
 | Zufahrt | 4 m |
 | Baum | 3 m |
 | **Es bleiben** | **72 m** |
@@ -76,7 +76,7 @@ eingetragen, gilt ein typischer Wert:
 | große Hauptstraße (`primary`) | 17 m |
 | Hauptstraße (`secondary`) | 15 m |
 | Verbindungsstraße (`tertiary`) | 13 m |
-| Wohnstraße und alle übrigen | 11 m |
+| Wohnstraße und alle übrigen | 8 m |
 | Fußgängerzone | 5 m |
 | Zufahrts- und Betriebsweg | 4 m |
 | Grundstückszufahrt | 2,5 m |

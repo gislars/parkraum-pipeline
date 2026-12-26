@@ -57,13 +57,13 @@ def test_kerb_position(osm, run, tags, left, right):
 @pytest.mark.parametrize(
     ("tags", "offsets"),
     [
-        ({"parking__right": "lane"}, (5.5, -5.5)),
-        ({"parking__right": "half_on_kerb"}, (5.5, -5.5)),
+        ({"parking__right": "lane"}, (4, -4)),
+        ({"parking__right": "half_on_kerb"}, (4, -4)),
         ({"parking__right": "lane", "width": "11"}, (5.5, -5.5)),
-        ({"parking__right": "lane", "oneway": "yes"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "oneway": "yes"}, (4, -4)),
         ({"parking__right": "lane", "width": "11", "oneway": "yes"}, (4.5, -6.5)),
-        ({"parking__right": "lane", "parking__right__orientation": "perpendicular"}, (3, -8)),
-        ({"parking__both": "lane", "parking__right__orientation": "perpendicular"}, (4, -7)),
+        ({"parking__right": "lane", "parking__right__orientation": "perpendicular"}, (1.5, -6.5)),
+        ({"parking__both": "lane", "parking__right__orientation": "perpendicular"}, (2.5, -5.5)),
     ],
 )
 def test_kerb_is_not_shifted_by_parallel_parking_on_one_side(osm, run, tags, offsets):
@@ -103,15 +103,15 @@ def test_side_street_clears_only_its_own_side(osm, run):
     osm.way((100, 0), (100, -80))
     rows = run()(SEGMENTS)
     assert lengths(rows, "left") == [pytest.approx(200, abs=0.3)]
-    # halbe Breite 5,5 m + 5 m Abstand auf jeder Seite der Einmündung
-    assert lengths(rows, "right") == [pytest.approx(89.5, abs=0.3)] * 2
+    # halbe Breite 4 m + 5 m Abstand auf jeder Seite der Einmündung
+    assert lengths(rows, "right") == [pytest.approx(91, abs=0.3)] * 2
 
 
 def test_construction_site_only_clears_junction(osm, run):
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
     osm.way((100, 0), (100, -80), highway="construction", construction="residential", **PARALLEL)
     query = run()
-    assert lengths(query(SEGMENTS), "right") == [pytest.approx(89.5, abs=0.3)] * 2
+    assert lengths(query(SEGMENTS), "right") == [pytest.approx(91, abs=0.3)] * 2
     assert query("select count(*) from api.kerb_line") == [(2,)]
 
 
