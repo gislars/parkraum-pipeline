@@ -108,6 +108,35 @@ MIXED = {
     "parking__left__orientation": "parallel",
     "parking__right__orientation": "perpendicular",
 }
+DIAGONAL = {"parking__both": "lane", "parking__both__orientation": "diagonal"}
+
+
+@pytest.mark.parametrize(
+    ("tags", "sides", "left"),
+    [
+        ({"width": "8.5", **MIXED}, "links längs und rechts quer", "1,5"),  # Sinsheimer Weg
+        ({"width": "10", **DIAGONAL}, "links schräg und rechts schräg", "1,0"),
+        ({"width": "9", **MIXED}, None, None),  # genau 2 m
+        ({"width": "", **MIXED}, None, None),
+        ({"width": "8.5", **MIXED, "parking__both": "street_side"}, None, None),
+        # nur eine Seite
+        (
+            {
+                "width": "6",
+                "parking__right": "lane",
+                "parking__right__orientation": "perpendicular",
+            },
+            None,
+            None,
+        ),
+    ],
+)
+def test_narrow_lane_beside_other_parking_is_reported(osm, run, tags, sides, left):
+    """Quer oder schräg käme hier erst recht niemand in die Lücke."""
+    osm.way((0, 0), (100, 0), **tags)
+    text = f"laut width={tags['width']} bleiben beim Parken {sides} nur etwa {left} m frei"
+    rows = run()("select code, detail from api.tag_issue")
+    assert rows == ([("lane_too_narrow", text)] if sides else [])
 
 
 @pytest.mark.parametrize(
@@ -115,7 +144,7 @@ MIXED = {
     [
         ({"width": "6", **MIXED}, "links längs und rechts quer", 7),  # Heidelberger Straße
         ({"width": "7", **MIXED}, "links längs und rechts quer", 7),
-        ({"width": "8", **MIXED}, None, None),  # wie viel Platz bleibt, ist nur geschätzt
+        ({"width": "9", **MIXED}, None, None),
         ({**BOTH, "width": "3.5"}, "links längs und rechts längs", 4),
     ],
 )

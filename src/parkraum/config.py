@@ -44,6 +44,7 @@ GENERAL_KEYS = (
     "stand_capacity",
     "max_stands",
     "street_max_capacity",
+    "capacity_max_crowding",
     "min_lane_m",
     "car_sharing_reach_m",
     "charging_reach_m",

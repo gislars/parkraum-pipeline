@@ -67,6 +67,89 @@ issue as (
         ) as tagged
     where tagged.capacity > p.street_max_capacity
     union all
+    -- Verglichen wird mit der ganzen Fläche oder Straßenseite, nicht mit dem Parkstreifen: Der ist
+    -- auch kürzer, wenn etwas ausgestanzt ist oder nur ein Teil der Fläche am Bordstein liegt.
+    select
+        t.cell_x,
+        t.cell_y,
+        t.osm_type,
+        t.osm_id,
+        t.side,
+        'capacity_beyond_length',
+        'capacity=' || t.capacity || ' passt nicht auf ' || round(t.length_m) || ' m Länge, '
+        || case t.orientation
+            when 'parallel' then 'längs'
+            when 'diagonal' then 'schräg'
+            else 'quer'
+        end || ' geparkt braucht das etwa ' || round(needed.length_m) || ' m',
+        null
+    from (
+        select
+            a.cell_x,
+            a.cell_y,
+            a.osm_type,
+            a.osm_id,
+            null as side,
+            a.capacity,
+            a.orientation,
+            a.restrictions || a.restrictions_temporary as restrictions,
+            shape.length_m,
+            st_area(a.geom_local) / shape.length_m as depth_m
+        from parking_area as a
+        cross join lateral (select st_perimeter(a.geom_local) / 2 as half_m) as outline
+        -- Länge eines Rechtecks mit gleichem Umfang und gleicher Fläche, passt auch um Kurven.
+        cross join
+            lateral (
+                select
+                    (
+                        outline.half_m
+                        + sqrt(greatest(outline.half_m ^ 2 - 4 * st_area(a.geom_local), 0))
+                    ) / 2 as length_m
+            ) as shape
+        where
+            a.is_output
+            and a.is_counted
+            and not a.is_point
+            -- Auf dem Mittelstreifen stehen oft mehrere Reihen nebeneinander.
+            and a.location is distinct from 'median'
+            and exists (
+                select 1 from area_anchor as n
+                where n.area_key = a.area_key
+            )
+        union all
+        select
+            r.cell_x,
+            r.cell_y,
+            'W',
+            k.way_id,
+            k.side,
+            k.capacity_tagged,
+            k.orientation,
+            k.restrictions || k.restrictions_temporary,
+            st_length(k.geom),
+            0
+        from kerb_line as k
+        inner join road as r on k.way_id = r.way_id
+        where r.is_output and k.status = 'parking'
+    ) as t
+    cross join param as p
+    inner join param_vehicle as v on t.orientation = v.orientation
+    inner join param_strip_width as w on t.orientation = w.orientation
+    cross join
+        lateral (
+            select (t.capacity - 1) * v.spacing_m + v.footprint_m as length_m
+        ) as needed
+    where
+        t.capacity > 1
+        -- Motorräder brauchen weniger Platz.
+        and not 'vehicle_restriction' = any(t.restrictions)
+        and needed.length_m > p.capacity_max_crowding * t.length_m
+        -- Quer oder schräg passen auf eine tiefe Fläche zwei Reihen, längs wäre eine zugeparkt.
+        * case
+            when t.orientation != 'parallel' and t.depth_m >= p.double_row_depth * w.width_m then 2
+            else 1
+        end
+    union all
     select
         a.cell_x,
         a.cell_y,
@@ -239,8 +322,12 @@ issue as (
         case found.code
             when 'lane_too_narrow'
                 then
-                    'laut width=' || trim_scale(r.width_m::numeric(6, 2))
-                    || ' bleiben zwischen den längs geparkten Autos beider Seiten nur '
+                    'laut width=' || trim_scale(r.width_m::numeric(6, 2)) || ' bleiben '
+                    || case
+                        when parked.is_parallel
+                            then 'zwischen den längs geparkten Autos beider Seiten nur '
+                        else 'beim Parken ' || parked.sides || ' nur etwa '
+                    end
                     || replace((r.width_m - r.strips_m)::numeric(4, 1)::text, '.', ',') || ' m frei'
             else
                 'laut width=' || trim_scale(r.width_m::numeric(6, 2))
@@ -274,11 +361,9 @@ issue as (
             select
                 case
                     when r.strips_m > r.width_m then 'parking_beyond_width'
-                    -- Versetzt geparkt wird nur längs, von 1.191 Ways in Berlin sind es 1.190.
-                    when parked.is_parallel and r.width_m - r.strips_m < p.min_lane_m
-                        then 'lane_too_narrow'
                     when not parked.is_parallel and r.strips_m = r.width_m
                         then 'parking_beyond_width'
+                    when r.width_m - r.strips_m < p.min_lane_m then 'lane_too_narrow'
                 end as code
         ) as found
     where

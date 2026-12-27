@@ -283,6 +283,68 @@ def test_area_beyond_the_tagged_width_is_reported(osm, run):
     ]
 
 
+@pytest.mark.parametrize(
+    ("size", "tags", "detail"),
+    [
+        # Oschatzer Ring in Berlin
+        ((20, 4), {"orientation": "perpendicular", "capacity": "18"}, ("18", "20", "quer", "44")),
+        # Blochmannstraße: Die Plätze liegen wohl quer.
+        ((18, 5), {"capacity": "7"}, ("7", "18", "längs", "36")),
+        ((18, 5), {"orientation": "perpendicular", "capacity": "7"}, None),
+        # Eng, aber mit kleinen Autos möglich
+        ((18, 2), {"capacity": "4"}, None),
+        # Zwei Reihen hintereinander
+        ((20, 11), {"orientation": "perpendicular", "capacity": "16"}, None),
+        ((20, 9), {"orientation": "diagonal", "capacity": "14", "location": "median"}, None),
+        # Mansteinstraße: Motorräder brauchen weniger Platz.
+        (
+            (6, 3),
+            {
+                "orientation": "perpendicular",
+                "capacity": "4",
+                "access": "no",
+                "motorcycle": "designated",
+            },
+            None,
+        ),
+        # Eine kurz gezeichnete Fläche für ein Auto sagt nichts über die Anzahl.
+        ((2.5, 2), {"capacity": "1"}, None),
+    ],
+)
+def test_capacity_beyond_the_area_is_reported(osm, run, size, tags, detail):
+    osm.way((0, 0), (100, 0), parking__both="separate", width="8")
+    osm.area(20, 5, *size, **tags)
+    query = "select detail from api.tag_issue where code = 'capacity_beyond_length'"
+    if detail:
+        number, found, sides, needed = detail
+        text = (
+            f"capacity={number} passt nicht auf {found} m Länge,"
+            f" {sides} geparkt braucht das etwa {needed} m"
+        )
+    assert run()(query) == ([(text,)] if detail else [])
+
+
+def test_capacity_is_compared_with_the_area_itself(osm, run):
+    """Stockholmer Straße in Berlin: Nur ein Stück der eckigen Fläche liegt am Bordstein."""
+    osm.way((0, 0), (0, 50), parking__both="separate", width="8")
+    corners = (5, 20), (25, 20), (25, 40), (20, 40), (20, 25), (5, 25)
+    osm.polygon(*corners, orientation="perpendicular", capacity="13")
+    query = run()
+    assert query("select capacity from api.segment where length_m < 21") == [(13,)]
+    assert query("select code from api.tag_issue where code like 'capacity%'") == []
+
+
+def test_capacity_beyond_the_side_is_reported(osm, run):
+    """Freigehaltene Stellen zählen dabei nicht: Dort sagt die Anzahl nichts über den Tag."""
+    lane = {"parking__left": "lane", "parking__left__orientation": "perpendicular"}
+    osm.way((0, 0), (20, 0), **lane, parking__left__capacity="18")
+    osm.way((0, 200), (30, 200), **lane, parking__left__capacity="11")
+    osm.node((30, 200), highway="turning_circle")
+    query = "select side, detail from api.tag_issue where code = 'capacity_beyond_length'"
+    text = "capacity=18 passt nicht auf 20 m Länge, quer geparkt braucht das etwa 44 m"
+    assert run()(query) == [("left", text)]
+
+
 def test_width_says_nothing_beside_the_normal_carriageway(osm, run):
     """Nur die erste Fläche liegt längs neben der Straße, zu der `width` gehört."""
     lane = {"parking": "lane"}

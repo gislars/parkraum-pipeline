@@ -21,7 +21,8 @@ Tags stehen dort so, als wären beide Seiten voll. Bisher zählten solche Straß
   stimmen, der Hinweis bliebe dann für immer stehen. Daraus abgeleitet wird nichts, und der Hinweis schlägt den Tag
   auch nicht vor: Oft ist nur `width` falsch erfasst, und der Tag würde den Fehler bloß verdecken.
 - **Schräg oder quer** wird nicht versetzt geparkt, in Berlin betrifft der Tag bei 1.190 von 1.191 Ways zwei Seiten mit
-  Längsparken. Brauchen die Parkstreifen mehr Platz, als `width` hergibt, meldet das `parking_beyond_width`.
+  Längsparken. Bleiben daneben weniger als 2 m, meldet auch das `lane_too_narrow`: Einparken ließe sich dort
+  nicht. Brauchen die Parkstreifen mehr Platz, als `width` hergibt, meldet das `parking_beyond_width`.
 
 Verworfen: nur die Seite mit mehr Plätzen zu zählen. Die Summe wäre fast gleich, aber alle Fahrzeuge stünden
 auf einer Seite.
