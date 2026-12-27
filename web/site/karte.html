@@ -20,6 +20,7 @@
       <input id="place" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"
         placeholder="Straße, Stadt, Bezirk oder Ortsteil" autocomplete="off" spellcheck="false">
       <ul id="hits" role="listbox" aria-label="Treffer" hidden></ul>
+      <p id="spoken" class="spoken" role="status"></p>
     </div>
     <p class="links">
       <button id="share" type="button">Link zu dieser Ansicht kopieren</button>
@@ -30,7 +31,7 @@
   <section aria-labelledby="total-title">
     <h2 id="total-title">Stellplätze im Kartenausschnitt</h2>
     <p id="total" aria-live="polite">–</p>
-    <p id="note" class="muted"></p>
+    <p id="note" class="muted" role="status"></p>
     <p class="links">
       <button id="draw" type="button">Eigene Fläche zeichnen</button>
       <button id="draw-finish" type="button" hidden>Fertig</button>

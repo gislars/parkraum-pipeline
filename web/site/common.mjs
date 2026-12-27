@@ -35,23 +35,24 @@ export const element = (tag, properties = {}, ...children) => {
   return node
 }
 
-/** Farbfeld einer Legende */
-// Bei Farbfehlsichtigkeit unterscheidbar: Der kleinste Abstand zweier Farben beträgt 11,9 (OKLab × 100), nachgerechnet
-// für Rot-, Grün- und Blauschwäche. Neue Farben ebenso prüfen.
+// Bei Farbfehlsichtigkeit unterscheidbar: Der kleinste Abstand zweier Farben beträgt 12,8 (CIEDE2000), nachgerechnet
+// für Rot-, Grün- und Blauschwäche. Neue Farben ebenso prüfen, und nie zwei sehr dunkle zusammen: Die sind trotz
+// großem Abstand kaum zu unterscheiden.
 export const COLORS = {
   blue: '#0462d3',
   green: '#51b39a',
   yellow: '#eaa000',
   red: '#bc4e00',
   purple: '#ad7ce8',
-  brown: '#600000',
+  pale: '#d8f3ff',
   dark: '#4a5058',
 }
 /** Klasse ohne Angabe: dunkel mit hellen Strichen, damit sie nicht nur an der Farbe erkennbar ist. */
 export const DASHED = `repeating-linear-gradient(90deg, ${COLORS.dark} 0 3px, #fff 3px 6px) center / 100% 35% no-repeat ${COLORS.dark}`
-export const swatch = (color) => {
-  const node = element('i', { className: 'swatch' })
-  node.style.background = color
+/** Farbfeld einer Legende, wahlweise in der Form auf der Karte: `dot`, `ring`, `line` oder `dashes` */
+export const swatch = (color, form = '') => {
+  const node = element('i', { className: `swatch ${form}` })
+  node.style.setProperty('--color', color)
   return node
 }
 

@@ -66,13 +66,14 @@ export const shape = (points, editable = false) => {
 
 /**
  * Meldet `show(points, editable)` bei jeder Änderung, `finished(points)` am Ende und nach jedem Bearbeiten,
- * `corner(point, remove)` beim Klick auf einen Eckpunkt und `hint(text)` mit dem nächsten Schritt.
- * `click` gibt zurück, ob der Klick zum Zeichnen gehörte.
+ * `corner(point, move, remove)` beim Klick auf einen Eckpunkt und `hint(text)` mit dem nächsten Schritt.
+ * `click` gibt zurück, ob der Klick zum Zeichnen gehörte, `aim` sagt vorher, was Enter an dieser Stelle täte.
  */
 export function drawing(map, { show, finished, corner, hint }) {
   let points = null // beim Zeichnen
   let done = null // fertige Fläche, die sich bearbeiten lässt
   let drag = null // { points, index } beim Verschieben eines Eckpunkts
+  let moving = null // { points, index }, wenn der nächste Klick den Eckpunkt setzt: verschieben ohne zu ziehen
   let ended = 0
 
   const isNear = (event, point, reach = NEAR) => {
@@ -85,8 +86,17 @@ export function drawing(map, { show, finished, corner, hint }) {
 
   function edit(ready) {
     done = ready
+    moving = null
+    map.getContainer().classList.remove('drawing')
     show(done, true)
-    hint('Punkte ziehen, um die Fläche zu ändern. Die kleinen Punkte fügen Ecken hinzu, ein Klick auf eine Ecke entfernt sie.')
+    hint('Punkte ziehen oder anklicken, um die Fläche zu ändern. Die kleinen Punkte fügen Ecken hinzu.')
+  }
+  function move(movedPoints, index) {
+    moving = { points: movedPoints, index }
+    map.getContainer().classList.remove('handle')
+    map.getContainer().classList.add('drawing')
+    show(movedPoints, true)
+    hint('Wähle die neue Stelle in der Karte. Escape bricht ab.')
   }
   /** Übernimmt die Änderung oder kehrt zur bisherigen Fläche zurück. */
   function accept(changedPoints) {
@@ -96,7 +106,7 @@ export function drawing(map, { show, finished, corner, hint }) {
     } else finished(changedPoints)
   }
   function grab(event, reach) {
-    if (!done || drag) return
+    if (!done || drag || moving) return
     const index = done.findIndex((point) => isNear(event, point, reach))
     if (index >= 0) drag = { points: done, index, moved: false }
     else {
@@ -129,7 +139,7 @@ export function drawing(map, { show, finished, corner, hint }) {
   })
   map.on('mousemove', (event) => {
     if (drag) pull(event)
-    else if (done) {
+    else if (done && !moving) {
       const isHandle = [...done, ...middles(done)].some((point) => isNear(event, point))
       map.getContainer().classList.toggle('handle', isHandle)
     }
@@ -153,7 +163,7 @@ export function drawing(map, { show, finished, corner, hint }) {
     else hint('Zum Abschließen doppelklicken, den ersten Punkt anklicken oder „Fertig“ wählen.')
   }
   function stop() {
-    points = done = drag = null
+    points = done = drag = moving = null
     map.getContainer().classList.remove('drawing', 'handle')
   }
   function finish() {
@@ -169,9 +179,12 @@ export function drawing(map, { show, finished, corner, hint }) {
     changed()
   }
 
-  map.on('mousemove', ({ lngLat }) => {
-    if (points?.length) show([...points, [lngLat.lng, lngLat.lat]])
-  })
+  /** Zeigt, wie die Fläche mit einem Punkt an dieser Stelle aussähe. */
+  function hover(event) {
+    if (points?.length) show([...points, rounded(event)])
+    else if (moving) show(moving.points.with(moving.index, rounded(event)), true)
+  }
+  map.on('mousemove', hover)
   map.on('dblclick', (event) => {
     if (points || performance.now() - ended < 500) event.preventDefault()
     finish()
@@ -197,14 +210,26 @@ export function drawing(map, { show, finished, corner, hint }) {
     click(event) {
       // Der zweite Klick eines Doppelklicks trifft die gerade fertige Fläche.
       if (performance.now() - ended < 500) return true
+      if (moving) {
+        const changedPoints = moving.points.with(moving.index, rounded(event))
+        edit(done)
+        accept(changedPoints)
+        return true
+      }
       if (done) {
         const index = done.findIndex((point) => isNear(event, point))
-        if (index >= 0) corner(done[index], done.length > 3 ? () => accept(done.toSpliced(index, 1)) : null)
-        return index >= 0
+        const after = index < 0 ? middles(done).findIndex((point) => isNear(event, point)) : -1
+        if (index >= 0) corner(done[index], () => move(done, index), done.length > 3 ? () => accept(done.toSpliced(index, 1)) : null)
+        else if (after >= 0 && done.length < MAX_POINTS) move(done.toSpliced(after + 1, 0, middles(done)[after]), after + 1)
+        else return false
+        return true
       }
       if (!points) return false
       if (points.length > 2 && isNear(event, points[0])) finish()
-      else if (points.length && isNear(event, points.at(-1))) return true
+      // Mit der Maus folgt noch ein Doppelklick, zweimal Enter schließt gleich ab.
+      else if (points.length && isNear(event, points.at(-1))) {
+        if (event.byKeyboard) finish()
+      }
       else if (points.length >= MAX_POINTS) hint(`Mehr als ${MAX_POINTS} Punkte sind nicht möglich.`)
       else {
         points = [...points, rounded(event)]
@@ -212,7 +237,25 @@ export function drawing(map, { show, finished, corner, hint }) {
       }
       return true
     },
+    aim(event) {
+      if (moving) return 'Enter setzt den Eckpunkt hierhin, Escape bricht ab.'
+      if (points) {
+        const isEnd = points.length > 2 && [points[0], points.at(-1)].some((point) => isNear(event, point))
+        if (isEnd) return 'Enter schließt die Fläche ab.'
+        return `Enter setzt Eckpunkt ${points.length + 1}.${points.length ? ' Die Rücktaste entfernt den letzten.' : ''} Escape bricht ab.`
+      }
+      if (done?.some((point) => isNear(event, point))) return 'Eckpunkt. Enter verschiebt oder entfernt ihn.'
+      if (done && middles(done).some((point) => isNear(event, point))) return 'Mitte einer Kante. Enter fügt einen Eckpunkt hinzu.'
+      return null
+    },
+    /** Bricht das Verschieben eines Eckpunkts ab und sagt, ob es etwas abzubrechen gab. */
+    release() {
+      if (!moving) return false
+      edit(done)
+      return true
+    },
     edit,
+    hover,
     finish,
     undo,
     stop,

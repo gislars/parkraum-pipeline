@@ -2,7 +2,7 @@
 import { $, element, getJson } from './common.mjs'
 
 const NEW = '#0b5cad'
-const OLD = '#d99a00'
+const OLD = '#b07c00'
 const NONE = '#eef1f4'
 const YEAR = 365 * 24 * 3600 * 1000
 const [HEIGHT, LEFT, RIGHT, TOP, BOTTOM] = [320, 44, 12, 10, 290]

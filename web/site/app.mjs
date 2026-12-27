@@ -44,20 +44,20 @@ const THEMES = {
     },
   },
 }
-// Farben auch bei Farbfehlsichtigkeit unterscheidbar, untereinander und die Linien von den Parkstreifen, siehe COLORS
+// Bei Farbfehlsichtigkeit an Helligkeit und Form unterscheidbar, die Form zeigt auch die Legende, siehe swatch()
 const LAYERS = {
   segment: { label: 'Parkstreifen', color: '#0b5cad', ids: ['segment_edge', 'segment', 'segment_unknown'], on: true },
-  space: { label: 'Einzelne Stellplätze', color: '#a080a0', ids: ['space'], from: 17 },
-  parking_area: { label: 'Parkflächen an der Straße', color: '#8fb8e0', ids: ['parking_area'] },
+  space: { label: 'Einzelne Stellplätze', color: '#a080a0', form: 'dot', ids: ['space'], from: 17 },
+  parking_area: { label: 'Parkflächen an der Straße', color: '#8fb8e0', ids: ['parking_area', 'parking_area_border'] },
   parking_lot: {
     label: 'Parkplätze und Garagen',
     color: '#ffe080',
-    ids: ['parking_lot', 'parking_lot_point'],
+    ids: ['parking_lot', 'parking_lot_border', 'parking_lot_point'],
   },
-  parking_entrance: { label: 'Einfahrten von Garagen', color: '#4c1d95', ids: ['parking_entrance'] },
-  no_parking: { label: 'Kein Parken laut OSM', color: '#000000', ids: ['no_parking_edge', 'no_parking'] },
-  kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: '#600000', ids: ['kerb_line_edge', 'kerb_line'] },
-  cutout: { label: 'Freigehaltene Flächen', ids: ['cutout', 'cutout_border'], from: 15 },
+  parking_entrance: { label: 'Einfahrten von Garagen', color: '#7a3ff2', form: 'ring', ids: ['parking_entrance'] },
+  no_parking: { label: 'Kein Parken laut OSM', color: '#000000', form: 'line', ids: ['no_parking_edge', 'no_parking'] },
+  kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: '#e0409a', form: 'dashes', ids: ['kerb_line_edge', 'kerb_line'] },
+  cutout: { label: 'Freigehaltene Flächen', ids: ['cutout', 'cutout_edge', 'cutout_border'], from: 15 },
   // Wenige Punkte, die man aus der Ferne finden soll
   tag_issue: { label: 'Hinweise zu OSM-Daten', ids: ['tag_issue'], from: 8 },
 }
@@ -67,7 +67,7 @@ const REASONS = {
   driveway: ['Zufahrt', COLORS.blue],
   crossing: ['Querung oder Ampel', COLORS.yellow],
   stop: ['Haltestelle', COLORS.purple],
-  turning: ['Wendeplatz', COLORS.brown],
+  turning: ['Wendeplatz', COLORS.pale],
   obstacle: ['Hindernis', COLORS.green],
   parking_area: ['separate Parkfläche', COLORS.dark],
 }
@@ -190,13 +190,16 @@ const map = new maplibregl.Map({
         source: 'statistics',
         'source-layer': 'api.statistics',
         maxzoom: MIN_ZOOM,
-        paint: { 'line-color': '#0b5cad', 'line-width': 1, 'line-opacity': 0.6 },
+        paint: { 'line-color': '#0b5cad', 'line-width': 1, 'line-opacity': 0.8 },
       },
       layer('parking_lot', 'fill', 'parking_lot', {
         'fill-color': LAYERS.parking_lot.color,
         'fill-opacity': 0.6,
-        'fill-outline-color': '#8a6a00',
       }, { filter: ['==', ['geometry-type'], 'Polygon'] }),
+      // Die Farben der Flächen sind für sich zu hell, erkennbar macht sie der Rand.
+      layer('parking_lot_border', 'line', 'parking_lot', { 'line-color': '#8a6a00', 'line-width': 1 }, {
+        filter: ['==', ['geometry-type'], 'Polygon'],
+      }),
       layer('parking_lot_point', 'circle', 'parking_lot', {
         'circle-color': LAYERS.parking_lot.color,
         'circle-radius': 5,
@@ -207,6 +210,7 @@ const map = new maplibregl.Map({
         'fill-color': LAYERS.parking_area.color,
         'fill-opacity': 0.7,
       }),
+      layer('parking_area_border', 'line', 'parking_area', { 'line-color': '#2f6496', 'line-width': 1 }),
       // Heller Rand auf dem Luftbild wie bei den Parkstreifen
       layer('no_parking_edge', 'line', 'kerb_line', { 'line-color': '#fff', 'line-width': width(1), 'line-opacity': 0 }, {
         filter: ['==', ['get', 'status'], 'no_parking'],
@@ -228,6 +232,7 @@ const map = new maplibregl.Map({
         'line-dasharray': [2, 1.5],
       }, { filter: ['==', ['get', 'status'], 'unknown'] }),
       layer('cutout', 'fill', 'cutout', { 'fill-color': reasonColor, 'fill-opacity': 0.3 }, { minzoom: LAYERS.cutout.from }),
+      layer('cutout_edge', 'line', 'cutout', { 'line-color': COLORS.dark, 'line-width': 3 }, { minzoom: LAYERS.cutout.from }),
       layer('cutout_border', 'line', 'cutout', { 'line-color': reasonColor, 'line-width': 1.5 }, { minzoom: LAYERS.cutout.from }),
       // Die gesuchte Straße als breiter Rand hinter den Parkstreifen
       {
@@ -237,8 +242,8 @@ const map = new maplibregl.Map({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#7fe3f0', 'line-opacity': 0.8, 'line-width': width(2.6) },
       },
-      // Heller Rand, damit sich die Streifen vom Luftbild abheben, siehe showBackground()
-      layer('segment_edge', 'line', 'segment', { 'line-color': '#fff', 'line-width': width(1.5), 'line-opacity': 0 }),
+      // Rand, damit sich die Streifen vom Hintergrund abheben, siehe showBackground()
+      layer('segment_edge', 'line', 'segment', { 'line-color': COLORS.dark, 'line-width': width(1.5) }),
       layer('segment', 'line', 'segment', { 'line-color': COLORS.dark, 'line-width': width(1) }),
       // Helle Striche für die Klasse ohne Angabe, siehe update()
       layer('segment_unknown', 'line', 'segment', { 'line-color': '#fff', 'line-width': width(0.35), 'line-dasharray': [4, 4] }),
@@ -249,10 +254,10 @@ const map = new maplibregl.Map({
         'circle-stroke-width': 1.5,
       }, { minzoom: LAYERS.space.from }),
       layer('parking_entrance', 'circle', 'parking_entrance', {
-        'circle-color': LAYERS.parking_entrance.color,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 6],
-        'circle-stroke-color': '#fff',
-        'circle-stroke-width': 1.5,
+        'circle-color': '#fff',
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 2, 16, 4],
+        'circle-stroke-color': LAYERS.parking_entrance.color,
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 16, 3],
       }),
       layer('tag_issue', 'circle', 'tag_issue', {
         'circle-color': issueColor,
@@ -354,13 +359,17 @@ function writeAddress() {
   history.replaceState(history.state, '', `${location.pathname}${query && `?${query}`}${location.hash}`)
 }
 
-/** Auf dem Luftbild brauchen Streifen einen Rand und dunkle Linien eine helle Farbe. */
+/** Auf hellen Karten brauchen helle Farben einen dunklen Rand, auf dem Luftbild alles einen hellen. */
 function showBackground(value, newOpacity) {
   chosenBackground = value
   opacity = newOpacity
   const aerial = value === 'luftbild'
-  for (const id of ['segment_edge', 'no_parking_edge', 'kerb_line_edge']) map.setPaintProperty(id, 'line-opacity', aerial ? 0.9 : 0)
-  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', aerial && opacity > 50 ? '#fff' : '#1c2530')
+  for (const id of ['no_parking_edge', 'kerb_line_edge']) map.setPaintProperty(id, 'line-opacity', aerial ? 0.9 : 0)
+  const isDark = aerial && opacity > 50
+  map.setPaintProperty('segment_edge', 'line-color', isDark ? '#fff' : COLORS.dark)
+  map.setPaintProperty('cutout_edge', 'line-color', isDark ? '#fff' : COLORS.dark)
+  map.setPaintProperty('tag_issue', 'circle-stroke-color', isDark ? '#fff' : COLORS.dark)
+  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', isDark ? '#fff' : '#1c2530')
   writeAddress()
 }
 
@@ -434,6 +443,7 @@ async function copy(button, text, onError) {
   } catch {
     button.textContent = onError()
   }
+  $('spoken').textContent = button.textContent
   setTimeout(() => (button.textContent = label), 2500)
 }
 $('copy').addEventListener('click', () =>
@@ -455,7 +465,7 @@ $('save').addEventListener('click', async (event) => {
     download(JSON.stringify({ type, ...origin, ...rest }), 'application/geo+json', 'parkraum.geojson')
   } catch (error) {
     console.error(error)
-    $('note').textContent = 'Die API antwortet gerade nicht.'
+    note('Die API antwortet gerade nicht.')
   }
 })
 $('share').addEventListener('click', () => {
@@ -489,6 +499,11 @@ function counts() {
 const countedWhere = () =>
   place ? `in ${place.name}` : area ? 'in der gezeichneten Fläche' : 'im Kartenausschnitt'
 
+/** Meldung unter der Zahl. Unverändert nicht neu setzen, sonst lesen Screenreader sie bei jeder Bewegung der Karte vor. */
+function note(text) {
+  if ($('note').textContent !== text) $('note').textContent = text
+}
+
 function showNumbers() {
   const sums = counts()
   const { values } = THEMES[theme]
@@ -496,10 +511,11 @@ function showNumbers() {
   $('total-title').textContent = `Stellplätze ${countedWhere()}`
   if (place) {
     $('total').textContent = number(place.capacity)
-    $('note').textContent =
+    note(
       place.is_comparable === false
         ? `Nur ${coverage(place.coverage_percent)} der Straßenseiten sind erfasst, insgesamt gibt es mehr Stellplätze.`
-        : `Am Straßenrand, ${coverage(place.coverage_percent)} der Straßenseiten sind erfasst.`
+        : `Am Straßenrand, ${coverage(place.coverage_percent)} der Straßenseiten sind erfasst.`,
+    )
   } else {
     $('total').textContent = sums ? number(shown.reduce((sum, key) => sum + sums[key], 0)) : '–'
   }
@@ -553,7 +569,7 @@ async function countArea() {
     return features.map((feature) => feature.properties)
   }
   visible = null
-  $('note').textContent = 'Wird gezählt …'
+  note('Wird gezählt …')
   showNumbers()
   try {
     const [found, border] = await Promise.all([
@@ -561,7 +577,7 @@ async function countArea() {
       load('segment', `INTERSECTS(geom,${borderText(area)})`, 'id'),
     ])
     if (found.length >= LIMIT) {
-      $('note').textContent = 'Zu viele Parkstreifen auf einmal, bitte eine kleinere Fläche zeichnen.'
+      note('Zu viele Parkstreifen auf einmal, bitte eine kleinere Fläche zeichnen.')
       return
     }
     const cut = new Map(border.map(({ id }) => [id, 0]))
@@ -573,11 +589,11 @@ async function countArea() {
     )
     for (const { segment_id: id } of spaces.flat()) cut.set(id, cut.get(id) + 1)
     visible = found.map((row) => (cut.has(row.id) ? { ...row, capacity: cut.get(row.id) } : row))
-    $('note').textContent = 'Am Straßenrand, soweit in OpenStreetMap erfasst.'
+    note('Am Straßenrand, soweit in OpenStreetMap erfasst.')
   } catch (error) {
     if (signal.aborted) return
     console.error(error)
-    $('note').textContent = 'Die API antwortet gerade nicht.'
+    note('Die API antwortet gerade nicht.')
   }
   showNumbers()
 }
@@ -590,7 +606,7 @@ async function countVisible() {
   if (place) return
   if (map.getZoom() < MIN_COUNT_ZOOM) {
     visible = null
-    $('note').textContent = 'Zum Zählen näher heranzoomen oder ein Gebiet auf der Karte anklicken.'
+    note('Zum Zählen näher heranzoomen oder ein Gebiet auf der Karte anklicken.')
     return showNumbers()
   }
   running = new AbortController()
@@ -606,18 +622,18 @@ async function countVisible() {
     const { features } = await getJson(url, { signal })
     if (features.length >= LIMIT) {
       visible = null
-      $('note').textContent = 'Zu viele Parkstreifen auf einmal, bitte näher heranzoomen.'
+      note('Zu viele Parkstreifen auf einmal, bitte näher heranzoomen.')
     } else {
       const turned = isTurned()
       const inside = turned ? features.filter(isVisible) : features
       visible = inside.map((feature) => feature.properties)
-      $('note').textContent = 'Am Straßenrand, soweit in OpenStreetMap erfasst.'
+      note('Am Straßenrand, soweit in OpenStreetMap erfasst.')
     }
   } catch (error) {
     if (signal.aborted) return
     console.error(error)
     visible = null
-    $('note').textContent = 'Die API antwortet gerade nicht.'
+    note('Die API antwortet gerade nicht.')
   }
   showNumbers()
 }
@@ -727,35 +743,53 @@ function update() {
 
 // ---- Eigene Fläche
 
+let popup
+/** Fenster auf der Karte. Es nimmt den Fokus und gibt ihn beim Schließen an die Karte zurück. */
+function showPopup(lngLat, content, options = { maxWidth: '20rem' }) {
+  popup?.remove()
+  popup = new maplibregl.Popup(options).setLngLat(lngLat).setDOMContent(asDialog(content)).addTo(map)
+  popup.on('close', () => {
+    if (document.activeElement === document.body) map.getCanvas().focus({ preventScroll: true })
+  })
+  return popup
+}
+/** Damit Screenreader beim Öffnen die Überschrift vorlesen. */
+const asDialog = (content) =>
+  Object.assign(content, { role: 'dialog', ariaLabel: content.querySelector('h3')?.textContent ?? 'Eckpunkt' })
+
 const pen = drawing(map, {
   show: (points, editable) => map.getSource('area').setData(shape(points, editable)),
   finished: (points) => chooseArea(points, false),
-  corner(point, remove) {
-    const popup = new maplibregl.Popup({ offset: 8 })
-    const button = element('button', { type: 'button', textContent: 'Eckpunkt entfernen' })
-    button.addEventListener('click', () => {
-      popup.remove()
-      remove()
-    })
-    const content = element('div', {}, remove ? button : 'Drei Eckpunkte sind nötig.')
-    popup.setLngLat(point).setDOMContent(content).addTo(map)
+  corner(point, move, remove) {
+    const choice = (textContent, choose) => {
+      const button = element('button', { type: 'button', textContent })
+      button.addEventListener('click', () => {
+        opened.remove()
+        choose()
+      })
+      return button
+    }
+    const buttons = [choice('Eckpunkt verschieben', move), ...(remove ? [choice('Eckpunkt entfernen', remove)] : [])]
+    const opened = showPopup(point, element('div', { className: 'corner' }, ...buttons), { offset: 8 })
   },
   hint: (text) => ($('draw-hint').textContent = text),
 })
 
 function showPen() {
+  const focused = document.activeElement
   $('draw').hidden = pen.active
   $('draw').textContent = area ? 'Neu zeichnen' : 'Eigene Fläche zeichnen'
   $('draw-finish').hidden = $('draw-undo').hidden = !pen.active
   $('draw-hint').hidden = !pen.active && !area
   $('draw-remove').hidden = !pen.active && !area
   $('draw-remove').textContent = pen.active ? 'Abbrechen' : 'Fläche entfernen'
+  // Verschwindet der gerade gedrückte Knopf, stünde die Tastatur sonst wieder am Anfang der Seite.
+  if (['draw', 'draw-finish', 'draw-undo', 'draw-remove'].includes(focused?.id) && focused.hidden)
+    $(pen.active ? 'draw-finish' : 'draw').focus({ preventScroll: true })
 }
 
-let placePopup // Fenster zum gewählten Gebiet, siehe pickPlace()
-
 function dropArea() {
-  placePopup?.remove()
+  popup?.remove()
   pen.stop()
   area = null
   showPen()
@@ -788,6 +822,8 @@ $('draw').addEventListener('click', async () => {
   await clearChoice()
   pen.start()
   showPen()
+  // Dort geht es weiter: Enter setzt Eckpunkte, siehe Fadenkreuz.
+  map.getCanvas().focus({ preventScroll: true })
   countVisible()
   // Auf dem Handy steht die Karte über den Knöpfen.
   map.getContainer().scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -800,7 +836,9 @@ $('draw-remove').addEventListener('click', () => {
   countVisible()
 })
 addEventListener('keydown', ({ key }) => {
-  if (key === 'Escape' && pen.active) $('draw-remove').click()
+  if (key !== 'Escape') return
+  if (popup?.isOpen()) popup.remove()
+  else if (!pen.release() && pen.active) $('draw-remove').click()
 })
 
 for (const [key, { label }] of Object.entries(THEMES)) $('theme').add(new Option(label, key))
@@ -826,7 +864,7 @@ map.on('moveend', () => {
 // Aus einem Link können andere Ebenen kommen, dann soll man sie sehen.
 $('layer-choice').open = Object.entries(LAYERS).some(([key, { on }]) => Boolean(on) !== (key === 'segment'))
 $('layers').append(
-  ...Object.entries(LAYERS).map(([key, { label, color, ids, on, from }]) => {
+  ...Object.entries(LAYERS).map(([key, { label, color, form, ids, on, from }]) => {
     const box = element('input', { type: 'checkbox', checked: Boolean(on) })
     box.addEventListener('change', async () => {
       LAYERS[key].on = box.checked
@@ -837,14 +875,14 @@ $('layers').append(
       if (box.checked && from && map.getZoom() < from) map.easeTo({ zoom: from + 0.5 })
     })
     // Parkstreifen und Ebenen mit Legende haben mehrere Farben.
-    const row = element('label', {}, box, ...(key === 'segment' || !color ? [] : [swatch(color)]), label)
+    const row = element('label', {}, box, ...(key === 'segment' || !color ? [] : [swatch(color, form)]), label)
     row.append(element('small', { textContent: `ab ZL ${from ?? MIN_ZOOM}`, title: 'Zoomstufe, ab der die Ebene erscheint' }))
     if (!LEGENDS[key]) return element('li', {}, row)
     const legend = element(
       'ul',
       { className: 'legend' },
       ...Object.entries(LEGENDS[key]).map(([value, [name, shade]]) =>
-        element('li', {}, swatch(shade), name, ...(key === 'tag_issue' ? [issueCounts[value]] : [])),
+        element('li', {}, swatch(shade, key === 'tag_issue' ? 'dot' : ''), name, ...(key === 'tag_issue' ? [issueCounts[value]] : [])),
       ),
       ...(key === 'tag_issue' ? [element('li', {}, issueWhere, issueTotal)] : []),
     )
@@ -931,6 +969,8 @@ async function chooseStreet(id, move = true) {
 }
 
 $('clear').addEventListener('click', async () => {
+  // Der Knopf verschwindet gleich, siehe showPen()
+  $('share').focus({ preventScroll: true })
   await clearChoice()
   countVisible()
 })
@@ -948,8 +988,9 @@ function showHits(message) {
       hit.addEventListener('click', () => take(choose))
       return hit
     }),
-    ...(message ? [element('li', { className: 'muted', textContent: message })] : []),
+    ...(message ? [element('li', { className: 'muted', ariaHidden: 'true', textContent: message })] : []),
   )
+  $('spoken').textContent = message ?? (hits.length ? `${hits.length} Treffer` : '')
   const open = Boolean(hits.length || message)
   $('hits').hidden = !open
   $('place').ariaExpanded = String(open)
@@ -1001,7 +1042,7 @@ async function search() {
       return { name, detail: [area, ...towns].join(', '), choose: () => chooseStreet(id) }
     })
     hits = [...found, ...streets]
-    showHits(hits.length ? '' : 'Nichts gefunden. Gesucht wird nur in den importierten Regionen, ohne Hausnummern.')
+    showHits(hits.length ? undefined : 'Nichts gefunden. Gesucht wird nur in den importierten Regionen, ohne Hausnummern.')
   } catch (error) {
     if (signal.aborted) return
     console.error(error)
@@ -1211,18 +1252,17 @@ async function pickPlace(id, lngLat) {
   const isCloser = map.cameraForBounds(bounds, FIT).zoom > map.getZoom()
   const zoom = element('button', { type: 'button', textContent: isCloser ? 'Heranzoomen' : 'Ganzes Gebiet zeigen' })
   zoom.addEventListener('click', () => {
-    placePopup.remove()
+    popup.remove()
     map.fitBounds(bounds, { ...FIT, animate: true, duration: 900 })
   })
-  const content = details(
+  showPopup(lngLat, details(
     place.name,
     [
       ['Stellplätze', number(place.capacity)],
       ['Straßenseiten erfasst', coverage(place.coverage_percent)],
     ],
     element('p', { className: 'links' }, zoom),
-  )
-  placePopup = new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(lngLat).setDOMContent(content).addTo(map)
+  ))
 }
 
 // Ohne Maus bliebe das zuletzt angetippte Gebiet hervorgehoben.
@@ -1255,9 +1295,12 @@ map.on('mousemove', ({ point, lngLat, originalEvent }) => {
 map.on('mouseout', () => highlight())
 map.on('zoomend', () => map.getZoom() >= MIN_ZOOM && highlight())
 
-map.on('click', (event) => {
+map.on('click', (event) => press(event, 4))
+
+/** Klick auf die Karte oder Enter am Fadenkreuz */
+function press(event, reach) {
   if (pen.click(event)) return
-  const box = boxAround(event.point, 4)
+  const box = boxAround(event.point, reach)
   const feature = featureIn(box)
   if (!feature) {
     const district = districtAt(event.point)
@@ -1278,7 +1321,7 @@ map.on('click', (event) => {
       ['Grund', reason],
       ['gilt für', streets],
     ]))
-    new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content).addTo(map)
+    showPopup(event.lngLat, content)
     return
   }
   if (feature.source === 'tag_issue') {
@@ -1291,7 +1334,7 @@ map.on('click', (event) => {
       return
     }
     const content = element('div', { className: 'issues' }, ...unique.map(issue))
-    new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content).addTo(map)
+    showPopup(event.lngLat, content)
     return
   }
   const p = feature.properties
@@ -1303,11 +1346,73 @@ map.on('click', (event) => {
     ...DETAILS[feature.source](p, lot),
     links(object, `${items(feature.source)}?id=${p.id}`),
   )
-  const popup = new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content()).addTo(map)
+  const opened = showPopup(event.lngLat, content())
   if (feature.source === 'parking_entrance') {
-    lotOf(feature).then((lot) => lot && popup.setDOMContent(content(lot))).catch(console.error)
+    lotOf(feature).then((lot) => lot && opened.isOpen() && opened.setDOMContent(asDialog(content(lot)))).catch(console.error)
   }
+}
+
+// ---- Fadenkreuz: die Karte mit der Tastatur bedienen
+
+const REACH = 10 // Pixel, wie beim Zeichnen
+const STEP = 14 // Pixel je Tastendruck, so liegt jede Stelle in Reichweite
+const DIRECTIONS = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }
+const canvas = map.getCanvas()
+const aimText = element('p', { className: 'aim', role: 'status' })
+map.getContainer().append(element('div', { className: 'crosshair', ariaHidden: 'true' }), aimText)
+let byKeyboard = false
+let aiming = false
+
+const middle = () => ({ lngLat: map.getCenter(), point: map.project(map.getCenter()), byKeyboard: true })
+
+/** Nennt, was unter dem Fadenkreuz liegt und was Enter dort tut. */
+function describeAim() {
+  if (!aiming) return
+  const event = middle()
+  let text = pen.aim(event)
+  if (!text) {
+    const feature = featureIn(boxAround(event.point, REACH))
+    const district = !feature && districtAt(event.point)
+    if (feature) {
+      const [key, { label }] = Object.entries(LAYERS).find(([, { ids }]) => ids.includes(feature.layer.id))
+      const kind = key === 'segment' ? `, ${named(theme, feature.properties[theme])}` : ''
+      text = `${label}${kind}. Enter zeigt mehr.`
+    } else if (district) text = `${district.properties.name}. Enter wählt das Gebiet aus.`
+    else text = 'Hier ist nichts eingetragen. Pfeiltasten verschieben die Karte, gedrückt halten geht schneller. Plus und Minus zoomen.'
+  }
+  if (aimText.textContent !== text) aimText.textContent = text
+}
+function aim(on) {
+  aiming = on
+  map.getContainer().classList.toggle('aiming', on)
+  if (on) loaded.then(describeAim)
+  else aimText.textContent = ''
+}
+
+addEventListener('keydown', () => (byKeyboard = true), true)
+addEventListener('pointerdown', () => {
+  byKeyboard = false
+  if (aiming) aim(false)
+}, true)
+canvas.addEventListener('focus', () => byKeyboard && aim(true))
+canvas.addEventListener('blur', () => aim(false))
+canvas.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const direction = DIRECTIONS[event.key]
+  if (direction && !aiming) aim(true)
+  // Gedrückt gehalten verschiebt MapLibre in großen Schritten.
+  if (direction && !event.repeat) map.panBy(direction, { animate: false })
+  else if (event.key === 'Enter' && aiming) {
+    if (!event.repeat) press(middle(), REACH)
+    describeAim()
+  } else return
+  event.preventDefault()
+  event.stopPropagation()
 })
+map.on('move', () => aiming && pen.hover(middle()))
+map.on('moveend', describeAim)
+map.on('idle', describeAim)
+
 for (const { ids } of [...Object.values(LAYERS), { ids: ['districts'] }]) {
   for (const id of ids) {
     map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'))
@@ -1322,7 +1427,7 @@ loadRegionNames().catch(console.error)
 const failed = (error) => {
   console.error(error)
   running?.abort()
-  $('note').textContent = 'Die Auswahl aus dem Link ließ sich nicht laden. Bitte die Seite neu laden.'
+  note('Die Auswahl aus dem Link ließ sich nicht laden. Bitte die Seite neu laden.')
 }
 if (wanted.place) choosePlace(wanted.place, !hasPosition).catch(failed)
 else if (wanted.street) chooseStreet(wanted.street, !hasPosition).catch(failed)
