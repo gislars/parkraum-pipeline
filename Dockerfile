@@ -16,6 +16,8 @@ USER 1000:1000
 
 FROM base AS runtime
 COPY src ./src
+# Die QGIS-Stile im Export nutzen die Farben der Website.
+COPY web/site/colors.mjs ./src/parkraum/
 RUN uv sync --frozen --no-cache --no-dev --no-editable
 USER 1000:1000
 ENTRYPOINT ["parkraum"]

@@ -3,8 +3,11 @@
 import csv
 import json
 import os
+import re
+import sqlite3
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,6 +29,13 @@ from parkraum.regions import enqueue_missing
 
 STYLE = Path(__file__).parent / "lua" / "style.lua"
 OSM2PGSQL_OPTIONS = ["--slim", "--output=flex", f"--style={STYLE}", "--middle-schema=osm"]
+# Je Ebene ein Stil für QGIS. Statt Farben stehen dort Namen aus `colors.mjs`.
+QGIS_STYLES = Path(__file__).parent / "qgis"
+# Im Image liegt eine Kopie neben dieser Datei, siehe Dockerfile.
+COLORS = (
+    Path(__file__).parent / "colors.mjs",
+    Path(__file__).parents[2] / "web" / "site" / "colors.mjs",
+)
 EXPORT_LAYERS = (
     "segment",
     "space",
@@ -194,7 +204,9 @@ def export(
         else:
             where = _inside(f"api.{layer}", region) if region else ""
         query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
-        written.append(_write(target / f"{layer}{suffix}.{file_format}", query, source))
+        written.append(
+            _write(target / f"{layer}{suffix}.{file_format}", query, source, style=layer)
+        )
     names = ", ".join(f"t.{name}" for name in columns)
     query = (
         f"select {names} from api.statistics as t{statistics_condition}"  # noqa: S608
@@ -313,6 +325,7 @@ def _describe_files(conn: Connection, folder: Path, region: str, label: str) -> 
         lines += [title, *(f"  {name:{width}}  {text}" for name, text in files.items()), ""]
     lines += [
         "GeoPackage (.gpkg) und GeoJSON öffnet zum Beispiel QGIS. Koordinaten: WGS 84 (EPSG:4326).",
+        "Die Kartendateien unter „Daten“ öffnet QGIS gleich in den Farben der Website.",
         "Bei Nutzung oder Weitergabe Quelle und Lizenz nennen: © OpenStreetMap-Mitwirkende, ODbL",
     ]
     return [
@@ -405,6 +418,48 @@ def _add_sheets(path: Path, source: dict[str, str], columns: dict[str, str]) -> 
             _run(["ogr2ogr", "-f", "XLSX", "-update", str(path), str(table), "-nln", name])
 
 
+def map_colors() -> dict[str, str]:
+    """Farben der Karte, gemeinsam mit der Website."""
+    text = next(path for path in COLORS if path.exists()).read_text(encoding="utf-8")
+    return dict(json.loads(text.rpartition("export default")[2]))
+
+
+def qgis_style(layer: str) -> str | None:
+    """Stil einer Ebene, setzt Farben ein: `{green}`, mit Deckkraft `{parking_lot:0.6}`."""
+    path = QGIS_STYLES / f"{layer}.qml"
+    if not path.exists():
+        return None
+    colors = map_colors()
+
+    def insert(match: re.Match[str]) -> str:
+        red, green, blue = bytes.fromhex(colors[match[1]][1:])
+        return f"{red},{green},{blue},{round(255 * float(match[2] or 1))}"
+
+    return re.sub(r"\{(\w+)(?::([\d.]+))?\}", insert, path.read_text(encoding="utf-8"))
+
+
+def _add_style(path: Path, table: str, qml: str) -> None:
+    """Legt den Stil so ab, wie QGIS ihn selbst in einem GeoPackage speichert."""
+    with closing(sqlite3.connect(path)) as file, file:
+        file.execute(
+            "create table layer_styles (id integer primary key autoincrement not null,"
+            " f_table_catalog text(256), f_table_schema text(256), f_table_name text(256),"
+            " f_geometry_column text(256), styleName text(30), styleQML text, styleSLD text,"
+            " useAsDefault boolean, description text, owner text(30), ui text(30),"
+            " update_time datetime default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))"
+        )
+        file.execute(
+            "insert into gpkg_contents (table_name, data_type, identifier)"
+            " values ('layer_styles', 'attributes', 'layer_styles')"
+        )
+        file.execute(
+            "insert into layer_styles (f_table_catalog, f_table_schema, f_table_name,"
+            " f_geometry_column, styleName, styleQML, styleSLD, useAsDefault, description, owner)"
+            " values ('', '', ?, 'geom', 'Parkraum', ?, '', 1, 'Farben wie auf der Karte', '')",
+            (table, qml),
+        )
+
+
 def write_text(path: Path, content: str) -> Path:
     """Schreibt die Datei vollständig und ersetzt sie dann."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -415,7 +470,11 @@ def write_text(path: Path, content: str) -> Path:
 
 
 def _write(
-    path: Path, query: str, source: dict[str, str], columns: dict[str, str] | None = None
+    path: Path,
+    query: str,
+    source: dict[str, str],
+    columns: dict[str, str] | None = None,
+    style: str | None = None,
 ) -> Path:
     """Schreibt erst vollständig und ersetzt dann: keine halben Dateien."""
     driver = {**EXPORT_DRIVERS, **TABLE_DRIVERS}[path.suffix[1:]]
@@ -428,6 +487,8 @@ def _write(
     _run(["ogr2ogr", "-f", driver, str(partial), database, *options])
     if driver == "XLSX":
         _add_sheets(partial, source, columns or {})
+    if driver == "GPKG" and style and (qml := qgis_style(style)):
+        _add_style(partial, path.stem, qml)
     partial.replace(path)
     return path
 

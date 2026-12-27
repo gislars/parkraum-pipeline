@@ -11,6 +11,7 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   GPX-Datei weiter.
 - **Karte mit der Tastatur bedienen:** Ein Fadenkreuz in der Kartenmitte zeigt die Auskunft und zeichnet Flächen.
   Eckpunkte lassen sich auch ohne Ziehen verschieben.
+- **Stil für QGIS:** Die Kartendateien der Downloads öffnen sich in QGIS in den Farben der Website.
 
 ### Geändert
 - **Plätze nur für andere Fahrzeuge als Pkw**, etwa für Einsatzfahrzeuge oder Busse, gelten in `parking_rule` als

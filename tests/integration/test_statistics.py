@@ -225,13 +225,25 @@ def test_every_export_names_its_source_and_columns(town, run, command, tmp_path)
     assert len(files) == len(EXPORT_LAYERS)
     for path in files:
         with closing(sqlite3.connect(path)) as file:
-            [(description,)] = file.execute("select description from gpkg_contents")
+            [(description,)] = file.execute(
+                "select description from gpkg_contents where data_type = 'features'"
+            )
             [(metadata,)] = file.execute(
                 "select metadata from gpkg_metadata where metadata like '%QUELLE%'"
             )
         assert source in description, path.name
         assert "ODbL" in description, path.name
         assert source in metadata, path.name
+        # QGIS sucht den Stil unter dem Namen der Tabelle.
+        with closing(sqlite3.connect(path)) as file:
+            styled = file.execute("select 1 from gpkg_contents where table_name = 'layer_styles'")
+            assert bool(styled.fetchall()) == (path.stem != "statistics"), path.name
+            if path.stem != "statistics":
+                assert file.execute(
+                    "select f_table_name, f_geometry_column, useAsDefault from layer_styles"
+                    " inner join gpkg_geometry_columns on table_name = f_table_name"
+                    " and column_name = f_geometry_column"
+                ).fetchall() == [(path.stem, "geom", 1)]
     with zipfile.ZipFile(tmp_path / "statistics.xlsx") as file:
         assert 'name="Quelle"' in file.read("xl/workbook.xml").decode()
         assert 'name="Erläuterung"' in file.read("xl/workbook.xml").decode()

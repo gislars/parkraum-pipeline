@@ -1,6 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
+import COLORS from './colors.mjs'
 import {
-  $, COLORS, DASHED, GERMAN, MANAGEMENT, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled, within,
+  $, DASHED, GERMAN, MANAGEMENT, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled, within,
 } from './common.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
@@ -46,17 +47,17 @@ const THEMES = {
 }
 // Bei Farbfehlsichtigkeit an Helligkeit und Form unterscheidbar, die Form zeigt auch die Legende, siehe swatch()
 const LAYERS = {
-  segment: { label: 'Parkstreifen', color: '#0b5cad', ids: ['segment_edge', 'segment', 'segment_unknown'], on: true },
-  space: { label: 'Einzelne Stellplätze', color: '#a080a0', form: 'dot', ids: ['space'], from: 17 },
-  parking_area: { label: 'Parkflächen an der Straße', color: '#8fb8e0', ids: ['parking_area', 'parking_area_border'] },
+  segment: { label: 'Parkstreifen', color: COLORS.accent, ids: ['segment_edge', 'segment', 'segment_unknown'], on: true },
+  space: { label: 'Einzelne Stellplätze', color: COLORS.space, form: 'dot', ids: ['space'], from: 17 },
+  parking_area: { label: 'Parkflächen an der Straße', color: COLORS.parking_area, ids: ['parking_area', 'parking_area_border'] },
   parking_lot: {
     label: 'Parkplätze und Garagen',
-    color: '#ffe080',
+    color: COLORS.parking_lot,
     ids: ['parking_lot', 'parking_lot_border', 'parking_lot_point'],
   },
-  parking_entrance: { label: 'Einfahrten von Garagen', color: '#7a3ff2', form: 'ring', ids: ['parking_entrance'] },
-  no_parking: { label: 'Kein Parken laut OSM', color: '#000000', form: 'line', ids: ['no_parking_edge', 'no_parking'] },
-  kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: '#e0409a', form: 'dashes', ids: ['kerb_line_edge', 'kerb_line'] },
+  parking_entrance: { label: 'Einfahrten von Garagen', color: COLORS.parking_entrance, form: 'ring', ids: ['parking_entrance'] },
+  no_parking: { label: 'Kein Parken laut OSM', color: COLORS.no_parking, form: 'line', ids: ['no_parking_edge', 'no_parking'] },
+  kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: COLORS.not_recorded, form: 'dashes', ids: ['kerb_line_edge', 'kerb_line'] },
   cutout: { label: 'Freigehaltene Flächen', ids: ['cutout', 'cutout_edge', 'cutout_border'], from: 15 },
   // Wenige Punkte, die man aus der Ferne finden soll
   tag_issue: { label: 'Hinweise zu OSM-Daten', ids: ['tag_issue'], from: 8 },
@@ -180,7 +181,7 @@ const map = new maplibregl.Map({
         maxzoom: MIN_ZOOM,
         // Sichtbar ist nur das Gebiet unter dem Mauszeiger: Sie liegen übereinander und würden sich aufschaukeln.
         paint: {
-          'fill-color': '#0b5cad',
+          'fill-color': COLORS.accent,
           'fill-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], 0.18, 0],
         },
       },
@@ -190,29 +191,29 @@ const map = new maplibregl.Map({
         source: 'statistics',
         'source-layer': 'api.statistics',
         maxzoom: MIN_ZOOM,
-        paint: { 'line-color': '#0b5cad', 'line-width': 1, 'line-opacity': 0.8 },
+        paint: { 'line-color': COLORS.accent, 'line-width': 1, 'line-opacity': 0.8 },
       },
       layer('parking_lot', 'fill', 'parking_lot', {
         'fill-color': LAYERS.parking_lot.color,
         'fill-opacity': 0.6,
       }, { filter: ['==', ['geometry-type'], 'Polygon'] }),
       // Die Farben der Flächen sind für sich zu hell, erkennbar macht sie der Rand.
-      layer('parking_lot_border', 'line', 'parking_lot', { 'line-color': '#8a6a00', 'line-width': 1 }, {
+      layer('parking_lot_border', 'line', 'parking_lot', { 'line-color': COLORS.parking_lot_border, 'line-width': 1 }, {
         filter: ['==', ['geometry-type'], 'Polygon'],
       }),
       layer('parking_lot_point', 'circle', 'parking_lot', {
         'circle-color': LAYERS.parking_lot.color,
         'circle-radius': 5,
-        'circle-stroke-color': '#8a6a00',
+        'circle-stroke-color': COLORS.parking_lot_border,
         'circle-stroke-width': 1,
       }, { filter: ['==', ['geometry-type'], 'Point'] }),
       layer('parking_area', 'fill', 'parking_area', {
         'fill-color': LAYERS.parking_area.color,
         'fill-opacity': 0.7,
       }),
-      layer('parking_area_border', 'line', 'parking_area', { 'line-color': '#2f6496', 'line-width': 1 }),
+      layer('parking_area_border', 'line', 'parking_area', { 'line-color': COLORS.parking_area_border, 'line-width': 1 }),
       // Heller Rand auf dem Luftbild wie bei den Parkstreifen
-      layer('no_parking_edge', 'line', 'kerb_line', { 'line-color': '#fff', 'line-width': width(1), 'line-opacity': 0 }, {
+      layer('no_parking_edge', 'line', 'kerb_line', { 'line-color': COLORS.white, 'line-width': width(1), 'line-opacity': 0 }, {
         filter: ['==', ['get', 'status'], 'no_parking'],
         layout: { visibility: LAYERS.no_parking.on ? 'visible' : 'none' },
       }),
@@ -223,7 +224,7 @@ const map = new maplibregl.Map({
         filter: ['==', ['get', 'status'], 'no_parking'],
         layout: { visibility: LAYERS.no_parking.on ? 'visible' : 'none' },
       }),
-      layer('kerb_line_edge', 'line', 'kerb_line', { 'line-color': '#fff', 'line-width': width(1.1), 'line-opacity': 0 }, {
+      layer('kerb_line_edge', 'line', 'kerb_line', { 'line-color': COLORS.white, 'line-width': width(1.1), 'line-opacity': 0 }, {
         filter: ['==', ['get', 'status'], 'unknown'],
       }),
       layer('kerb_line', 'line', 'kerb_line', {
@@ -240,21 +241,21 @@ const map = new maplibregl.Map({
         type: 'line',
         source: 'street',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#7fe3f0', 'line-opacity': 0.8, 'line-width': width(2.6) },
+        paint: { 'line-color': COLORS.street, 'line-opacity': 0.8, 'line-width': width(2.6) },
       },
       // Rand, damit sich die Streifen vom Hintergrund abheben, siehe showBackground()
       layer('segment_edge', 'line', 'segment', { 'line-color': COLORS.dark, 'line-width': width(1.5) }),
       layer('segment', 'line', 'segment', { 'line-color': COLORS.dark, 'line-width': width(1) }),
       // Helle Striche für die Klasse ohne Angabe, siehe update()
-      layer('segment_unknown', 'line', 'segment', { 'line-color': '#fff', 'line-width': width(0.35), 'line-dasharray': [4, 4] }),
+      layer('segment_unknown', 'line', 'segment', { 'line-color': COLORS.white, 'line-width': width(0.35), 'line-dasharray': [4, 4] }),
       layer('space', 'circle', 'space', {
         'circle-color': LAYERS.space.color,
         'circle-radius': 3.5,
-        'circle-stroke-color': '#fff',
+        'circle-stroke-color': COLORS.white,
         'circle-stroke-width': 1.5,
       }, { minzoom: LAYERS.space.from }),
       layer('parking_entrance', 'circle', 'parking_entrance', {
-        'circle-color': '#fff',
+        'circle-color': COLORS.white,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 2, 16, 4],
         'circle-stroke-color': LAYERS.parking_entrance.color,
         'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 16, 3],
@@ -262,28 +263,28 @@ const map = new maplibregl.Map({
       layer('tag_issue', 'circle', 'tag_issue', {
         'circle-color': issueColor,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 11, 5, 16, 8],
-        'circle-stroke-color': '#fff',
+        'circle-stroke-color': COLORS.white,
         'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 11, 1.5, 16, 2],
       }),
       {
         id: 'place',
         type: 'line',
         source: 'place',
-        paint: { 'line-color': '#1c2530', 'line-width': 2.5 },
+        paint: { 'line-color': COLORS.text, 'line-width': 2.5 },
       },
       {
         id: 'area',
         type: 'fill',
         source: 'area',
         filter: ['==', ['geometry-type'], 'Polygon'],
-        paint: { 'fill-color': '#1c2530', 'fill-opacity': 0.1 },
+        paint: { 'fill-color': COLORS.text, 'fill-opacity': 0.1 },
       },
       {
         id: 'area_border',
         type: 'line',
         source: 'area',
         filter: ['==', ['geometry-type'], 'LineString'],
-        paint: { 'line-color': '#1c2530', 'line-width': 2, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': COLORS.text, 'line-width': 2, 'line-dasharray': [3, 2] },
       },
       {
         id: 'area_corner',
@@ -291,9 +292,9 @@ const map = new maplibregl.Map({
         source: 'area',
         filter: ['==', ['geometry-type'], 'Point'],
         paint: {
-          'circle-color': '#fff',
+          'circle-color': COLORS.white,
           'circle-radius': ['case', ['get', 'middle'], 3, 5.5],
-          'circle-stroke-color': '#1c2530',
+          'circle-stroke-color': COLORS.text,
           'circle-stroke-width': ['case', ['get', 'middle'], 1, 2],
         },
       },
@@ -366,10 +367,10 @@ function showBackground(value, newOpacity) {
   const aerial = value === 'luftbild'
   for (const id of ['no_parking_edge', 'kerb_line_edge']) map.setPaintProperty(id, 'line-opacity', aerial ? 0.9 : 0)
   const isDark = aerial && opacity > 50
-  map.setPaintProperty('segment_edge', 'line-color', isDark ? '#fff' : COLORS.dark)
-  map.setPaintProperty('cutout_edge', 'line-color', isDark ? '#fff' : COLORS.dark)
-  map.setPaintProperty('tag_issue', 'circle-stroke-color', isDark ? '#fff' : COLORS.dark)
-  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', isDark ? '#fff' : '#1c2530')
+  map.setPaintProperty('segment_edge', 'line-color', isDark ? COLORS.white : COLORS.dark)
+  map.setPaintProperty('cutout_edge', 'line-color', isDark ? COLORS.white : COLORS.dark)
+  map.setPaintProperty('tag_issue', 'circle-stroke-color', isDark ? COLORS.white : COLORS.dark)
+  for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', isDark ? COLORS.white : COLORS.text)
   writeAddress()
 }
 

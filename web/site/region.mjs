@@ -1,4 +1,5 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
+import COLORS from './colors.mjs'
 import {
   $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, boundsOf, coverage, coverageCell, details, element, getJson, items, loadRegions,
   number, share, showTable, swatch,
@@ -15,7 +16,7 @@ const LEVELS = {
   10: 'Stadtteile',
   11: 'Viertel',
 }
-const BLUES = ['#cfe1f5', '#9cc3ea', '#5f9bd6', '#2a69ad', '#0c3a70']
+const BLUES = COLORS.scale
 const METRICS = {
   coverage_percent: { label: 'Anteil erfasst', unit: ' %', digits: 1, steps: [25, 50, 75, 90] },
   per_kerb_km: { label: 'Stellplätze je km erfasster Straßenseite', unit: '', steps: [60, 80, 100, 120] },
@@ -198,7 +199,7 @@ function showAreas(levels, region) {
       layers: [
         { id: 'background', type: 'raster', source: 'background' },
         { id: 'area', type: 'fill', source: 'area', paint: { 'fill-opacity': 0.8, 'fill-color': NONE } },
-        { id: 'border', type: 'line', source: 'area', paint: { 'line-color': '#fff', 'line-width': 1.5 } },
+        { id: 'border', type: 'line', source: 'area', paint: { 'line-color': COLORS.white, 'line-width': 1.5 } },
       ],
     },
   })

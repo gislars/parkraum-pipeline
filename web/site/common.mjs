@@ -1,4 +1,5 @@
 // Gemeinsames von Karte und Regionenübersicht
+import COLORS from './colors.mjs'
 import { LngLatBounds } from './maplibre/maplibre-gl.mjs'
 
 export const $ = (id) => document.getElementById(id)
@@ -35,20 +36,8 @@ export const element = (tag, properties = {}, ...children) => {
   return node
 }
 
-// Bei Farbfehlsichtigkeit unterscheidbar: Der kleinste Abstand zweier Farben beträgt 12,8 (CIEDE2000), nachgerechnet
-// für Rot-, Grün- und Blauschwäche. Neue Farben ebenso prüfen, und nie zwei sehr dunkle zusammen: Die sind trotz
-// großem Abstand kaum zu unterscheiden.
-export const COLORS = {
-  blue: '#0462d3',
-  green: '#51b39a',
-  yellow: '#eaa000',
-  red: '#bc4e00',
-  purple: '#ad7ce8',
-  pale: '#d8f3ff',
-  dark: '#4a5058',
-}
 /** Klasse ohne Angabe: dunkel mit hellen Strichen, damit sie nicht nur an der Farbe erkennbar ist. */
-export const DASHED = `repeating-linear-gradient(90deg, ${COLORS.dark} 0 3px, #fff 3px 6px) center / 100% 35% no-repeat ${COLORS.dark}`
+export const DASHED = `repeating-linear-gradient(90deg, ${COLORS.dark} 0 3px, ${COLORS.white} 3px 6px) center / 100% 35% no-repeat ${COLORS.dark}`
 /** Farbfeld einer Legende, wahlweise in der Form auf der Karte: `dot`, `ring`, `line` oder `dashes` */
 export const swatch = (color, form = '') => {
   const node = element('i', { className: `swatch ${form}` })
@@ -150,7 +139,7 @@ export const GERMAN = {
   'CooperativeGesturesHandler.MobileHelpText': 'Karte mit zwei Fingern bewegen',
 }
 
-export const NONE = '#9aa3ad'
+export const NONE = COLORS.none
 export const MANAGEMENT = {
   label: 'Bewirtschaftung',
   values: {

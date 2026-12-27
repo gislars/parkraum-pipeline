@@ -1,9 +1,10 @@
 // Verlauf der Erfassung einer Region als Flächendiagramm
+import COLORS from './colors.mjs'
 import { $, element, getJson } from './common.mjs'
 
-const NEW = '#0b5cad'
-const OLD = '#b07c00'
-const NONE = '#eef1f4'
+const NEW = COLORS.accent
+const OLD = COLORS.old_tags
+const NONE = COLORS.track
 const YEAR = 365 * 24 * 3600 * 1000
 const [HEIGHT, LEFT, RIGHT, TOP, BOTTOM] = [320, 44, 12, 10, 290]
 
@@ -102,9 +103,9 @@ export async function showHistory(region, levels) {
     shape((point) => point.new, () => 0, NEW)
     shape((point) => point.all, (point) => point.new, OLD)
     const both = points.filter((point) => point.new > 0 && point.old > 0)
-    if (both.length) draw('polyline', { points: line(both, (point) => point.new).join(' '), fill: 'none', stroke: '#fff', 'stroke-width': 2 })
+    if (both.length) draw('polyline', { points: line(both, (point) => point.new).join(' '), fill: 'none', stroke: COLORS.white, 'stroke-width': 2 })
     for (const value of [0, 25, 50, 75, 100]) {
-      draw('line', { x1: LEFT, x2: right, y1: y(value), y2: y(value), stroke: value ? 'rgb(28 37 48 / .12)' : '#8a95a3' })
+      draw('line', { x1: LEFT, x2: right, y1: y(value), y2: y(value), stroke: value ? 'rgb(28 37 48 / .12)' : COLORS.axis })
       draw('text', { x: LEFT - 8, y: y(value) + 4, 'text-anchor': 'end' }, `${value} %`)
     }
     for (let year = first; year <= new Date(end.time).getUTCFullYear(); year++) {
@@ -116,10 +117,10 @@ export async function showHistory(region, levels) {
     const entries = [legend('heutiges Schema', NEW), legend('altes Schema (parking:lane)', OLD), legend('nicht erfasst', NONE)]
     if (area !== whole) {
       const compared = whole.points.filter(({ day }) => day >= from)
-      draw('polyline', { points: line(compared, (point) => point.all).join(' '), fill: 'none', stroke: '#1c2530', 'stroke-width': 2, 'stroke-dasharray': '6 4' })
+      draw('polyline', { points: line(compared, (point) => point.all).join(' '), fill: 'none', stroke: COLORS.text, 'stroke-width': 2, 'stroke-dasharray': '6 4' })
       entries.push(legend(`${region.label} insgesamt`))
     }
-    cursor = draw('line', { y1: TOP, y2: BOTTOM, stroke: '#1c2530', visibility: 'hidden' })
+    cursor = draw('line', { y1: TOP, y2: BOTTOM, stroke: COLORS.text, visibility: 'hidden' })
     tip.hidden = true
 
     const [before, now] = [points[0], points.at(-1)]
