@@ -79,7 +79,8 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 5. `040_strip`: Parkstreifen aus Straßenlinien, Parkflächen und einzelnen Stellplätzen
 6. `041_charging`: Stücke der Parkstreifen, die an einer Ladesäule zum Laden reserviert sind
 7. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
-8. `043_area_direction`: gerade Parkflächen geben ihrem Streifen die Richtung vor
+8. `043_area_direction`: gerade Parkflächen geben ihrem Streifen die Richtung und, wenn sie kaum am Bordstein liegen, die
+   Länge vor
 9. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
 10. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
 11. `050_cutout`: gesperrte Flächen mit Grund

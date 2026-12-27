@@ -283,6 +283,68 @@ def test_area_beyond_the_tagged_width_is_reported(osm, run):
     ]
 
 
+@pytest.mark.parametrize(
+    ("size", "tags", "detail"),
+    [
+        # Oschatzer Ring in Berlin
+        ((20, 4), {"orientation": "perpendicular", "capacity": "18"}, ("18", "20", "quer", "44")),
+        # Blochmannstraße: Die Plätze liegen wohl quer.
+        ((18, 5), {"capacity": "7"}, ("7", "18", "längs", "36")),
+        ((18, 5), {"orientation": "perpendicular", "capacity": "7"}, None),
+        # Eng, aber mit kleinen Autos möglich
+        ((18, 2), {"capacity": "4"}, None),
+        # Zwei Reihen hintereinander
+        ((20, 11), {"orientation": "perpendicular", "capacity": "16"}, None),
+        ((20, 9), {"orientation": "diagonal", "capacity": "14", "location": "median"}, None),
+        # Mansteinstraße: Motorräder brauchen weniger Platz.
+        (
+            (6, 3),
+            {
+                "orientation": "perpendicular",
+                "capacity": "4",
+                "access": "no",
+                "motorcycle": "designated",
+            },
+            None,
+        ),
+        # Eine kurz gezeichnete Fläche für ein Auto sagt nichts über die Anzahl.
+        ((2.5, 2), {"capacity": "1"}, None),
+    ],
+)
+def test_capacity_beyond_the_area_is_reported(osm, run, size, tags, detail):
+    osm.way((0, 0), (100, 0), parking__both="separate", width="8")
+    osm.area(20, 5, *size, **tags)
+    query = "select detail from api.tag_issue where code = 'capacity_beyond_length'"
+    if detail:
+        number, found, sides, needed = detail
+        text = (
+            f"capacity={number} passt nicht auf {found} m Länge,"
+            f" {sides} geparkt braucht das etwa {needed} m"
+        )
+    assert run()(query) == ([(text,)] if detail else [])
+
+
+def test_capacity_is_compared_with_the_area_itself(osm, run):
+    """Stockholmer Straße in Berlin: Nur ein Stück der eckigen Fläche liegt am Bordstein."""
+    osm.way((0, 0), (0, 50), parking__both="separate", width="8")
+    corners = (5, 20), (25, 20), (25, 40), (20, 40), (20, 25), (5, 25)
+    osm.polygon(*corners, orientation="perpendicular", capacity="13")
+    query = run()
+    assert query("select capacity from api.segment where length_m < 21") == [(13,)]
+    assert query("select code from api.tag_issue where code like 'capacity%'") == []
+
+
+def test_capacity_beyond_the_side_is_reported(osm, run):
+    """Freigehaltene Stellen zählen dabei nicht: Dort sagt die Anzahl nichts über den Tag."""
+    lane = {"parking__left": "lane", "parking__left__orientation": "perpendicular"}
+    osm.way((0, 0), (20, 0), **lane, parking__left__capacity="18")
+    osm.way((0, 200), (30, 200), **lane, parking__left__capacity="11")
+    osm.node((30, 200), highway="turning_circle")
+    query = "select side, detail from api.tag_issue where code = 'capacity_beyond_length'"
+    text = "capacity=18 passt nicht auf 20 m Länge, quer geparkt braucht das etwa 44 m"
+    assert run()(query) == [("left", text)]
+
+
 def test_width_says_nothing_beside_the_normal_carriageway(osm, run):
     """Nur die erste Fläche liegt längs neben der Straße, zu der `width` gehört."""
     lane = {"parking": "lane"}
@@ -302,6 +364,61 @@ def test_width_says_nothing_beside_the_normal_carriageway(osm, run):
     crossed = osm.area(20, 805, 30, 2, **lane)
     query = "select osm_id from api.tag_issue where code = 'area_beyond_width' order by osm_id"
     assert run()(query) == [(reported,), (crossed,)]
+
+
+ACROSS = {"orientation": "perpendicular"}
+
+
+@pytest.mark.parametrize(
+    ("x", "size", "tags", "length", "capacity"),
+    [
+        # Schönstraße in Berlin: Die Fläche liegt quer zur Straße.
+        (6, (30, 5), ACROSS, 30, 12),
+        (-36, (30, 5), ACROSS, 30, 12),
+        (6, (30, 5), {**ACROSS, "capacity": "14"}, 30, 14),
+        (6, (21, 2), {}, 21, 4),
+        # Ein einzelner Stellplatz ist nur tief, auch ein breiter.
+        (6, (5, 2.5), ACROSS, 2.5, 1),
+        (6, (7, 3.6), ACROSS, 3.6, 1),
+        # Zwei Reihen oder ein Platz mit Fahrweg
+        (6, (30, 12), ACROSS, 12, 5),
+    ],
+)
+def test_area_across_the_street_keeps_its_length(osm, run, x, size, tags, length, capacity):  # noqa: PLR0913, PLR0917
+    osm.way((0, 0), (0, 100), width="10", parking__both="separate")
+    osm.area(x, 40, *size, **tags)
+    query = run()
+    assert query("select length_m, capacity from api.segment") == [(near(length), capacity)]
+    assert query("select count(*) from api.space") == [(capacity,)]
+
+
+@pytest.mark.parametrize(("start", "length"), [(90, 40), (70, 30)])
+def test_area_beyond_the_end_of_the_street(osm, run, start, length):
+    """Hendrichplatz in Berlin: Die Straße endet, die Fläche nicht. Ein kurzer Rest zählt nicht."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(start, 5, 40, 2)
+    assert run()("select length_m from api.segment") == [(near(length),)]
+
+
+def test_overhang_of_a_diagonal_area_counts_once(osm, run):
+    """Die eigene Länge reicht schon von der vordersten bis zur hintersten Ecke."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.polygon((90, 5), (120, 5), (123.3, 9.5), (93.3, 9.5), orientation="diagonal")
+    assert run()("select length_m, capacity from api.segment") == [(near(33.3), 10)]
+
+
+def test_street_at_the_end_does_not_cut_the_area(osm, run):
+    """Querung und Bordstein der Straße liegen neben der Schmalseite, nicht an den Stellplätzen."""
+    osm.way((0, 0), (0, 42), (0, 100), width="10", parking__both="separate")
+    osm.node((0, 42), highway="crossing", crossing="zebra")
+    osm.area(7, 40, 30, 5, orientation="perpendicular")
+    query = run()
+    assert query("select length_m, capacity from api.segment") == [(near(30), 12)]
+    # Die Fläche liegt wie am Bordstein auf der Außenseite, dort steht auch die Beschriftung.
+    assert query(
+        "select st_intersects(st_transform(a.geom, 4326), s.label_geom)"
+        " from core.segment as s cross join osm.parking_area as a"
+    ) == [(True,)]
 
 
 @pytest.mark.parametrize(("side", "is_reported"), [("separate", False), ("no", True), (None, True)])
@@ -685,7 +802,7 @@ def test_two_diagonal_rows_on_the_median(osm, run):
     osm.polygon(*slanted(20, 31, depth=9, overhang=6), location="median", **DIAGONAL)
     query = run()
     assert query("select length_m, capacity from api.segment order by id") == [(near(31), 10)] * 2
-    starts = "select st_xmin(st_transform(geom, 25833)) from core.segment order by id"
+    starts = "select st_xmin(st_transform(geom, 25833)) from core.segment order by st_ymin(geom)"
     lower, upper = (x for (x,) in query(starts))
     assert upper - lower == near(6)
 

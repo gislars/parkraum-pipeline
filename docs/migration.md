@@ -97,6 +97,7 @@ Neue Anwendungen lesen das Schema `api`. Alle Spalten beschreibt das [Datenmodel
 | Einbahnstraßen und einseitiges Parken mit eigener Regel | eine Regel für alle ([ADR 0008](adr/0008-fahrgasse.md)) |
 | Bordstein knickt an der Teilung in Richtungsfahrbahnen mit der OSM-Linie | läuft außen gerade weiter ([ADR 0032](adr/0032-richtungsfahrbahnen.md)) |
 | Streifen an Parkflächen folgt jedem Knick der OSM-Linie | behält die Richtung der Fläche ([ADR 0033](adr/0033-richtung-der-parkflaechen.md)) |
+| Parkflächen quer zur Straße oder über deren Ende hinaus: aus der Fläche geschätzt | aus ihrer eigenen Länge berechnet ([ADR 0036](adr/0036-laenge-der-parkflaechen.md)) |
 
 ## Offene Wünsche aus dem alten Projekt
 

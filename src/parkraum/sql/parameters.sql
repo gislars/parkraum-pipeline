@@ -10,6 +10,9 @@ create table param (
     area_straight_m double precision not null,
     area_straight_share double precision not null,
     area_turn_min_cosine double precision not null,
+    area_kerb_share double precision not null,
+    area_row_min_depth double precision not null,
+    area_row_max_depth double precision not null,
     area_beyond_share double precision not null,
     separate_gap_m double precision not null,
     separate_min_m double precision not null,
@@ -33,6 +36,7 @@ create table param (
     max_stands double precision not null,
     -- Vier Stellen hat die Nummer eines Stellplatzes je Segment (070_space.sql).
     street_max_capacity double precision not null check (street_max_capacity < 10000),
+    capacity_max_crowding double precision not null,
     min_lane_m double precision not null,
     car_sharing_reach_m double precision not null,
     charging_reach_m double precision not null,

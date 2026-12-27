@@ -78,6 +78,7 @@ def test_issue_codes_are_described():
     from_sql = {
         "area_beyond_width",
         "area_without_road",
+        "capacity_beyond_length",
         "car_sharing_without_space",
         "lane_too_narrow",
         "parking_beyond_width",

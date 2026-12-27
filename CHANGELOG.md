@@ -9,6 +9,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 ### Geändert
 - **Schräge Parkflächen:** Streifen und berechnete Stellplätze richten sich nach der Kante an der Straße. Benachbarte
   Flächen überlappen sich dadurch kaum noch ([ADR 0035](docs/adr/0035-schraege-parkflaechen.md)).
+- **Parkflächen quer zur Straße** oder über deren Ende hinaus zählen mit ihrer ganzen Länge statt nur mit dem Stück am
+  Bordstein ([ADR 0036](docs/adr/0036-laenge-der-parkflaechen.md)).
 
 ## 0.2.0 – 2026-12-27
 
