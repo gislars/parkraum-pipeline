@@ -10,6 +10,11 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 - **Hinweise abarbeiten:** Die Karte öffnet Hinweise zu OSM-Daten in iD oder JOSM und gibt sie gesammelt an JOSM oder als
   GPX-Datei weiter.
 
+### Geändert
+- **Plätze nur für andere Fahrzeuge als Pkw**, etwa für Einsatzfahrzeuge oder Busse, gelten in `parking_rule` als
+  `reserved` statt als kostenlos oder unbekannt. Ebenso Kundenparkplätze und private Plätze mit Höchstparkdauer.
+  Dafür ist ein neuer Import nötig.
+
 ## 0.2.0 – 2026-12-27
 
 ### Hinzugefügt

@@ -81,13 +81,13 @@ angenommen, außer dass Parken an der Straße ohne `access` öffentlich ist.
 | `taxi`, `car_sharing` | nur Taxis, nur Carsharing |
 | `time_limited` | Höchstparkdauer |
 | `vehicle_restriction` | nur bestimmte Fahrzeuge, zum Beispiel Pkw |
-| `access_restriction` | nur bestimmte Nutzer, soweit keine andere Klasse es genauer sagt |
+| `access_restriction` | nur bestimmte Nutzer, soweit keine andere Klasse es genauer sagt. Dauerhaft auch zusammen mit `vehicle_restriction`, wenn der Platz nicht für Pkw freigegeben ist, zum Beispiel nur für Einsatzfahrzeuge, und mit `time_limited`, zum Beispiel auf Kundenparkplätzen |
 | `no_parking`, `no_standing`, `no_stopping` | Halteverbote |
 
 `management` sagt nur etwas über Gebühr und Parkzone: Ein Ladeplatz mit `fee=no` ist `free`. Wer wissen will, wo alle
 kostenlos parken dürfen, nimmt `parking_rule = 'free'`. Dort ist jeder Platz mit einer dauerhaften Einschränkung
 `reserved`, außer bei einer Höchstparkdauer (`time_limited`) oder nur bestimmten Fahrzeugarten wie Pkw
-(`vehicle_restriction`).
+(`vehicle_restriction`). Sind Pkw nicht darunter, ist er `reserved`.
 
 `charging` kann auch von einer Ladesäule neben dem Parkstreifen stammen, wenn dort keine Ladeplätze erfasst sind.
 Solche Segmente nennen die Säule in `node_id`, bei mehreren dicht beieinander nur eine ([ADR 0022](adr/0022-ladesaeulen.md)).

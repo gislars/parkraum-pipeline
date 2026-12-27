@@ -68,6 +68,17 @@ local function in_order(set)
     return list
 end
 
+-- Ob eine Klasse schon erklärt, für wen der Platz gedacht ist. Höchstparkdauer und Fahrzeugart
+-- tun das nicht.
+local function names_users(set)
+    for _, name in ipairs(in_order(set)) do
+        if name ~= "time_limited" and name ~= "vehicle_restriction" then
+            return true
+        end
+    end
+    return false
+end
+
 local function has_vehicle(read, suffix, matches)
     for _, vehicle in ipairs(VEHICLES) do
         if matches(read(vehicle .. suffix)) then
@@ -125,9 +136,11 @@ local function permanent(read, base)
     local maxstay = read("maxstay") or ""
     set.time_limited = maxstay:find("^%d") ~= nil and not maxstay:find("@", 1, true)
 
-    -- Nur, wenn keine genauere Klasse erklärt, für wen der Platz gedacht ist.
+    -- Gesperrt und nur für andere Fahrzeuge als Pkw frei, zum Beispiel für die Feuerwehr,
+    -- steht ein Platz nicht allen offen. parking_rule nennt ihn dann reserved.
+    local is_for_cars = access == "no" and is_free_for(read("motorcar"))
     set.access_restriction = access ~= nil and not OPEN[access] and base ~= "residents"
-        and next(in_order(set)) == nil
+        and not is_for_cars and not names_users(set)
     return set
 end
 
