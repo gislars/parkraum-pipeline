@@ -266,6 +266,20 @@ where
         )
     );
 
+-- Eingezeichnete Flächen auf einem Parkplatz zählt schon dessen Kapazität mit.
+create table input_area_on_lot as
+select i.area_key
+from input_area as i
+inner join osm.parking_area as a on i.osm_type = a.osm_type and i.osm_id = a.osm_id
+where
+    exists (
+        select 1 from osm.parking_lot as around
+        where
+            around.osm_type != 'N'
+            and around.kind in ('surface', 'rooftop')
+            and st_intersects(around.geom, st_pointonsurface(a.geom))
+    );
+
 -- Hindernisse an den berechneten Straßen und Flächen.
 create table input_obstacle as
 select distinct on (o.osm_type, o.osm_id)

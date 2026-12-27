@@ -47,6 +47,9 @@ def build_town(osm, rng):
                 )
             )
         osm.way((450, row * 300), (450, row * 300 + 40), highway="service")
+        # Parkfläche an einer Zufahrt, weit genug von jeder Straße
+        osm.way((450, row * 300 + 40), (450, row * 300 + 120), highway="service")
+        osm.area(453, row * 300 + 60, 2, 30)
         osm.way((600, row * 300), (600, row * 300 + 40), highway="track")
         add_space(osm, 400, row * 300 + rng.choice([-5, 5]), disabled="designated")
         add_space(osm, 150, row * 300 + 6, capacity="2")

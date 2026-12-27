@@ -17,6 +17,9 @@ Grund weg ([#48](https://github.com/osmberlin/osm-parking-processing/issues/48))
 - **Doppelt erfasst:** Die Fläche gilt, der Streifen der Straßenlinie wird dort ausgeschnitten. In
   Nord-Neukölln sind das 106 Fälle, meist einzelne Sonderplätze, 59 davon für Behinderte. TILDA macht
   es ebenso.
+- **An Zufahrten:** Liegt im Umkreis keine andere Straße, zählt die Fläche an der nächsten Zufahrt
+  (`highway=service`). Deren Bordstein dient nur als Hilfslinie: Er steht nicht in `api.kerb_line`, denn ohne
+  Parktags ist eine Zufahrt keine Datenlücke. Flächen auf einem Parkplatz zählen dort mit.
 - **Zugang:** Alle Flächen außer `access=private` zählen; `access` und `disabled` stehen als Spalten
   bereit. Taxistände zählen nicht, wie an der Straßenlinie. Beide belegen aber weiter ihren Platz.
 - **Ausschnitte:** Nur Zufahrten und Querungen, die durch die Fläche führen, teilen sie. Der Abstand zur

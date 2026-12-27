@@ -86,6 +86,29 @@ def test_only_changed_cells_are_calculated(conn, run, osm, command, diff_server)
     assert "Nichts zu tun" in command("process")[1]
 
 
+def test_area_at_a_driveway_moves_to_a_new_street(conn, run, osm, diff_server):
+    """Erst mit der Straße hat die Fläche einen eigenen Bordstein, ohne sie wieder die Zufahrt."""
+    driveway = osm.way((0, 0), (100, 0), highway="service")
+    osm.area(20, 4, 30, 2)
+    query = run()
+    way = "select way_id from core.segment"
+    assert query(way) == [(driveway,)]
+
+    before = osm.objects()
+    street = osm.way((0, 12), (100, 12), width="10", parking__right="separate")
+    diff_server.publish(osm, before)
+    tools.update(conn, diff_server.url)
+    process(conn, load_parameters())
+    assert query(way) == [(street,)]
+
+    before = osm.objects()
+    osm.delete(street)
+    diff_server.publish(osm, before)
+    tools.update(conn, diff_server.url)
+    process(conn, load_parameters())
+    assert query(way) == [(driveway,)]
+
+
 def test_area_on_the_carriageway_reaches_the_far_end_of_the_street(conn, run, osm, diff_server):
     """Sie verschiebt den Bordstein des ganzen Ways und damit auch weit entfernte Kreuzungen."""
     # Ohne oneway verschiebt einseitiges Längsparken den Bordstein nicht (ADR 0008).

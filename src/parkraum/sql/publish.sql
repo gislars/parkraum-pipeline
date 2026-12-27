@@ -280,7 +280,7 @@ select
     st_transform(k.geom, 4326)
 from kerb_line as k
 inner join road as r on k.way_id = r.way_id
-where r.is_output;
+where r.is_output and not k.is_driveway;
 
 insert into
     core.segment (

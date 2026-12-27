@@ -129,7 +129,8 @@ Dabei gilt:
 - **Poller zählen nur mit Vermerk.** Sperren sie eine Abstellfläche ab, wird die erfasste Fläche abgezogen, nicht der
   einzelne Poller.
 - **Eingezeichnete Parkflächen** gelten so, wie sie gezeichnet sind. Nur Zufahrten und Querungen, die hindurchführen,
-  und Hindernisse, die darin liegen, werden abgezogen.
+  und Hindernisse, die darin liegen, werden abgezogen. Liegen sie nicht an einer Straße, zählen sie an der nächsten
+  Zufahrt.
 - **Haltestellen** sperren ganztägig, auch wenn dort nur zeitweise ein Bus fährt. In Parkbuchten und auf
   eingezeichneten Parkflächen wird für sie nichts abgezogen: Dort zeigt schon die Bucht, wo geparkt werden kann.
 - **Reststücke** unter 1,7 m entfallen.

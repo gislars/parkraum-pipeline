@@ -32,7 +32,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 
 | Spalte | Bedeutung |
 |---|---|
-| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt. Am Rand einer Region kann sie dort fehlen: Die Parkfläche gehört noch zum Ergebnis, ihre Straße beginnt aber außerhalb. Zum Verknüpfen deshalb `left join` verwenden |
+| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt. Sie fehlt dort bei Parkflächen an Zufahrten ohne Parktags und manchmal am Rand einer Region, wenn die Straße außerhalb beginnt. Zum Verknüpfen deshalb `left join` verwenden |
 | `way_id`, `side` | OSM-Way und Straßenseite in Zeichenrichtung (`left`, `right`) |
 | `area_id` | OSM-ID der separat erfassten Parkfläche (negativ bei Relationen), sonst leer |
 | `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), oder der Ladesäule, aus der die Plätze abgeleitet sind ([ADR 0022](adr/0022-ladesaeulen.md)), sonst leer |
@@ -268,4 +268,4 @@ gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 | `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche auf dieser Seite. Sie fehlt, oder dort kann man nicht parken, etwa wenn `parking:both` nur für eine Seite stimmt. Liegt auf dieser Seite ein Parkplatz, ist wohl er gemeint, dann gibt es keinen Hinweis. Ebenso bei Stücken unter 20 m, dort ist oft kein Platz zum Parken |
 | `parking_on_lot` | `parking:*` an einem Weg auf einem Parkplatz, dessen Stellplätze schon als `capacity` oder einzeln erfasst sind. Sie zählen dadurch meist doppelt, `parking:*` gehört dort entfernt |
 | `area_beyond_width` | Parkfläche mit `parking=lane`, die laut `width` fast ganz neben der Fahrbahn liegt. Entweder stimmt die Breite nicht, Way und Fläche sind ungenau zueinander gezeichnet, der Way ist an der falschen Stelle geteilt oder die Fläche ist eine Parkbucht (`street_side`). Nicht gemeldet an Wendeplätzen, schräg über einer Kreuzungsecke und wenn ein anderer Weg näher daneben verläuft, denn dort sagt `width` nichts aus |
-| `area_without_road` | Keine Straße im Umkreis der Parkfläche, sie wird nicht verarbeitet. Flächen an Zufahrten ohne Parktags und an Feldwegen und anderen nicht ausgewerteten Wegen mit `parking:*=separate` werden auch nicht verarbeitet, aber nicht gemeldet: Sie sind richtig erfasst |
+| `area_without_road` | Weder Straße noch Zufahrt im Umkreis der Parkfläche, sie wird nicht verarbeitet. Flächen an Feldwegen und anderen nicht ausgewerteten Wegen mit `parking:*=separate` werden auch nicht verarbeitet, aber nicht gemeldet: Sie sind richtig erfasst |

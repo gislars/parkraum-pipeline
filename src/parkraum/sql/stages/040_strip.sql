@@ -42,66 +42,10 @@ alter table parking_area add primary key (area_key);
 create index on parking_area using gist (geom_local);
 analyze parking_area;
 
--- An welchem Bordstein es hinter dem Ende eines Ways geradeaus weitergeht.
-create table kerb_link as
-with way_end as (
-    select
-        r.way_id,
-        e.is_start,
-        e.geom,
-        e.inward
-    from road as r
-    cross join lateral (
-        values
-            (true, st_startpoint(r.geom), st_azimuth(st_pointn(r.geom, 1), st_pointn(r.geom, 2))),
-            (false, st_endpoint(r.geom), st_azimuth(st_pointn(r.geom, -1), st_pointn(r.geom, -2)))
-    ) as e (is_start, geom, inward)
-)
-
-select distinct on (own.id, o.is_start)
-    own.id as kerb_line_id,
-    o.is_start as leaves_at_start,
-    following.id as next_id,
-    f.is_start as enters_at_start
-from way_end as o
-cross join param as p
-inner join way_end as f on o.geom = f.geom and o.way_id != f.way_id
-inner join kerb_line as own on o.way_id = own.way_id
-inner join kerb_line as following
-    on
-        f.way_id = following.way_id
-        -- Treffen zwei Anfänge oder zwei Enden zusammen, tauschen links und rechts.
-        and (own.side = following.side) = (o.is_start != f.is_start)
-where cos(o.inward - f.inward) < -p.straight_min_cosine
-order by own.id, o.is_start, cos(o.inward - f.inward), following.id;
-
-create index on kerb_link (kerb_line_id);
-analyze kerb_link;
-
--- Wo sich zwei Bordsteine gegenseitig fortsetzen. An einer Gabelung ist das nur der
--- geradeste Ast.
-create table kerb_through as
-select
-    l.kerb_line_id,
-    l.leaves_at_start,
-    l.next_id,
-    l.enters_at_start
-from kerb_link as l
-inner join kerb_link as back
-    on
-        l.next_id = back.kerb_line_id
-        and l.enters_at_start = back.leaves_at_start
-        and l.kerb_line_id = back.next_id
-        and l.leaves_at_start = back.enters_at_start;
-
-create index on kerb_through (kerb_line_id);
-analyze kerb_through;
-
 create index on road using gist (geom);
 
 -- Nächster Bordstein je Fläche. Liegt eine andere Fahrbahn dazwischen, gehört er zur Gegenseite
--- und zählt nur, wenn kein anderer in Reichweite ist (ADR 0009). Auf dem Mittelstreifen
--- zusätzlich der gegenüber, falls dort zwei Reihen liegen.
+-- und zählt nur, wenn kein anderer in Reichweite ist (ADR 0009).
 create table area_anchor as
 select
     a.area_key,
@@ -172,6 +116,132 @@ where
             and st_distance(o.geom, center.geom) < near.road_m
     );
 
+-- Zufahrten haben ohne eigene Parktags keinen Bordstein. Liegt eine Parkfläche an keiner anderen
+-- Straße, zählt sie an der nächsten Zufahrt (ADR 0009). Die Hilfslinien dafür gelten nur für diese
+-- Flächen: Welche es gibt, hängt davon ab, welche Kacheln gerade gerechnet werden.
+create table driveway_area as
+select
+    a.area_key,
+    a.geom_local,
+    case when a.is_point then p.point_reach_m else p.area_reach_m end as reach_m
+from parking_area as a
+cross join param as p
+where
+    not exists (
+        select 1 from area_anchor as n
+        where n.area_key = a.area_key
+    )
+    and not exists (
+        select 1 from input_area_on_lot as l
+        where l.area_key = a.area_key
+    )
+    and not exists (
+        select 1 from input_area_unrated as u
+        where u.area_key = a.area_key
+    );
+
+insert into kerb_line (id, way_id, side, status, is_staggered, offset_m, is_driveway, geom)
+select
+    r.way_id * 2 + (s.side = 'right')::integer,
+    r.way_id,
+    s.side,
+    'not_expected',
+    false,
+    s.offset_m,
+    true,
+    line.geom
+from road as r
+cross join
+    lateral (values ('left', r.kerb_left_m), ('right', -r.kerb_right_m)) as s (side, offset_m)
+cross join lateral st_linemerge(st_offsetcurve(r.geom, s.offset_m)) as line (geom)
+where
+    r.is_service
+    and not r.under_construction
+    and not st_isempty(line.geom)
+    and not exists (
+        select 1 from kerb_line as k
+        where k.way_id = r.way_id
+    )
+    and exists (
+        select 1 from driveway_area as a
+        where st_dwithin(a.geom_local, r.geom, a.reach_m + greatest(r.kerb_left_m, r.kerb_right_m))
+    );
+
+analyze kerb_line;
+
+insert into area_anchor (area_key, row_no, kerb_line_id)
+select
+    a.area_key,
+    1,
+    near.id
+from driveway_area as a
+cross join
+    lateral (
+        select k.id
+        from kerb_line as k
+        where k.is_driveway and st_dwithin(k.geom, a.geom_local, a.reach_m)
+        order by st_distance(k.geom, st_centroid(a.geom_local)), k.id
+        limit 1
+    ) as near;
+
+-- An welchem Bordstein es hinter dem Ende eines Ways geradeaus weitergeht.
+create table kerb_link as
+with way_end as (
+    select
+        r.way_id,
+        e.is_start,
+        e.geom,
+        e.inward
+    from road as r
+    cross join lateral (
+        values
+            (true, st_startpoint(r.geom), st_azimuth(st_pointn(r.geom, 1), st_pointn(r.geom, 2))),
+            (false, st_endpoint(r.geom), st_azimuth(st_pointn(r.geom, -1), st_pointn(r.geom, -2)))
+    ) as e (is_start, geom, inward)
+)
+
+select distinct on (own.id, o.is_start)
+    own.id as kerb_line_id,
+    o.is_start as leaves_at_start,
+    following.id as next_id,
+    f.is_start as enters_at_start
+from way_end as o
+cross join param as p
+inner join way_end as f on o.geom = f.geom and o.way_id != f.way_id
+inner join kerb_line as own on o.way_id = own.way_id
+inner join kerb_line as following
+    on
+        f.way_id = following.way_id
+        -- Treffen zwei Anfänge oder zwei Enden zusammen, tauschen links und rechts.
+        and (own.side = following.side) = (o.is_start != f.is_start)
+        -- Hilfslinien an Zufahrten setzen nur einander fort.
+        and own.is_driveway = following.is_driveway
+where cos(o.inward - f.inward) < -p.straight_min_cosine
+order by own.id, o.is_start, cos(o.inward - f.inward), following.id;
+
+create index on kerb_link (kerb_line_id);
+analyze kerb_link;
+
+-- Wo sich zwei Bordsteine gegenseitig fortsetzen. An einer Gabelung ist das nur der
+-- geradeste Ast.
+create table kerb_through as
+select
+    l.kerb_line_id,
+    l.leaves_at_start,
+    l.next_id,
+    l.enters_at_start
+from kerb_link as l
+inner join kerb_link as back
+    on
+        l.next_id = back.kerb_line_id
+        and l.enters_at_start = back.leaves_at_start
+        and l.kerb_line_id = back.next_id
+        and l.leaves_at_start = back.enters_at_start;
+
+create index on kerb_through (kerb_line_id);
+analyze kerb_through;
+
+-- Auf dem Mittelstreifen zusätzlich der Bordstein gegenüber, falls dort zwei Reihen liegen.
 insert into area_anchor (area_key, row_no, kerb_line_id)
 select
     a.area_key,
@@ -188,6 +258,7 @@ cross join
         from kerb_line as k
         where
             st_dwithin(k.geom, a.geom_local, p.area_reach_m)
+            and k.is_driveway = own.is_driveway
             and cos(
                 st_azimuth(center.geom, st_closestpoint(k.geom, center.geom))
                 - st_azimuth(center.geom, st_closestpoint(own.geom, center.geom))
@@ -224,7 +295,8 @@ cross join
                     <= st_distance(own.geom, center.geom) + p.area_tie_m as is_tied
             ) as match
         where
-            st_dwithin(k.geom, a.geom_local, p.area_name_reach_m)
+            not k.is_driveway
+            and st_dwithin(k.geom, a.geom_local, p.area_name_reach_m)
             and r.name is distinct from own_road.name
             -- Zwei der drei Merkmale müssen für die andere Straße sprechen.
             and match.is_named::integer + match.is_tagged::integer + match.is_tied::integer >= 2

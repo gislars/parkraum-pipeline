@@ -85,7 +85,11 @@ issue as (
             select 1 from area_anchor as n
             where n.area_key = a.area_key
         )
-        -- An einer Zufahrt ist die Fläche richtig erfasst, sie wird dort nur nicht ausgewertet.
+        and not exists (
+            select 1 from input_area_on_lot as l
+            where l.area_key = a.area_key
+        )
+        -- An einer Baustelle oder etwas neben einer Zufahrt ist die Fläche richtig erfasst.
         and not exists (
             select 1 from road as r
             where

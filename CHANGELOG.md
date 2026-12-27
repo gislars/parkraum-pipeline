@@ -24,6 +24,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 - **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest.
 
 ### Behoben
+- **Parkflächen an Zufahrten:** Eingezeichnete Flächen fehlten dort und zählen jetzt mit
+  ([ADR 0009](docs/adr/0009-parkflaechen.md)).
 - **Tiefgaragen:** Parkflächen unter der Erde (`level` negativ, `location=underground`) zählen nicht mehr als Parken am
   Straßenrand.
 - **Haltestellen:** An U-Bahnhöfen blieb oft die falsche Straßenseite frei, weil der Bahnsteig unter der Straße als
