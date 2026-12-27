@@ -41,7 +41,8 @@ def test_straight_street(osm, run):
     ],
 )
 def test_kerb_position(osm, run, tags, left, right):
-    osm.way((0, 0), (100, 0), width="10", **{f"parking:{k}": v for k, v in tags.items()})
+    parking = {f"parking:{k}": v for k, v in tags.items()}
+    osm.way((0, 0), (100, 0), width="10", oneway="yes", **parking)
     rows = run()(
         "select k.side, st_y(st_centroid(st_transform(k.geom, 25833)))"
         " - st_y(st_centroid(st_transform(r.geom, 25833)))"
@@ -51,6 +52,28 @@ def test_kerb_position(osm, run, tags, left, right):
         ("left", pytest.approx(left, abs=0.05)),
         ("right", pytest.approx(-right, abs=0.05)),
     ]
+
+
+@pytest.mark.parametrize(
+    ("tags", "offsets"),
+    [
+        ({"parking__right": "lane"}, (4, -4)),
+        ({"parking__right": "lane", "highway": "primary"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "highway": "secondary"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "highway": "tertiary"}, (5.5, -5.5)),
+        ({"parking__right": "half_on_kerb"}, (4, -4)),
+        ({"parking__right": "lane", "width": "11"}, (5.5, -5.5)),
+        ({"parking__right": "lane", "oneway": "yes"}, (4, -4)),
+        ({"parking__right": "lane", "width": "11", "oneway": "yes"}, (4.5, -6.5)),
+        ({"parking__right": "lane", "parking__right__orientation": "perpendicular"}, (1.5, -6.5)),
+        ({"parking__both": "lane", "parking__right__orientation": "perpendicular"}, (2.5, -5.5)),
+    ],
+)
+def test_kerb_is_not_shifted_by_parallel_parking_on_one_side(osm, run, tags, offsets):
+    """Regina-Jonas-Straße in Berlin: Sonst springt der Bordstein, wo das Parken wechselt."""
+    osm.way((0, 0), (100, 0), **{"parking__right__orientation": "parallel", **tags})
+    rows = run()("select offset_m from core.kerb_line order by side")
+    assert rows == [(offset,) for offset in offsets]
 
 
 def test_kerb_stays_on_its_side_of_narrow_streets(osm, run):
@@ -78,20 +101,42 @@ def test_diagonal_vehicles_stand_at_54_degrees(osm, run):
     assert run()("select capacity from api.segment") == [(2,)]
 
 
+def test_remnant_without_space_for_a_vehicle_is_marked(osm, run):
+    """Lydia-Rabinowitsch-Straße in Berlin: 3 m zwischen zwei Zufahrten sind kein Parkplatz."""
+    osm.way((0, 0), (50, 0), (57, 0), (100, 0), parking__right="lane")
+    for x in (50, 57):
+        osm.way((x, 0), (x, -40), highway="service", service="driveway")
+    rows = run()("select length_m, capacity, is_remnant from api.segment order by st_xmin(geom)")
+    assert [(capacity > 0, is_remnant) for _, capacity, is_remnant in rows] == [
+        (True, False),
+        (False, True),
+        (True, False),
+    ]
+    assert rows[1][0] == pytest.approx(3, abs=0.1)
+
+
+def test_short_end_of_a_longer_strip_is_no_remnant(osm, run):
+    """Am Way-Wechsel gehört das kurze Stück zum Streifen nebenan, auch mit anderen Regeln."""
+    osm.way((0, 0), (50, 0), parking__right="lane", parking__right__fee="no")
+    osm.way((50, 0), (53, 0), parking__right="lane", parking__right__fee="yes")
+    rows = run()("select capacity > 0, is_remnant from api.segment order by st_xmin(geom)")
+    assert rows == [(True, False), (False, False)]
+
+
 def test_side_street_clears_only_its_own_side(osm, run):
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
     osm.way((100, 0), (100, -80))
     rows = run()(SEGMENTS)
     assert lengths(rows, "left") == [pytest.approx(200, abs=0.3)]
-    # halbe Breite 5,5 m + 5 m Abstand auf jeder Seite der Einmündung
-    assert lengths(rows, "right") == [pytest.approx(89.5, abs=0.3)] * 2
+    # halbe Breite 4 m + 5 m Abstand auf jeder Seite der Einmündung
+    assert lengths(rows, "right") == [pytest.approx(91, abs=0.3)] * 2
 
 
 def test_construction_site_only_clears_junction(osm, run):
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
     osm.way((100, 0), (100, -80), highway="construction", construction="residential", **PARALLEL)
     query = run()
-    assert lengths(query(SEGMENTS), "right") == [pytest.approx(89.5, abs=0.3)] * 2
+    assert lengths(query(SEGMENTS), "right") == [pytest.approx(91, abs=0.3)] * 2
     assert query("select count(*) from api.kerb_line") == [(2,)]
 
 
@@ -106,7 +151,7 @@ def test_construction_without_road_class_is_ignored(osm, run, construction):
 def test_junction_clearance_follows_the_kerb(osm, run):
     """Bei einseitigem Parken liegt auch die Einmündung nicht mittig zur OSM-Linie."""
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
-    osm.way((100, 0), (100, -80), width="10", parking__left="lane")
+    osm.way((100, 0), (100, -80), width="10", oneway="yes", parking__left="lane")
     # nach Süden gezeichnet: links ist Osten, dort 6 m + 5 m, im Westen 4 m + 5 m
     assert lengths(run()(SEGMENTS), "right") == [
         pytest.approx(89, abs=0.3),
@@ -182,7 +227,34 @@ def test_status_of_each_side(osm, run):
         ("right", "unknown"),
     ]
     assert query("select capacity, capacity_source from api.segment") == [(None, None)]
-    assert query("select code from api.tag_issue") == [("orientation_unusable",)]
+    assert query("select side, code from api.tag_issue order by osm_id") == [
+        ("left", "separate_without_area"),
+        ("left", "orientation_unusable"),
+    ]
+
+
+def test_issues_lie_where_they_belong(osm, run):
+    """Auf der gemeinten Straßenseite, sonst mitten auf der Straße, der Fläche oder am Punkt."""
+    osm.way((0, 0), (100, 0), width="10", parking__left="separate")
+    osm.way((0, 200), (100, 200), width="5", **PARALLEL)
+    osm.area(20, 60, 30, 2)
+    osm.way((0, 400), (100, 400), width="10", **PARALLEL)
+    osm.node((30, 400), highway="bus_stop")
+    query = run()
+    origin = f"st_setsrid(st_point({osm.longitude}, {osm.latitude}), 4326)"
+    assert query(
+        "select code, round(x::numeric), round(y::numeric) from ("
+        f"select code, st_distance({origin}::geography, geom::geography)"
+        f" * sin(st_azimuth({origin}::geography, geom::geography)) as x,"
+        f" st_distance({origin}::geography, geom::geography)"
+        f" * cos(st_azimuth({origin}::geography, geom::geography)) as y"
+        " from api.tag_issue) as found order by code"
+    ) == [
+        ("area_without_road", 35, 61),
+        ("lane_too_narrow", 50, 200),
+        ("separate_without_area", 50, 5),
+        ("stop_without_side", 30, 400),
+    ]
 
 
 def test_implausible_capacity_is_estimated_and_reported(osm, run):

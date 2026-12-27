@@ -1,4 +1,5 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
+import COLORS from './colors.mjs'
 import {
   $, GERMAN, attribution, background, boundsOf, coverageCell, element, loadRegions, number, regionPage, showTable,
 } from './common.mjs'
@@ -26,7 +27,7 @@ function showMap(regions) {
     type: 'FeatureCollection',
     features: regions.map(({ geometry }) => ({ type: 'Feature', properties: {}, geometry })),
   }
-  const paint = { 'line-color': '#0b5cad', 'line-width': 2 }
+  const paint = { 'line-color': COLORS.accent, 'line-width': 2 }
   const map = new maplibregl.Map({
     container: 'map',
     bounds: [5.8, 47.2, 15.1, 55.1],

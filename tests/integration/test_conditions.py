@@ -57,3 +57,22 @@ def test_parking_only_for_some_cars_is_no_prohibition(osm, run):
     ]  # fmt: skip
     found = run()("select way_id from api.segment order by way_id")
     assert found == [(way,) for way in streets[:3]]
+
+
+def test_area_closed_to_cars_is_reserved(osm, run):
+    """Nur für Einsatzfahrzeuge oder Busse: weder kostenlos noch unbekannt."""
+    osm.way((0, 0), (300, 0), width="10", parking__right="separate", parking__left="separate")
+    cars = osm.area(20, 5, 30, 2, access="no", motorcar="designated", fee="no")
+    emergency = osm.area(120, 5, 30, 2, access="no", emergency="designated")
+    bus = osm.area(220, 5, 30, 2, access="no", bus="designated", fee="no")
+    found = run()("select area_id, parking_rule from api.segment order by area_id")
+    assert sorted(found) == sorted([(cars, "free"), (emergency, "reserved"), (bus, "reserved")])
+
+
+def test_customer_parking_with_time_limit_is_reserved(osm, run):
+    osm.way(
+        (0, 0), (100, 0), parking__both="lane", parking__both__fee="no",
+        parking__both__maxstay="2 hours", parking__left__access="customers",
+    )  # fmt: skip
+    found = run()("select side, parking_rule from api.segment order by side")
+    assert found == [("left", "reserved"), ("right", "free")]

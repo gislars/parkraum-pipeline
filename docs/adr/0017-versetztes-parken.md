@@ -16,16 +16,20 @@ Tags stehen dort so, als wären beide Seiten voll. Bisher zählten solche Straß
   Kapazität wird ebenso halbiert.
 - **Länge:** Beide Parkstreifen bleiben ganz erhalten, denn Parken ist auf beiden Seiten erlaubt.
   `is_staggered` kennzeichnet sie.
-- **Ohne den Tag** zählt eine Straße weiter voll. Lässt beidseitiges Parken laut `width` weniger als 2,5 m
-  Fahrgasse frei, meldet `api.tag_issue` das als `lane_too_narrow`. Daraus abgeleitet wird nichts, denn
-  `width` ist neben Parkbuchten oft falsch erfasst.
+- **Ohne den Tag** zählt eine Straße weiter voll. Lässt beidseitiges Längsparken laut `width` weniger als 2 m
+  Fahrgasse frei, meldet `api.tag_issue` das als `lane_too_narrow`. Zwischen 2 und 2,5 m können die Angaben
+  stimmen, der Hinweis bliebe dann für immer stehen. Daraus abgeleitet wird nichts, und der Hinweis schlägt den Tag
+  auch nicht vor: Oft ist nur `width` falsch erfasst, und der Tag würde den Fehler bloß verdecken.
+- **Schräg oder quer** wird nicht versetzt geparkt, in Berlin betrifft der Tag bei 1.190 von 1.191 Ways zwei Seiten mit
+  Längsparken. Brauchen die Parkstreifen mehr Platz, als `width` hergibt, meldet das `parking_beyond_width`.
 
 Verworfen: nur die Seite mit mehr Plätzen zu zählen. Die Summe wäre fast gleich, aber alle Fahrzeuge stünden
 auf einer Seite.
 
 ## Folgen
 In Berlin (Dezember 2026) betrifft das 1.181 Ways mit 34.311 statt 68.701 Stellplätzen. Insgesamt sinkt die
-Zahl an der Straße um 2,9 % auf 1.150.250. Gemeldet werden 475 schmale Straßen ohne den Tag.
+Zahl an der Straße um 2,9 % auf 1.150.250. Gemeldet werden 146 schmale Straßen ohne den Tag und 100,
+deren Parkstreifen nicht in die Breite passen.
 
 Liegt auf beiden Seiten verschieden viel Verbotenes, stehen sich die Fahrzeuge nicht mehr genau versetzt
 gegenüber. Die Summe bleibt etwa die Hälfte.

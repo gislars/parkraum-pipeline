@@ -32,11 +32,12 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 
 | Spalte | Bedeutung |
 |---|---|
-| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt. Am Rand einer Region kann sie dort fehlen: Die Parkfläche gehört noch zum Ergebnis, ihre Straße beginnt aber außerhalb. Zum Verknüpfen deshalb `left join` verwenden |
+| `kerb_line_id` | Bordsteinlinie in `api.kerb_line`, an der der Streifen liegt. Sie fehlt dort bei Parkflächen an Zufahrten ohne Parktags und manchmal am Rand einer Region, wenn die Straße außerhalb beginnt. Zum Verknüpfen deshalb `left join` verwenden |
 | `way_id`, `side` | OSM-Way und Straßenseite in Zeichenrichtung (`left`, `right`) |
 | `area_id` | OSM-ID der separat erfassten Parkfläche (negativ bei Relationen), sonst leer |
 | `node_id` | OSM-ID des Stellplatzes, wenn er als Punkt erfasst ist ([ADR 0016](adr/0016-einzelne-stellplaetze.md)), oder der Ladesäule, aus der die Plätze abgeleitet sind ([ADR 0022](adr/0022-ladesaeulen.md)), sonst leer |
-| `highway`, `name`, `surface`, `operator_type`, `width_m` | Angaben der Straße; Breite getaggt oder angenommen |
+| `highway`, `name`, `surface`, `width_m` | Angaben der Straße; Breite getaggt oder angenommen |
+| `operator_type` | Art des Betreibers (`operator:type`) der Parkfläche oder des einzelnen Stellplatzes, ohne Angabe dort die der Straße |
 | `position` | Wo geparkt wird, siehe unten |
 | `orientation` | `parallel`, `diagonal`, `perpendicular` oder leer |
 | `length_m` | Länge des Streifens in diesem Way |
@@ -47,6 +48,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `restrictions_temporary` | Einschränkungen, die nur zu bestimmten Zeiten gelten, mit denselben Werten |
 | `access_type` | Für wen der Parkplatz gedacht ist, siehe unten |
 | `is_staggered` | In schmalen Straßen wird mal links, mal rechts geparkt; `capacity` ist schon halbiert ([ADR 0017](adr/0017-versetztes-parken.md)) |
+| `is_remnant` | Reststück, auf das kein Fahrzeug passt (`capacity` ist 0) und das an kein anderes Segment grenzt. Die Karte zeigt es nicht |
 | `lane_width_m` | Freie Fahrgasse der Straße neben den Parkstreifen, aus derselben Breite wie `width_m` |
 | `parking_rule` | Wie `management`, aber `reserved` für Plätze, die nicht allen offenstehen; siehe unten |
 | `disabled` | Behindertenparkplatz (`designated`, `private`) |
@@ -79,17 +81,16 @@ angenommen, außer dass Parken an der Straße ohne `access` öffentlich ist.
 | `taxi`, `car_sharing` | nur Taxis, nur Carsharing |
 | `time_limited` | Höchstparkdauer |
 | `vehicle_restriction` | nur bestimmte Fahrzeuge, zum Beispiel Pkw |
-| `access_restriction` | nur bestimmte Nutzer, soweit keine andere Klasse es genauer sagt |
+| `access_restriction` | nur bestimmte Nutzer, soweit keine andere Klasse es genauer sagt. Dauerhaft auch zusammen mit `vehicle_restriction`, wenn der Platz nicht für Pkw freigegeben ist, zum Beispiel nur für Einsatzfahrzeuge, und mit `time_limited`, zum Beispiel auf Kundenparkplätzen |
 | `no_parking`, `no_standing`, `no_stopping` | Halteverbote |
 
 `management` sagt nur etwas über Gebühr und Parkzone: Ein Ladeplatz mit `fee=no` ist `free`. Wer wissen will, wo alle
 kostenlos parken dürfen, nimmt `parking_rule = 'free'`. Dort ist jeder Platz mit einer dauerhaften Einschränkung
 `reserved`, außer bei einer Höchstparkdauer (`time_limited`) oder nur bestimmten Fahrzeugarten wie Pkw
-(`vehicle_restriction`).
+(`vehicle_restriction`). Sind Pkw nicht darunter, ist er `reserved`.
 
 `charging` kann auch von einer Ladesäule neben dem Parkstreifen stammen, wenn dort keine Ladeplätze erfasst sind.
-Diese Säulen stehen mit `charging_without_space` in `api.tag_issue`, `node_id` nennt bei mehreren dicht
-beieinander nur eine ([ADR 0022](adr/0022-ladesaeulen.md)).
+Solche Segmente nennen die Säule in `node_id`, bei mehreren dicht beieinander nur eine ([ADR 0022](adr/0022-ladesaeulen.md)).
 
 Plätze mit Einschränkung zählen in `capacity` mit. So lassen sie sich herausrechnen, hier die dauerhaft für
 Carsharing reservierten ([ADR 0019](adr/0019-carsharing.md)):
@@ -161,7 +162,8 @@ Vollständige Bordsteinlinie jeder Straßenseite, auch ohne Parken. `status`:
 | `offset_m` | Abstand des Bordsteins von der OSM-Linie |
 | `length_m` | Länge der Bordsteinlinie |
 | `capacity_tagged` | Kapazität der ganzen Seite laut OSM, sonst leer |
-| `way_id`, `side`, `highway`, `name`, `surface`, `operator_type`, `width_m`, `orientation` | wie in `api.segment` |
+| `way_id`, `side`, `highway`, `name`, `surface`, `width_m`, `orientation` | wie in `api.segment` |
+| `operator_type` | Art des Betreibers der Straße |
 | `position` | wie in `api.segment`, dazu `no` (kein Parken) und `separate` (eigenes Objekt); leer, wenn nicht erfasst |
 | `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional` | wie in `api.segment` |
 
@@ -179,7 +181,7 @@ dieselbe Stelle, liegen ihre Flächen übereinander.
 | Grund | Bedeutung |
 |---|---|
 | `junction` | Kreuzung oder Einmündung |
-| `driveway` | Zufahrt |
+| `driveway` | Zufahrt, auch Feldweg, Feuerwehrzufahrt oder Gehweg mit Freigabe für Kfz |
 | `crossing` | Querung oder Ampel |
 | `stop` | Haltestelle |
 | `turning` | Wendekreis oder Wendeschleife |
@@ -248,16 +250,22 @@ man über die Lage. Das Ergebnis reicht etwas über die Grenze hinaus, siehe
 
 ## api.tag_issue
 Auffällige Tags für die Datenpflege. `osm_type` und `osm_id` nennen das Objekt, `side` ist bei
-Parkflächen leer. `detail` erklärt den Befund als Text, `code` steht für seine Art:
+Parkflächen leer. `geom` ist ein Punkt: auf der gemeinten Straßenseite, sonst mitten auf der Straße oder der Fläche.
+Die Karte zeigt die Hinweise als eigene Ebene. Private Parkflächen und andere, die nicht mitzählen, werden nicht
+gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 
 | Code | Bedeutung |
 |---|---|
-| `side_and_both` | `parking:left/right` widerspricht `parking:both`; die Seite gilt |
-| `orientation_assumed` | Ausrichtung fehlt, `parallel` angenommen |
+| `side_and_both` | `parking:left/right` widerspricht `parking:both`; die Seite gilt. Abweichende Gebühren oder andere Zusätze einer Seite sind eine Ausnahme und kein Widerspruch |
+| `orientation_assumed` | Ausrichtung fehlt, `parallel` angenommen. Nicht gemeldet mit eigener Kapazität oder im Parkverbot, dort ändert sie keine Stellplatzzahl |
 | `orientation_unusable` | Ausrichtung fehlt oder ist unbekannt, keine Berechnung |
 | `capacity_unusable` | Kapazität ist keine Zahl oder unplausibel hoch (über 500 je Straßenseite oder Parkfläche); die Plätze sind geschätzt |
-| `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig, die Straßenseite ist unbekannt |
-| `lane_too_narrow` | Beidseitiges Parken lässt laut `width` weniger als 2,5 m Fahrgasse frei. Vielleicht fehlt `parking:both:staggered=yes`, oder die Breite stimmt nicht |
+| `street_name_mismatch` | `street:name` der Parkfläche nennt eine andere Straße als die daneben. Der Name ist verwechselt, veraltet oder anders geschrieben, er stimmt an der Straße nicht, oder die Fläche gehört doch zur genannten Straße. Straßen ohne Namen werden nicht gemeldet |
+| `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig bis 20 m, die Straßenseite ist unbekannt. Er fehlt, oder eines von beiden liegt an der falschen Stelle. Nur gemeldet, wo ein Parkstreifen in der Nähe ist |
+| `lane_too_narrow` | Beidseitiges Längsparken lässt laut `width` weniger als 2 m Fahrgasse frei. Breite und Parktags widersprechen sich, welche Angabe falsch ist, bleibt offen |
+| `parking_beyond_width` | Beidseitiges Parken braucht mehr Platz, als die Fahrbahn laut `width` breit ist. Entweder stimmt die Breite nicht, oder eine Reihe steht nicht auf der Fahrbahn |
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
-| `charging_without_space` | Ladesäule am Parkstreifen, aber kein Ladeplatz in der Nähe erfasst; die Plätze sind aus der Säule abgeleitet |
-| `area_without_road` | Keine Straße im Umkreis der Parkfläche, sie wird nicht verarbeitet |
+| `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche auf dieser Seite. Sie fehlt, oder dort kann man nicht parken, etwa wenn `parking:both` nur für eine Seite stimmt. Liegt auf dieser Seite ein Parkplatz, ist wohl er gemeint, dann gibt es keinen Hinweis. Ebenso bei Stücken unter 20 m, dort ist oft kein Platz zum Parken |
+| `parking_on_lot` | `parking:*` an einem Weg auf einem Parkplatz, dessen Stellplätze schon als `capacity` oder einzeln erfasst sind. Sie zählen dadurch meist doppelt, `parking:*` gehört dort entfernt |
+| `area_beyond_width` | Parkfläche mit `parking=lane`, die laut `width` fast ganz neben der Fahrbahn liegt. Entweder stimmt die Breite nicht, Way und Fläche sind ungenau zueinander gezeichnet, der Way ist an der falschen Stelle geteilt oder die Fläche ist eine Parkbucht (`street_side`). Nicht gemeldet an Wendeplätzen, schräg über einer Kreuzungsecke und wenn ein anderer Weg näher daneben verläuft, denn dort sagt `width` nichts aus |
+| `area_without_road` | Weder Straße noch Zufahrt im Umkreis der Parkfläche, sie wird nicht verarbeitet. Flächen an Feldwegen und anderen nicht ausgewerteten Wegen mit `parking:*=separate` werden auch nicht verarbeitet, aber nicht gemeldet: Sie sind richtig erfasst |

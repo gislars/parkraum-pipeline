@@ -63,6 +63,15 @@ with new_row as (
         t.geom
     from cell as c
     inner join core.parking_entrance as t on c.x = t.cell_x and c.y = t.cell_y
+    union all
+    select
+        'tag_issue',
+        t.osm_id,
+        hash_record(t),
+        null,
+        t.geom
+    from cell as c
+    inner join core.tag_issue as t on c.x = t.cell_x and c.y = t.cell_y
 ),
 
 changed as (

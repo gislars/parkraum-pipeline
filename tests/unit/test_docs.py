@@ -76,11 +76,20 @@ def test_issue_codes_are_described():
     described = re.findall(r"^\| `(\w+)`", text.partition("## api.tag_issue")[2], re.MULTILINE)
     lua = (ROOT / "src/parkraum/lua/parking.lua").read_text(encoding="utf-8")
     from_sql = {
+        "area_beyond_width",
         "area_without_road",
         "car_sharing_without_space",
-        "charging_without_space",
         "lane_too_narrow",
+        "parking_beyond_width",
+        "parking_on_lot",
+        "separate_without_area",
         "stop_without_side",
+        "street_name_mismatch",
     }
     codes = {*re.findall(r'code = "(\w+)"', lua), *from_sql}
     assert set(described) == codes
+    site = (ROOT / "web/site/app.mjs").read_text(encoding="utf-8")
+    listed = site.partition("const ISSUES = {")[2].partition("\n}")[0]
+    assert set(re.findall(r"^  (\w+): \[", listed, re.MULTILINE)) == codes
+    # Einen fertigen Tag trägt sonst jemand ein, nur damit der Hinweis verschwindet.
+    assert not re.search(r"\w[=:]\w", re.sub(r"^  \w+: ", "", listed, flags=re.MULTILINE))

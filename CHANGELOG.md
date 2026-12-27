@@ -6,10 +6,54 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+- **Hinweise abarbeiten:** Die Karte öffnet Hinweise zu OSM-Daten in iD oder JOSM und gibt sie gesammelt an JOSM oder als
+  GPX-Datei weiter.
+- **Karte mit der Tastatur bedienen:** Ein Fadenkreuz in der Kartenmitte zeigt die Auskunft und zeichnet Flächen.
+  Eckpunkte lassen sich auch ohne Ziehen verschieben.
+- **Stil für QGIS:** Die Kartendateien der Downloads öffnen sich in QGIS in den Farben der Website.
+
 ### Geändert
-- **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest. Das Passwort
-  `MONITOR_PASSWORD` ergänzen `make monitor` und `make metrics` selbst in `.env`. Ohne `make`: Passwort eintragen,
-  `parkraum prepare` ausführen und den Dienst neu starten, sonst meldet er „Datenbank antwortet nicht“.
+- **Plätze nur für andere Fahrzeuge als Pkw**, etwa für Einsatzfahrzeuge oder Busse, gelten in `parking_rule` als
+  `reserved` statt als kostenlos oder unbekannt. Ebenso Kundenparkplätze und private Plätze mit Höchstparkdauer.
+  Dafür ist ein neuer Import nötig.
+
+## 0.2.0 – 2026-12-27
+
+### Hinzugefügt
+- **Hinweise zu OSM-Daten** als Ebene auf der Karte. `api.tag_issue` hat dafür einen Punkt `geom` und ist jetzt auch
+  über API und Kacheln abrufbar. Der Code `charging_without_space` entfällt.
+- **Straßenname an Parkflächen:** `street:name` hilft bei der Zuordnung zur Straße. Passt der Name nicht, steht das in
+  den Hinweisen. Dafür ist ein neuer Import nötig.
+
+### Geändert
+- **Reststücke:** Die Karte zeigt einzelne Abschnitte nicht mehr, auf die kein Fahrzeug passt. In `api.segment` sind sie
+  mit `is_remnant` gekennzeichnet.
+- **Straßenbreite:** Ohne `width` gelten Wohnstraßen und alle übrigen als 8 statt 11 m breit, `primary`, `secondary`
+  und `tertiary` als 11 statt 17, 15 und 13 m. Die Parkstreifen liegen dort näher an der Straßenmitte.
+- **Farben der Karte:** Auch bei Farbfehlsichtigkeit zu unterscheiden. Streifen ohne bekannte Regelung sind dunkel
+  gestrichelt statt grau.
+- **Betreiber:** `operator_type` in `api.segment` nennt bei Parkflächen und einzelnen Stellplätzen deren eigenen
+  Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
+- **Zufahrten:** Vor Feldwegen, Feuerwehrzufahrten und Gehwegen mit Freigabe für Kfz bleiben 4 m frei. Dafür ist ein
+  neuer Import nötig.
+- **Einseitiges Längsparken:** Der Bordstein liegt meist gleich weit von der Straßenmitte entfernt wie gegenüber
+  ([ADR 0008](docs/adr/0008-fahrgasse.md)).
+- **Lage der Parkstreifen:** An Gabelungen in zwei Richtungsfahrbahnen und neben geraden Parkflächen liegen sie parallel
+  zur Straße ([ADR 0032](docs/adr/0032-richtungsfahrbahnen.md), [ADR 0033](docs/adr/0033-richtung-der-parkflaechen.md)).
+- **Unplausible Kapazität:** Über 500 Stellplätze je Straßenseite oder Parkfläche gelten als Tippfehler und werden
+  geschätzt ([ADR 0006](docs/adr/0006-kapazitaet.md)).
+- **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest.
+
+### Behoben
+- **Parkflächen an Zufahrten:** Eingezeichnete Flächen fehlten dort und zählen jetzt mit
+  ([ADR 0009](docs/adr/0009-parkflaechen.md)).
+- **Richtungsfahrbahnen:** Wo sich eine Straße in zwei Fahrbahnen teilt, wurde wie an einer Kreuzung Platz freigehalten
+  ([ADR 0007](docs/adr/0007-kreuzungen.md)).
+- **Tiefgaragen:** Parkflächen unter der Erde (`level` negativ, `location=underground`) zählen nicht mehr als Parken am
+  Straßenrand.
+- **Haltestellen:** An U-Bahnhöfen blieb oft die falsche Straßenseite frei, weil der Bahnsteig unter der Straße als
+  Bussteig galt. Dafür ist ein neuer Import nötig.
 
 ## 0.1.0 – 2026-12-26
 

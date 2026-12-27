@@ -106,15 +106,28 @@ select
     m.is_width_tagged,
     m.strip_left_m + m.strip_right_m as strips_m,
     m.carriageway_m as width_m,
-    -- Die OSM-Linie liegt in der Mitte der freien Fahrgasse (ADR 0008).
-    lane.half_m + m.strip_left_m as kerb_left_m,
-    lane.half_m + m.strip_right_m as kerb_right_m,
+    -- Die OSM-Linie liegt in der Mitte der freien Fahrgasse. Bei einseitigem Längsparken gilt
+    -- die Mitte der Fahrbahn, außer in Einbahnstraßen mit erfasster Breite (ADR 0008).
+    case when centred.is_true then m.carriageway_m / 2 else lane.half_m + m.strip_left_m end
+        as kerb_left_m,
+    case when centred.is_true then m.carriageway_m / 2 else lane.half_m + m.strip_right_m end
+        as kerb_right_m,
     st_transform(m.geom, p.srid) as geom
 from measured as m
 cross join param as p
-cross join lateral (
-    select greatest(m.carriageway_m - m.strip_left_m - m.strip_right_m, 0) / 2 as half_m
-) as lane;
+cross join
+    lateral (
+        select greatest(m.carriageway_m - m.strip_left_m - m.strip_right_m, 0) / 2 as half_m
+    ) as lane
+inner join param_strip_width as parallel on parallel.orientation = 'parallel'
+cross join
+    lateral (
+        select
+            (not m.is_width_tagged or coalesce(m.oneway, 'no') not in ('yes', '-1'))
+            and m.highway not in ('service', 'pedestrian')
+            and least(m.strip_left_m, m.strip_right_m) = 0
+            and greatest(m.strip_left_m, m.strip_right_m) <= parallel.width_m as is_true
+    ) as centred;
 
 alter table road add primary key (way_id);
 -- Nur die Spalten der Verknüpfungen: Statistik über Geometrien kostet mehr, als sie hier nützt.

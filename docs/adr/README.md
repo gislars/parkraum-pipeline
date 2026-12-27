@@ -34,3 +34,6 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 29. [Prometheus und Grafana für den Verlauf](0029-diagramme.md)
 30. [Limits im Webserver, Sperren auf dem Server](0030-missbrauch.md)
 31. [Kacheldienst und API selbst bauen](0031-dienste-selbst-bauen.md)
+32. [Gerader Bordstein an der Teilung in Richtungsfahrbahnen](0032-richtungsfahrbahnen.md)
+33. [Gerade Parkflächen geben die Richtung vor](0033-richtung-der-parkflaechen.md)
+34. [Straßenname und Parktags bestimmen die Straße mit](0034-strasse-der-parkflaechen.md)

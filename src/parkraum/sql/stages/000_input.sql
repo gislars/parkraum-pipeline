@@ -155,6 +155,39 @@ inner join osm.parking_area as a
 create index on input_area using gist (geom);
 analyze input_area;
 
+-- Wendeplätze und nicht ausgewertete Wege neben Parkflächen, nur für die Hinweise.
+create table input_area_turning as
+select distinct a.area_key
+from input_area as a
+cross join param as p
+inner join osm.turning_place as t
+    on
+        -- Den Index nutzt nur ein Umkreis, der nicht vom Wendeplatz selbst abhängt.
+        t.geom && st_expand(
+            a.geom,
+            meta.web_meters(
+                greatest(p.turning_loop_radius_m, p.turning_circle_radius_m), a.geom
+            )
+        )
+        and st_dwithin(
+            t.geom,
+            a.geom,
+            meta.web_meters(
+                case t.kind
+                    when 'turning_loop' then p.turning_loop_radius_m
+                    else p.turning_circle_radius_m
+                end,
+                a.geom
+            )
+        );
+
+create table input_area_unrated as
+select distinct a.area_key
+from input_area as a
+cross join param as p
+inner join osm.unrated_way as w
+    on st_dwithin(w.geom, a.geom, meta.web_meters(p.area_reach_m, a.geom));
+
 -- Suchgebiet je Kachel: alles, was höchstens `context_m` entfernt sein kann. Erst darin suchen und
 -- dann genau prüfen, denn von jeder Straße aus gesucht fände sich jedes Objekt dutzendfach.
 -- Der Abstand gilt am Ort der Straße. Den Index nutzt nur ein Umkreis am Ort des Objekts, deshalb
@@ -238,6 +271,20 @@ where
                 and around.kind not in ('space', 'garage', 'carport')
                 and st_intersects(around.geom, st_pointonsurface(a.geom))
         )
+    );
+
+-- Eingezeichnete Flächen auf einem Parkplatz zählt schon dessen Kapazität mit.
+create table input_area_on_lot as
+select i.area_key
+from input_area as i
+inner join osm.parking_area as a on i.osm_type = a.osm_type and i.osm_id = a.osm_id
+where
+    exists (
+        select 1 from osm.parking_lot as around
+        where
+            around.osm_type != 'N'
+            and around.kind in ('surface', 'rooftop')
+            and st_intersects(around.geom, st_pointonsurface(a.geom))
     );
 
 -- Hindernisse an den berechneten Straßen und Flächen.
@@ -496,6 +543,74 @@ where
 
 analyze input_carriageway_area;
 
+-- Parkplätze neben Straßen mit `separate`, nur für die Meldung fehlender Parkflächen.
+create table input_separate_lot as
+select
+    i.way_id,
+    l.geom
+from input_road as i
+cross join param as p
+inner join osm.parking_lot as l
+    on st_dwithin(l.geom, i.geom, meta.web_meters(p.context_m, i.geom))
+where
+    i.is_output
+    and l.kind not in ('garage', 'carport')
+    and exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = i.way_id and ps.status = 'separate'
+    );
+
+analyze input_separate_lot (way_id);
+
+-- Wege auf Parkplätzen, deren Stellplätze schon als Kapazität oder einzeln erfasst sind, nur für
+-- die Meldung doppelt erfassten Parkens.
+create table input_recorded_lot as
+select
+    i.way_id,
+    l.kind,
+    l.geom
+from input_road as i
+cross join param as p
+inner join osm.road as r on i.way_id = r.way_id
+cross join lateral st_lineinterpolatepoint(r.geom, 0.5) as middle (geom)
+inner join osm.parking_lot as l
+    on st_dwithin(l.geom, i.geom, meta.web_meters(p.area_reach_m, i.geom))
+where
+    i.is_output
+    and r.highway = 'service'
+    and exists (
+        select 1 from osm.parking_side as ps
+        where ps.way_id = i.way_id and ps.status = 'parking'
+    )
+    and (
+        l.kind = 'surface' and l.capacity is not null and st_covers(l.geom, middle.geom)
+        or l.kind = 'space' and exists (
+            select 1 from osm.parking_lot as around
+            where around.kind = 'surface' and st_covers(around.geom, middle.geom)
+        )
+    );
+
+analyze input_recorded_lot (way_id);
+
+-- Feldwege, Feuerwehrzufahrten und Gehwege für Kfz, die an einem Knoten auf eine Straße treffen.
+-- Ohne gemeinsamen Knoten führen sie darüber oder darunter hindurch.
+create table input_entry as
+select distinct
+    i.way_id,
+    v.geom as node_geom,
+    e.width_m,
+    e.geom
+from input_road as i
+inner join osm.entry as e on st_intersects(e.geom, i.geom)
+cross join lateral st_dumppoints(e.geom) as v
+where
+    exists (
+        select 1 from st_dumppoints(i.geom) as own
+        where own.geom = v.geom
+    );
+
+analyze input_entry (way_id);
+
 -- Haltestellen mit ihrer nächsten Straße. Gesucht wird im ganzen Bestand, damit die
 -- Zuordnung nicht davon abhängt, welche Kacheln gerade gerechnet werden.
 create table input_stop as
@@ -533,8 +648,20 @@ select
     p.geom,
     p.platform_geom,
     r.way_id,
-    st_distance(r.geom, p.geom) <= meta.web_meters(1, p.geom) as is_on_road
+    st_distance(r.geom, p.geom) <= meta.web_meters(1, p.geom) as is_on_road,
+    -- Nur für den Hinweis, wenn die Seite nicht erkennbar ist.
+    hint.platform_m
 from placed as p
+cross join param as pa
+left join
+    lateral (
+        select st_distance(pf.geom, p.geom) / meta.web_meters(1, p.geom) as platform_m
+        from osm.platform as pf
+        where st_dwithin(pf.geom, p.geom, meta.web_meters(pa.stop_hint_reach_m, p.geom))
+        order by st_distance(pf.geom, p.geom)
+        limit 1
+    ) as hint
+    on true
 cross join
     lateral (
         select

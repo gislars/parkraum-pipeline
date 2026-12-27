@@ -1,128 +1,118 @@
 # Migration von osm-parking-processing
 
-## Stand
+Für alle, die Karten, Daten oder Downloads der alten Pipeline
+[osm-parking-processing](https://github.com/osmberlin/osm-parking-processing) nutzen und auf diese umsteigen. Alle
+Funktionen sind übernommen.
 
-| Funktion | Stand |
-|---|---|
-| Parken am Fahrbahnrand, Kapazität, Stellplätze | übernommen |
-| Kreuzungen, Zufahrten, Querungen, Ampeln | übernommen, neu umgesetzt |
-| Wendekreise und Wendeschleifen (#5), 8 m vor Kreuzungen mit Radweg | neu ([ADR 0028](adr/0028-radwege-und-wendeplaetze.md)) |
-| Vergleich mit der alten Pipeline je Straßenseite | erledigt, siehe unten |
-| Parkflächen an der Straße (`parking=separate`) | übernommen, neu umgesetzt |
-| Parkplätze, Garagen, einzelne Stellplätze (#11, #71, #72) | übernommen, neu umgesetzt ([ADR 0015](adr/0015-parkplaetze.md)) |
-| Einzeln erfasste Stellplätze direkt an der Straße (#2) | neu ([ADR 0016](adr/0016-einzelne-stellplaetze.md)) |
-| Versetztes Parken in schmalen Straßen (#21) | neu ([ADR 0017](adr/0017-versetztes-parken.md)) |
-| Fußgängerzonen ohne Parktags (#101) | neu ([ADR 0018](adr/0018-fussgaengerzonen.md)) |
-| Ladesäulen neben dem Parkstreifen | neu, Plätze gelten als zum Laden reserviert ([ADR 0022](adr/0022-ladesaeulen.md)) |
-| Carsharing (#98) | Plätze übernommen, Meldung für Stationen neu ([ADR 0019](adr/0019-carsharing.md)) |
-| Haltestellen (Bus, Tram) | übernommen, neu umgesetzt ([ADR 0011](adr/0011-haltestellen.md)) |
-| Hindernisse, Rampen, Fahrradständer, Sperrflächen | übernommen, neu umgesetzt ([ADR 0012](adr/0012-hindernisse.md)) |
-| Gehwegübergänge (`footway=crossing` ohne Querungsknoten) | offen |
-| Zusammenführen gleicher Streifen über mehrere Ways (#66) | übernommen, neu umgesetzt ([ADR 0013](adr/0013-verbundene-streifen.md)) |
-| `condition_class` und `parking_access_type` (#80, #86) | übernommen, neu umgesetzt ([ADR 0014](adr/0014-parkregeln.md)) |
-| Statistik je Verwaltungsgebiet | übernommen, neu umgesetzt ([ADR 0020](adr/0020-statistik.md)) |
-| Regionen und laufende OSM-Aktualisierung | übernommen, neu umgesetzt ([ADR 0010](adr/0010-regionen.md)) |
-| Kartendienst, Downloads und alte Adressen | übernommen, neu umgesetzt ([ADR 0021](adr/0021-webserver.md)) |
+## Umsteigen
 
-## Bewusste Unterschiede
-
-| Alt | Neu | Grund |
-|---|---|---|
-| Kapazität gerundet, unterschiedlich je Tabelle | nur ganze Fahrzeuge, überall gleich | [ADR 0006](adr/0006-kapazitaet.md) |
-| jede erfasste Kapazität zählt | über 500 am Straßenrand ein Tippfehler, geschätzt und gemeldet | [ADR 0006](adr/0006-kapazitaet.md) |
-| Schrägparken mit 45° gerechnet | 54° wie im Methodenbericht, dazu passt der Abstand von 3,1 m | [parameters.toml](../src/parkraum/parameters.toml) |
-| Schnittpunkte der Bordsteinlinien ausgestanzt | Fläche der kreuzenden Straße ausgestanzt | [ADR 0007](adr/0007-kreuzungen.md) |
-| `parking:both` und `parking:left` zusammen: Seite verworfen | Seite gilt, Widerspruch wird gemeldet | weniger Datenverlust |
-| `restriction=no_parking/no_stopping` nur als Attribut | gilt als Parkverbot | entspricht der Bedeutung des Tags |
-| veraltetes `parking:condition:*` | wird nicht gelesen | in OSM abgelöst |
-| Baustellen wie normale Straßen | kein Parken, aber Einmündungen bleiben frei (#9) | in der Baustelle ist Parken nicht möglich |
-| Einbahnstraßen und einseitiges Parken mit eigener Offset-Regel | eine Regel für alle | [ADR 0008](adr/0008-fahrgasse.md) |
-| Parkflächen auf der Fahrbahn ohne Einfluss auf den Bordstein | belegen Breite wie ein Parkstreifen | [ADR 0008](adr/0008-fahrgasse.md) |
-| Kreuzungsabstand auch bei Parkflächen, Kapazität aus der Fläche | nur Zufahrten und Querungen, Kapazität aus der Länge | [ADR 0009](adr/0009-parkflaechen.md) |
-| Haltestelle auf der Straßenlinie sperrt beide Seiten | nur die Seite des Bahnsteigs | [ADR 0011](adr/0011-haltestellen.md) |
-| Mobilitätsstationen auf der Fahrbahn zählen nicht als Hindernis | sperren ihre ganze Länge | [ADR 0012](adr/0012-hindernisse.md) |
-| Fahrradständer als Punkt: 2 m Lücke, mit `obstacle:parking` 1,6 m je Bügel als Radius | immer 1,6 m je Bügel als Breite | [ADR 0012](adr/0012-hindernisse.md) |
-| Gleiche Streifen je Straßenname zu einer Linie verschmolzen | ein Segment je Way, Fahrzeuge gemeinsam gezählt | [ADR 0013](adr/0013-verbundene-streifen.md) |
-| `condition_class` ohne `free`, wenn `access` fehlt | `free` bei jedem `fee=no` ohne Parkzone | Vergleich mit einem leeren Wert, Fehler der alten Pipeline |
-| `condition_class` ohne zeitweise Regeln | mit, in `api` als eigene Spalte | [ADR 0014](adr/0014-parkregeln.md) |
-| `access=private` gilt als Bewohnerparken | `private`, Bewohner nur mit `private=residents` | [ADR 0014](adr/0014-parkregeln.md) |
-| Parkplätze in `parking_poly`, 12,2 m² je Stellplatz für alle Arten | `api.parking_lot`, Fläche je Stellplatz nach Art, Größe und Etagen | [ADR 0015](adr/0015-parkplaetze.md) |
-| `parking:both:staggered` nicht beachtet, beide Seiten zählen voll | jede Seite zählt halb | [ADR 0017](adr/0017-versetztes-parken.md) |
-| Fußgängerzonen ohne Parktags als `data_missing` | eigener Status `not_expected` | [ADR 0018](adr/0018-fussgaengerzonen.md) |
-| Parkfläche mit eigener ID als `osm_id` | `way_id` der Straße, Fläche in `area_id` | einheitlich |
-| Extrakt je Region, danach alles neu importieren und rechnen | ein Bestand, gerechnet wird nur Geändertes | [ADR 0010](adr/0010-regionen.md) |
-| IDs bei jedem Lauf neu | IDs aus OSM-ID, Seite und Abschnitt | [Datenmodell](datenmodell.md#ids) |
-| überall EPSG:25833 | UTM-Zone der Kachel | Längen stimmen auch im Westen |
-| Service-Wege verlieren Kapazität und Regeln | werden wie Straßen behandelt | Fehler der alten Pipeline |
-
-## Issues des Ursprungsprojekts
-
-Nummern aus [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing/issues), dort wird
-nichts geändert. „Umgesetzt“ heißt: Die Regel gibt es. „Geprüft“ heißt: Die gemeldeten Orte stimmen auch
-mit Berliner Daten vom Dezember 2026.
-
-| Stand | Issues |
-|---|---|
-| Umgesetzt | #2, #9, #21, #30, #48, #64, #66, #70, #71, #72, #77, #80, #85, #86, #87, #89, #91, #92, #97, #98, #100, #101, #106 |
-| Geprüft | #43, #59, #62, #93 (dort gilt kein Parken; der berechnete Bordstein liegt 1 bis 2 m neben dem kartierten) |
-| Geprüft, Rest offen | #4 (Kreuzung stimmt, Parken in scharfen Kurven ohne Kreuzung ungeklärt), #32 (alle Flächen vorhanden; an 124 Flächen in Berlin, meist an Straßenecken, läuft der Streifen etwas um die Ecke) |
-| Umgesetzt, Ort bei Hannover nicht geprüft | #69 |
-| Teilweise | #5 (Bahnübergänge offen), #11 (falsch als `parking=surface` erfasste Flächen zählen als Parkplatz), #40 (nur als Fläche), #61 (nur von der Straße) |
-| Offen: Statistik, Export und Karte | #28, #35, #41, #44, #50, #76, #81 |
-| Außerhalb der Berechnung | #14, #19, #105 |
+1. Prüfen, ob alle benötigten Regionen angelegt und berechnet sind: `make region ARGS="list"`. Fehlende wie im
+   [README](../README.md) beschrieben anlegen.
+2. In der Anwendung die Serveradresse ändern oder die Domain auf den neuen Server zeigen lassen. Layer, Felder und
+   Pfade heißen wie bisher, die wenigen Abweichungen stehen unter [Alte Schnittstelle](#alte-schnittstelle).
+3. Mit anderen Zahlen rechnen: Viele Regeln sind genauer geworden, siehe [Andere Ergebnisse](#andere-ergebnisse).
+4. Später auf `api` wechseln. Dort gibt es mehr Angaben, siehe [Neue Schnittstelle](#neue-schnittstelle).
 
 ## Alte Schnittstelle
 
-Das Schema `processing` und die Adressen `/processing.*`, `/index.json` und `/export/` verhalten sich wie auf
-vts.mapwebbing.eu. Die Projektseite und der Atlas (TILDA) brauchen nur eine neue Serveradresse, oder keine Änderung,
-wenn die Domain auf den neuen Server zeigt ([ADR 0021](adr/0021-webserver.md)).
-
-Verglichen im Dezember 2026 mit denselben Abrufen wie der Atlas: Alle Layer sind da, und alle Felder, die er
-für Farben und Filter liest, haben denselben Typ. Abweichungen:
+Das Schema `processing` und die Adressen `/processing.*`, `/index.json` und `/export/` bleiben bestehen, bis
+Projektseite und Atlas (TILDA) umgestellt sind ([ADR 0021](adr/0021-webserver.md)). Abweichungen:
 
 | Feld oder Layer | Neu |
 |---|---|
 | `id` in allen Layern außer `boundaries_stats` | größere Zahl, bleibt dafür zwischen Läufen gleich |
-| `boundaries_stats.id` | OSM-Relation statt laufender Nummer |
+| `osm_id` in `parking_segments` bei Parkflächen | Way der Straße; die Fläche selbst steht nur in `api.segment` als `area_id` |
 | `width` in `parking_segments` | immer leer |
-| `surface` und `private` in `parking_poly` | leer beziehungsweise nicht vorhanden |
 | `capacity_status` | `other` kommt nicht mehr vor |
-| Fahrradständer | nicht mehr in `parking_poly` |
+| `condition_class` | nennt auch zeitweise Regeln; leer, wenn die Gebühr nicht erfasst ist und keine Einschränkung gilt |
+| `parking_poly` | `surface` ist leer, `private` entfällt, Fahrradständer sind nicht mehr enthalten |
+| `boundaries_stats.id` | OSM-Relation statt laufender Nummer |
 | `boundaries_stats`: Längen | Straßenlänge je Lage des Parkens. Straßen mit separater Parkfläche zählen als `street_side_km` |
-| `done_percent` | Anteil der erfassten Straßenseiten, `coverage_percent` in `api.statistics` |
+| `boundaries_stats.done_percent` | Anteil der erfassten Straßenseiten |
 | `buffer_highways` | leer, die Kreuzungen stehen in `buffer_kerb_intersections` |
-| Übrige `buffer_*` | nur Sperrungen, die einen Parkstreifen treffen |
-| `error_output` | entfällt |
+| übrige `buffer_*` | nur Sperrungen, die einen Parkstreifen treffen |
+| `error_output` | entfällt; Hinweise zu OSM-Daten stehen in `api.tag_issue` |
 
-`condition_class` ist leer, wenn die Gebühr nicht erfasst ist und keine Einschränkung gilt.
+## Neue Schnittstelle
 
-**Vor dem Umschalten** müssen alle Regionen der Projektseite angelegt und berechnet sein. Dafür braucht es einen
-Import von ganz Deutschland; geprüft ist bisher nur Berlin.
+Neue Anwendungen lesen das Schema `api`. Alle Spalten beschreibt das [Datenmodell](datenmodell.md).
 
-## Vergleich mit der alten Pipeline
+| Alt | Neu |
+|---|---|
+| `parking_segments`, `parking_segments_label` | `api.segment`; Seiten ohne Parken in `api.kerb_line` |
+| `parking_spaces` | `api.space` |
+| `parking_lanes` | `api.kerb_line` |
+| `parking_poly` | `api.parking_area` an der Straße, `api.parking_lot` abseits davon |
+| `boundaries_stats` | `api.statistics` |
+| `buffer_*` | `api.cutout`, der Grund steht in `reason` |
 
-Nord-Neukölln, OSM-Stand August 2024, dieselbe Datei für beide. Alt ist `local_dev` mit den offenen
-Änderungen vom Dezember 2026. Korrigiert wurde nur ein Fehler darin, durch den die Breite der
-Parkstreifen auf der Fahrbahn immer 0 war. Die neuen Werte stammen aus der Zeit vor den
-Regeln für Haltestellen und Hindernisse, die in diesem Ausschnitt 160 und 486 Stellplätze kosten, und vor dem
-gemeinsamen Zählen über mehrere Ways, das 163 hinzufügt.
+## Andere Ergebnisse
 
-| Parken an der Straßenlinie | Alt | Neu |
-|---|---|---|
-| Länge | 108,6 km | 108,7 km |
-| Stellplätze, abgerundet | 21.700 | 21.769 |
+### Kapazität
 
-| Separat erfasste Parkflächen | Alt | Neu |
-|---|---|---|
-| Flächen in beiden (614): Länge | 11,6 km | 12,8 km |
-| Flächen in beiden: Stellplätze | 3.382 | 3.784 |
-| davon mit erfasster Kapazität, laut OSM 1.547 | 1.352 | 1.547 |
-| nur in einer Pipeline vorhanden | 0 | 129 Flächen, 4,4 km |
+| Alt | Neu |
+|---|---|
+| je Tabelle anders gerundet | nur ganze Fahrzeuge, überall gleich ([ADR 0006](adr/0006-kapazitaet.md)) |
+| jede erfasste Kapazität zählt | über 500 am Straßenrand gilt als Tippfehler und wird geschätzt ([ADR 0006](adr/0006-kapazitaet.md)) |
+| Schrägparken mit 45° | mit 54° |
+| Parkflächen an der Straße: aus der Fläche geschätzt, mit Abstand zur Kreuzung | aus der Länge geschätzt; der Abstand gilt als eingezeichnet ([ADR 0009](adr/0009-parkflaechen.md)) |
+| manche Parkflächen an Straßen und Zufahrten fehlten | alle zählen, außer privaten ([ADR 0009](adr/0009-parkflaechen.md)) |
+| Parkplätze: 12,2 m² je Stellplatz | je nach Art, Größe und Etagen ([ADR 0015](adr/0015-parkplaetze.md)) |
+| versetztes Parken (`parking:both:staggered`) zählt auf beiden Seiten voll | jede Seite zählt halb ([ADR 0017](adr/0017-versetztes-parken.md)) |
+| Zufahrts- und Betriebswege verlieren Kapazität und Parkregeln | zählen mit, wenn dort Parken erfasst ist |
+| gleiche Streifen einer Straße zu einer Linie verschmolzen | ein Segment je Way, Fahrzeuge gemeinsam gezählt ([ADR 0013](adr/0013-verbundene-streifen.md)) |
 
-Ohne Parkflächen wich die Länge je Straßenseite im Median nicht ab, je Parkfläche um 0,5 m. Neu ist sie
-länger, weil der Kreuzungsabstand entfällt. Neu nicht enthalten ist das Parken auf vier Baustellen
-(0,5 km).
+### Freizuhaltende Stellen
 
-Bei 13 Straßenseiten, zum Beispiel der Ilsestraße, war der alte Parkstreifen länger als die Straße
-selbst, zusammen gut 1 km. Dort berührten mindestens zwei Flächen die Straße, und Linien lagen doppelt.
-Das ist jetzt durch einen Test ausgeschlossen.
+| Alt | Neu |
+|---|---|
+| Kreuzung: Umkreis um die Schnittpunkte der Bordsteine | Fläche der kreuzenden Straße mit Abstand ([ADR 0007](adr/0007-kreuzungen.md)) |
+| überall 5 m vor Kreuzungen | 8 m, wenn rechts ein Radweg angelegt ist ([ADR 0028](adr/0028-radwege-und-wendeplaetze.md)) |
+| Wendekreise und Wendeschleifen nicht beachtet | bleiben frei ([ADR 0028](adr/0028-radwege-und-wendeplaetze.md)) |
+| nur `highway=service` gilt als Zufahrt | auch Feldwege, Feuerwehrzufahrten und Gehwege mit Freigabe für Kfz |
+| Haltestelle auf der Straßenlinie sperrt beide Seiten | nur die Seite des Bahnsteigs ([ADR 0011](adr/0011-haltestellen.md)) |
+| Mobilitätsstationen auf der Fahrbahn zählen nicht | sperren ihre ganze Länge ([ADR 0012](adr/0012-hindernisse.md)) |
+| Fahrradständer als Punkt: 2 m Lücke, mit `obstacle:parking` 1,6 m je Bügel als Radius | immer 1,6 m je Bügel als Breite ([ADR 0012](adr/0012-hindernisse.md)) |
+
+### Parkregeln und Status
+
+| Alt | Neu |
+|---|---|
+| `restriction=no_parking/no_stopping` nur als Attribut | gilt als Parkverbot |
+| `parking:both` und `parking:left` zusammen: Seite verworfen | die einzelne Seite gilt, der Widerspruch wird gemeldet |
+| `fee=no` ohne `access`: nicht als `free` erkannt | `free`, wenn keine Parkzone erfasst ist |
+| `access=private` gilt als Bewohnerparken | `private`, Bewohner nur mit `private=residents` ([ADR 0014](adr/0014-parkregeln.md)) |
+| `parking:condition:*` | wird nicht gelesen, in OSM abgelöst |
+| Baustellen wie normale Straßen | dort kein Parken, Einmündungen bleiben frei |
+| Fußgängerzonen ohne Parktags gelten als nicht erfasst | in `api` eigener Status `not_expected` ([ADR 0018](adr/0018-fussgaengerzonen.md)) |
+| Ladesäulen nicht beachtet | Plätze daneben gelten als zum Laden reserviert ([ADR 0022](adr/0022-ladesaeulen.md)) |
+
+### Lage der Parkstreifen
+
+| Alt | Neu |
+|---|---|
+| ohne `width`: Wohnstraßen 11 m, `primary` 17, `secondary` 15, `tertiary` 13 m breit | Wohnstraßen 8 m, die übrigen 11 m |
+| Parkflächen auf der Fahrbahn ohne Einfluss auf den Bordstein | belegen Breite wie ein Parkstreifen ([ADR 0008](adr/0008-fahrgasse.md)) |
+| Einbahnstraßen und einseitiges Parken mit eigener Regel | eine Regel für alle ([ADR 0008](adr/0008-fahrgasse.md)) |
+| Bordstein knickt an der Teilung in Richtungsfahrbahnen mit der OSM-Linie | läuft außen gerade weiter ([ADR 0032](adr/0032-richtungsfahrbahnen.md)) |
+| Streifen an Parkflächen folgt jedem Knick der OSM-Linie | behält die Richtung der Fläche ([ADR 0033](adr/0033-richtung-der-parkflaechen.md)) |
+
+## Offene Wünsche aus dem alten Projekt
+
+Im alten Projekt wurden nicht alle Issues gelöst, die Nummern verweisen auf
+die [Issues](https://github.com/osmberlin/osm-parking-processing/issues) dort. Diese Issues sind weiter offen.
+
+| Issue | Was fehlt |
+|---|---|
+| #4 | Parken in scharfen Kurven ohne Kreuzung |
+| #5 | abgesenkte Bordsteine, Bahnübergänge, Haltestellen mit `opening_hours` |
+| #11 | falsch als `parking=surface` erfasste Flächen an der Straße zählen als Parkplatz |
+| #40 | Schutzzonen und Sperrflächen, die nicht als Fläche erfasst sind |
+| #44 | Hinweise auf fehlende Lage und fehlende Parkregeln |
+| #50 | CSV je Straße; je Gebiet gibt es sie |
+| #81 | Filter der Karte nach Parkzone und zeitweisen Verboten |
+| – | Gehwegübergänge (`footway=crossing`) ohne Querungsknoten bleiben nicht frei |
+
+In dieser Pipeline umgesetzt sind #2, #9, #14, #21, #28, #30, #32, #35, #41, #43, #48, #59, #61, #62, #64, #66, #69,
+#70, #71, #72, #76, #77, #80, #85, #86, #87, #89, #91, #92, #93, #97, #98, #100, #101 und #106. Bei #32 bleibt eine
+Ungenauigkeit: An manchen Straßenecken läuft der Streifen einer Parkfläche etwas um die Ecke. 

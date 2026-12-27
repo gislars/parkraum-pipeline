@@ -45,19 +45,20 @@ local PLAIN_ATTRIBUTES = {
 }
 
 local function side_reader(tags, side, issues)
-    -- Ein Tag der Seite geht vor; widerspricht parking:both, wird das einmal gemeldet.
-    local reported = {}
+    -- Ein Tag der Seite geht vor. Gemeldet wird nur, wenn sich `parking:*` selbst widerspricht:
+    -- Eine andere Gebühr oder Ausrichtung auf einer Seite ist eine übliche Ausnahme.
+    local is_reported = false
     return function(suffix)
         local ending = suffix and (":" .. suffix) or ""
         local own = tags["parking:" .. side .. ending]
         local both = tags["parking:both" .. ending]
-        if own ~= nil and both ~= nil and own ~= both and not reported[ending] then
-            reported[ending] = true
+        if suffix == nil and own ~= nil and both ~= nil and own ~= both and not is_reported then
+            is_reported = true
             table.insert(issues, {
                 side = side,
                 code = "side_and_both",
-                detail = "parking:" .. side .. ending .. "=" .. own
-                    .. " widerspricht parking:both" .. ending .. "=" .. both,
+                detail = "parking:" .. side .. "=" .. own
+                    .. " widerspricht parking:both=" .. both,
             })
         end
         return own or both
@@ -67,16 +68,21 @@ end
 -- Liest Ausrichtung und Kapazität, gleich für Straßenseiten und Parkflächen.
 local function read_shape(result, position, read, issues)
     local orientation = read("orientation")
+    local capacity = read("capacity")
+    result.capacity = units.to_count(capacity)
     if ORIENTATIONS[orientation] then
         result.orientation = orientation
     elseif orientation == nil and DEFAULTS_TO_PARALLEL[position] then
         result.orientation = "parallel"
-        table.insert(issues, {
-            side = result.side,
-            code = "orientation_assumed",
-            detail = "orientation fehlt, parallel angenommen",
-        })
-    else
+        -- Mit eigener Kapazität oder im Parkverbot ändert die Ausrichtung keine Stellplatzzahl.
+        if result.capacity == nil and result.status ~= "no_parking" then
+            table.insert(issues, {
+                side = result.side,
+                code = "orientation_assumed",
+                detail = "orientation fehlt, parallel angenommen",
+            })
+        end
+    elseif result.status ~= "no_parking" then
         table.insert(issues, {
             side = result.side,
             code = "orientation_unusable",
@@ -84,8 +90,6 @@ local function read_shape(result, position, read, issues)
         })
     end
 
-    local capacity = read("capacity")
-    result.capacity = units.to_count(capacity)
     if capacity ~= nil and result.capacity == nil then
         table.insert(issues, {
             side = result.side,
@@ -160,6 +164,12 @@ function parking.parse(tags)
     return sides, issues
 end
 
+-- Tiefgaragen und andere Ebenen unter dem Gelände. `layer` allein genügt nicht: Das hat auch eine
+-- Straße in einer Unterführung.
+local function is_underground(tags)
+    return tags.location == "underground" or (tags.level or ""):find("^%-") ~= nil
+end
+
 --- Liefert die Attribute einer Parkfläche oder eines Stellplatzes an der Straße, sonst nil.
 function parking.parse_area(tags, is_point)
     local position = tags.parking
@@ -168,6 +178,8 @@ function parking.parse_area(tags, is_point)
         return nil, {}
     elseif is_point and tags.natural == "tree" then
         return nil, {}  -- Bäume tragen manchmal die Tags der Parkbucht, in der sie stehen.
+    elseif is_underground(tags) then
+        return nil, {}
     end
     local function read(name)
         return tags[name]
@@ -177,6 +189,8 @@ function parking.parse_area(tags, is_point)
         location = tags.location,
         is_taxi_rank = tags.taxi == "designated",
         is_space = is_space,
+        street_name = tags["street:name"],
+        operator_type = tags["operator:type"],
     }, {}
     for column, name in pairs(PLAIN_ATTRIBUTES) do
         result[column] = read(name)

@@ -65,9 +65,26 @@ def test_management(classify, tags, expected):
         ({"access": "no", "car_sharing": "designated"}, ["car_sharing"]),
         ({"access": "no", "taxi": "designated"}, ["taxi"]),
         ({"access": "no", "motorcar": "designated"}, ["vehicle_restriction"]),
+        ({"access": "no", "motorcar": "yes", "bus": "yes"}, ["vehicle_restriction"]),
+        # Ohne Freigabe für Pkw steht der Platz nicht allen offen.
+        (
+            {"access": "no", "emergency": "designated"},
+            ["vehicle_restriction", "access_restriction"],
+        ),
+        (
+            {"access": "no", "bus": "designated", "maxstay": "2 hours"},
+            ["time_limited", "vehicle_restriction", "access_restriction"],
+        ),
+        (
+            {"access": "no", "bus": "yes", "disabled": "designated"},
+            ["disabled", "vehicle_restriction"],
+        ),
         ({"access": "yes", "motorcar": "designated"}, []),
         ({"access": "customers"}, ["access_restriction"]),
         ({"access": "private"}, ["access_restriction"]),
+        # Die Höchstparkdauer sagt nicht, für wen der Platz gedacht ist.
+        ({"access": "customers", "maxstay": "2 hours"}, ["time_limited", "access_restriction"]),
+        ({"access": "yes", "maxstay": "2 hours"}, ["time_limited"]),
         ({"access": "private", "zone": "12"}, []),
         ({"access": "destination"}, []),
     ],

@@ -1,6 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
+import COLORS from './colors.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, boundsOf, coverage, coverageCell, details, element, fileLinks, getJson, items, loadRegions,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, boundsOf, coverage, coverageCell, details, element, getJson, items, loadRegions,
   number, share, showTable, swatch,
 } from './common.mjs'
 import { showHistory } from './history.mjs'
@@ -15,7 +16,7 @@ const LEVELS = {
   10: 'Stadtteile',
   11: 'Viertel',
 }
-const BLUES = ['#cfe1f5', '#9cc3ea', '#5f9bd6', '#2a69ad', '#0c3a70']
+const BLUES = COLORS.scale
 const METRICS = {
   coverage_percent: { label: 'Anteil erfasst', unit: ' %', digits: 1, steps: [25, 50, 75, 90] },
   per_kerb_km: { label: 'Stellplätze je km erfasster Straßenseite', unit: '', steps: [60, 80, 100, 120] },
@@ -198,7 +199,7 @@ function showAreas(levels, region) {
       layers: [
         { id: 'background', type: 'raster', source: 'background' },
         { id: 'area', type: 'fill', source: 'area', paint: { 'fill-opacity': 0.8, 'fill-color': NONE } },
-        { id: 'border', type: 'line', source: 'area', paint: { 'line-color': '#fff', 'line-width': 1.5 } },
+        { id: 'border', type: 'line', source: 'area', paint: { 'line-color': COLORS.white, 'line-width': 1.5 } },
       ],
     },
   })
@@ -273,6 +274,42 @@ function showAreas(levels, region) {
   return choose()
 }
 
+/** Größe zum Einschätzen, ob sich das Laden lohnt. */
+function fileSize(bytes) {
+  const [size, unit] = bytes < 1e6 ? [bytes / 1e3, 'KB'] : [bytes / 1e6, 'MB']
+  return `${number(size, size < 10 ? 1 : 0)} ${unit}`
+}
+
+function fileTable(region, files) {
+  const head = element('tr', {},
+    element('th', { scope: 'col', textContent: 'Datei' }),
+    element('th', { scope: 'col', textContent: 'Inhalt' }),
+    element('th', { scope: 'col', className: 'number', textContent: 'Größe' }))
+  const rows = files.map(({ name, text, bytes }) => element('tr', {},
+    element('td', {}, element('a', { href: `export/${region.name}/${name}` },
+      // Auf schmalen Bildschirmen brechen lange Namen nach einem Unterstrich um.
+      ...name.split(/(?<=_)/).flatMap((part) => [part, element('wbr')]))),
+    element('td', { textContent: text }),
+    element('td', { className: 'number', textContent: fileSize(bytes) })))
+  return element('div', { className: 'table' },
+    element('table', {}, element('thead', {}, head), element('tbody', {}, ...rows)))
+}
+
+/** Alle Dateien der Region. Die Daten stehen offen da, der Rest ist eingeklappt. */
+async function showFiles(region) {
+  const listing = await getJson(`export/${region.name}/files.json`)
+  const [data, ...others] = listing.sections
+  const time = (value) => new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+  const dates = [`Dateien erstellt: ${time(listing.created_at)}`]
+  if (listing.osm_timestamp) dates.unshift(`OSM-Datenstand: ${time(listing.osm_timestamp)}`)
+  $('files').replaceChildren(
+    fileTable(region, data.files),
+    ...others.map(({ title, files }) => element('details', {},
+      element('summary', { textContent: title }), fileTable(region, files))),
+    element('p', { className: 'muted', textContent: dates.join(' · ') }),
+  )
+}
+
 async function start() {
   const wanted = new URLSearchParams(location.search).get('name')
   const { regions, statistics } = await loadRegions({ areas: true })
@@ -298,8 +335,12 @@ async function start() {
   )
   $('content').hidden = false
   showSummary(region)
-  if (region.hasFiles) $('files').replaceChildren(fileLinks(region.name))
-  else $('files').textContent = 'Noch keine Dateien vorhanden.'
+  if (region.hasFiles) {
+    showFiles(region).catch((error) => {
+      console.error(error)
+      $('files').textContent = 'Die Liste der Dateien lässt sich gerade nicht laden.'
+    })
+  } else $('files').textContent = 'Noch keine Dateien vorhanden.'
   // Ältere Downloads enthalten noch keinen Verlauf, dann fehlt nur dieser Abschnitt.
   if (region.hasFiles) showHistory(region, LEVELS).catch(console.error)
   const levels = groupAreas(statistics.map(withShares), { ...region, id: region.place })

@@ -4,6 +4,7 @@ package.path = osm2pgsql.config_dir .. "/?.lua;" .. package.path
 local parking = require("parking")
 local obstacles = require("obstacles")
 local cycleways = require("cycleways")
+local entries = require("entries")
 local units = require("units")
 
 local SCHEMA = "osm"
@@ -78,6 +79,8 @@ local parking_area = osm2pgsql.define_table({
         { column = "capacity", type = "integer" },
         { column = "is_taxi_rank", type = "bool", not_null = true },
         { column = "is_space", type = "bool", not_null = true },
+        { column = "street_name", type = "text" },
+        { column = "operator_type", type = "text" },
         { column = "fee", type = "text" },
         { column = "fee_conditional", type = "text" },
         { column = "access", type = "text" },
@@ -177,6 +180,18 @@ local platform = osm2pgsql.define_way_table("platform", {
     geometry("geometry"),
 }, { schema = SCHEMA })
 
+-- Wege mit separaten Parkflächen, die nicht ausgewertet werden, etwa Feldwege. Nur damit die
+-- Flächen dort nicht als „ohne Straße“ gemeldet werden.
+local unrated_way = osm2pgsql.define_way_table("unrated_way", {
+    geometry("linestring"),
+}, { schema = SCHEMA })
+
+-- Feldwege, Feuerwehrzufahrten und Gehwege mit Freigabe für Kfz, nur zum Freihalten der Einfahrt.
+local entry = osm2pgsql.define_way_table("entry", {
+    { column = "width_m", type = "real" },
+    geometry("linestring"),
+}, { schema = SCHEMA })
+
 local obstacle = osm2pgsql.define_table({
     name = "obstacle",
     schema = SCHEMA,
@@ -215,6 +230,21 @@ local function insert_obstacle(tags, geom)
         found.geom = geom
         obstacle:insert(found)
     end
+end
+
+-- Bahnsteige von U-Bahn und Eisenbahn zeigen nicht, auf welcher Straßenseite ein Bus oder eine
+-- Straßenbahn hält. Oft liegen sie genau unter oder über der Haltestelle.
+local function is_street_platform(tags)
+    if tags.public_transport ~= "platform" and tags.highway ~= "platform" then
+        return false
+    end
+    if tags.highway == "platform" or tags.bus == "yes" or tags.tram == "yes" then
+        return true
+    end
+    local is_rail = tags.subway == "yes" or tags.train == "yes" or tags.light_rail == "yes"
+    local is_below = (tags.layer or ""):find("^%-") or (tags.level or ""):find("^%-")
+        or tags.location == "underground" or tags.tunnel == "yes"
+    return not is_rail and not is_below
 end
 
 local function stop_kind(tags)
@@ -320,7 +350,7 @@ function osm2pgsql.process_way(object)
     end
     insert_obstacle(tags, object.is_closed and object:as_polygon() or object:as_linestring())
 
-    if tags.public_transport == "platform" or tags.highway == "platform" then
+    if is_street_platform(tags) then
         local geom = object.is_closed and object:as_polygon() or object:as_linestring()
         if not geom:is_null() then
             platform:insert({ geom = geom })
@@ -331,6 +361,15 @@ function osm2pgsql.process_way(object)
     local under_construction = tags.highway == "construction"
     local highway = under_construction and tags.construction or tags.highway
     if not ROAD_TYPES[highway] or tags.area == "yes" then
+        if entries.is_entry(tags) then
+            entry:insert({ width_m = units.to_meters(tags.width), geom = object:as_linestring() })
+        end
+        for _, side in ipairs({ "both", "left", "right" }) do
+            if highway and tags["parking:" .. side] == "separate" then
+                unrated_way:insert({ geom = object:as_linestring() })
+                break
+            end
+        end
         return
     end
 

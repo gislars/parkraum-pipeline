@@ -71,6 +71,29 @@ def test_side_wins_over_both_and_is_reported(parse):
     assert issues == ["side_and_both"]
 
 
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"parking__both__fee": "yes", "parking__left__fee": "no"},
+        {"parking__left__orientation": "diagonal"},
+        {"parking__left": "lane"},
+    ],
+)
+def test_exception_for_one_side_is_no_contradiction(parse, tags):
+    sides, issues = parse(parking__both="lane", parking__both__orientation="parallel", **tags)
+    assert sides["left"]["status"] == "parking"
+    assert issues == []
+
+
+@pytest.mark.parametrize(
+    "tags", [{"parking__left__capacity": "4"}, {"parking__left__restriction": "no_stopping"}]
+)
+def test_orientation_without_effect_is_not_reported(parse, tags):
+    sides, issues = parse(parking__left="lane", **tags)
+    assert sides["left"]["orientation"] == "parallel"
+    assert issues == []
+
+
 @pytest.mark.parametrize("position", ["lane", "street_side"])
 def test_missing_orientation_defaults_to_parallel(parse, position):
     sides, issues = parse(parking__left=position)
@@ -140,8 +163,10 @@ def test_strip_width(parse):
 def test_parking_area(lua):
     parse_area = lua.eval('(require("parking")).parse_area')
     tags = {"amenity": "parking", "parking": "lane", "disabled": "private", "capacity": "viele"}
+    tags["street:name"] = "Hauptstraße"
     area, issues = parse_area(lua.table_from(tags))
     assert (area.position, area.orientation, area.disabled) == ("lane", "parallel", "private")
+    assert area.street_name == "Hauptstraße"
     assert [issue.code for issue in issues.values()] == ["orientation_assumed", "capacity_unusable"]
     assert parse_area(lua.table_from({**tags, "parking": "surface"}))[0] is None
     assert parse_area(lua.table_from({**tags, "amenity": "bicycle_parking"}))[0] is None
@@ -206,3 +231,21 @@ def test_charging_stations_not_for_every_car(lua):
 def test_cycle_tracks(lua, tags, expected):
     module = lua.eval('(require("cycleways"))')
     assert module.tracks(lua.table_from(tags)) == expected
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"highway": "track"}, True),
+        ({"highway": "track", "vehicle": "no"}, False),
+        ({"highway": "track", "vehicle": "no", "motor_vehicle": "agricultural"}, True),
+        ({"highway": "footway", "motor_vehicle": "delivery; permit"}, True),
+        ({"highway": "path", "motor_vehicle": "yes", "motorcar": "no"}, False),
+        ({"highway": "path", "emergency": "no"}, False),
+        ({"highway": "footway", "emergency": "yes", "area": "yes"}, False),
+        ({"highway": "residential", "emergency": "yes"}, False),
+        ({"emergency": "yes"}, False),
+    ],
+)
+def test_entry_for_vehicles(lua, tags, expected):
+    assert lua.eval('(require("entries"))').is_entry(lua.table_from(tags)) == expected

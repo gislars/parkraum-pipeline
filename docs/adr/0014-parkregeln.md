@@ -20,7 +20,9 @@ Pipeline kannte keine zeitweisen Regeln, und `free` fehlte, sobald `access` nich
   diese Spalte.
 - **Zugang** ist genau ein Wert nach #86. `access=private` ohne nähere Angabe heißt `private`, nicht Bewohner.
 - **`access=no` mit Freigabe** für Pkw, Behinderte oder Carsharing ist kein Parkverbot. Freigaben nur für
-  Busse, Lkw oder Taxis bleiben eines.
+  Busse, Lkw oder Taxis bleiben eines. Eingezeichnete Parkflächen mit solchen Freigaben zählen mit, tragen aber
+  `vehicle_restriction` und `access_restriction` und sind damit `reserved`.
+- **Eine Höchstparkdauer** sagt nicht, wer parken darf. Kundenparkplätze mit `maxstay` sind deshalb `reserved`.
 - **Verbundene Streifen** ([ADR 0013](0013-verbundene-streifen.md)) müssen auch in diesen Klassen und den
   zeitweisen Tags übereinstimmen.
 

@@ -36,7 +36,7 @@ Fahrbahn geparkt wird. Dazwischen liegen eine Grundstückszufahrt und ein Baum, 
 
 | Was abgezogen wird | Länge |
 |---|---|
-| zwei Querstraßen: je halbe Breite (5,5 m) und 5 m Abstand | 21 m |
+| zwei Querstraßen, 11 m breit: je halbe Breite (5,5 m) und 5 m Abstand | 21 m |
 | Zufahrt | 4 m |
 | Baum | 3 m |
 | **Es bleiben** | **72 m** |
@@ -73,18 +73,19 @@ eingetragen, gilt ein typischer Wert:
 
 | Straße | Angenommene Fahrbahnbreite |
 |---|---|
-| große Hauptstraße (`primary`) | 17 m |
-| Hauptstraße (`secondary`) | 15 m |
-| Verbindungsstraße (`tertiary`) | 13 m |
-| Wohnstraße und alle übrigen | 11 m |
+| Hauptstraße und Verbindungsstraße (`primary`, `secondary`, `tertiary`) | 11 m |
+| Wohnstraße und alle übrigen | 8 m |
 | Fußgängerzone | 5 m |
 | Zufahrts- und Betriebsweg | 4 m |
 | Grundstückszufahrt | 2,5 m |
 
 Die Linie gilt als Mitte der freien Fahrgasse. Wird nur auf einer Seite auf der Fahrbahn geparkt, liegt der Bordstein
-dort also weiter von der Linie entfernt. Eigens eingezeichnete Parkflächen auf der Fahrbahn zählen
-dabei mit. Im Test mit 2.005 Straßenseiten in Nord-Neukölln lag der berechnete Bordstein im Mittel (Median) 0,26 m
+dort also weiter von der Linie entfernt. Beim Längsparken gilt das nur in Einbahnstraßen
+mit eingetragener Breite. Eigens eingezeichnete Parkflächen auf der Fahrbahn zählen dabei mit. Im Test mit 2.005 Straßenseiten in Nord-Neukölln lag der berechnete Bordstein im Mittel (Median) 0,26 m
 neben dem kartierten.
+
+Teilt sich eine Straße in zwei Richtungsfahrbahnen, knickt die Linie zur Seite. Der äußere Bordstein läuft dort
+trotzdem gerade weiter, solange sich die Straße nicht wirklich weitet.
 
 ### 3. Parkstreifen anlegen
 
@@ -92,7 +93,10 @@ Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei F�
 
 - **Parken als Eigenschaft der Straße:** Der Streifen reicht zunächst über die ganze Straßenseite.
 - **Eingezeichnete Parkfläche an der Straße,** zum Beispiel eine Parkbucht: Sie wird auf den nächsten Bordstein
-  übertragen, wenn er höchstens 10 m entfernt ist. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze.
+  der Fahrbahn neben ihr übertragen, wenn er höchstens 10 m entfernt ist. Hat die Straße dort `parking=separate` und
+  verläuft kein anderer Weg näher, sind es bis zu 20 m. Sind zwei Straßen fast gleich nah, entscheiden `street:name`
+  der Fläche und `parking=separate` an der Straße. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze. Ist sie
+  gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt.
 - **Einzelner Stellplatz als Punkt,** oft ein Behindertenparkplatz: Er bekommt die Länge, die seine Fahrzeuge
   brauchen. Der Bordstein darf höchstens 6 m entfernt sein.
 
@@ -107,7 +111,7 @@ Aus den Streifen wird alles herausgeschnitten, wo nicht geparkt werden darf oder
 |---|---|
 | Kreuzung, Einmündung | Breite der anderen Straße und 5 m Abstand auf jeder Seite, vor der Kreuzung 8 m, wenn rechts der Fahrbahn ein Radweg angelegt ist. Gegenüber einer Einmündung darf geparkt werden. Teilt sich eine Straße in zwei Richtungsfahrbahnen, ist das keine Kreuzung |
 | Wendekreis, Wendeschleife | 10 m und 15 m um die Mitte |
-| Zufahrt | Breite der Zufahrt, mindestens 4 m |
+| Zufahrt, auch Feldwege, Feuerwehrzufahrten und Gehwege mit Freigabe für Kfz | Breite der Zufahrt, mindestens 4 m |
 | Zebrastreifen, Fußgängerampel | je 4,5 m nach beiden Seiten |
 | Ampel an der Haltelinie | je 10 m nach beiden Seiten, nur auf der Straßenseite der betroffenen Fahrtrichtung |
 | Querung mit vorgezogenem Gehweg oder Sperrfläche | je 3 m nach beiden Seiten |
@@ -125,7 +129,8 @@ Dabei gilt:
 - **Poller zählen nur mit Vermerk.** Sperren sie eine Abstellfläche ab, wird die erfasste Fläche abgezogen, nicht der
   einzelne Poller.
 - **Eingezeichnete Parkflächen** gelten so, wie sie gezeichnet sind. Nur Zufahrten und Querungen, die hindurchführen,
-  und Hindernisse, die darin liegen, werden abgezogen.
+  und Hindernisse, die darin liegen, werden abgezogen. Liegen sie nicht an einer Straße, zählen sie an der nächsten
+  Zufahrt.
 - **Haltestellen** sperren ganztägig, auch wenn dort nur zeitweise ein Bus fährt. In Parkbuchten und auf
   eingezeichneten Parkflächen wird für sie nichts abgezogen: Dort zeigt schon die Bucht, wo geparkt werden kann.
 - **Reststücke** unter 1,7 m entfallen.
@@ -278,7 +283,16 @@ Bordstein etwas daneben, und an Einmündungen ändert sich die freigehaltene Lä
 - Als Quelle „© OpenStreetMap-Mitwirkende, ODbL“ angeben.
 
 Fehler lassen sich am besten direkt in [OpenStreetMap](https://www.openstreetmap.org) beheben, sie verschwinden dann mit der
-nächsten Aktualisierung. Auffällige Einträge sammelt `api.tag_issue`.
+nächsten Aktualisierung. Auffällige Einträge sammelt `api.tag_issue`,
+die Karte zeigt sie in der Ebene „Hinweise zu OSM-Daten“. Zum Abarbeiten gibt es dort zwei Wege, jeweils für das
+gewählte Gebiet, die eigene Fläche oder den Ausschnitt und auf Wunsch nur für eine Art:
+
+- **In JOSM laden** öffnet die betroffenen Objekte in einer eigenen Ebene, ohne ihre Umgebung. Dafür muss JOSM laufen
+  und die Fernsteuerung in seinen Einstellungen aktiviert sein.
+- **Als GPX laden** liefert je Hinweis einen Wegpunkt mit Befund und Prüffrage, für JOSM und für Karten-Apps unterwegs.
+
+Einen einzelnen Hinweis öffnen die Links an seinem Punkt in iD oder mit Umgebung in JOSM. Hinweise können falsch sein:
+nur ändern, was vor Ort oder im Luftbild zu erkennen ist.
 
 ## Begriffe
 

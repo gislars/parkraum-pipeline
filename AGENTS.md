@@ -3,8 +3,8 @@
 Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Orientierung
-- `src/parkraum/lua/`: OSM-Tags auswerten. `parking.lua`, `conditions.lua` (Klassen der Parkregeln) und
-  `obstacles.lua` sind reine Logik, `style.lua` nur Anbindung.
+- `src/parkraum/lua/`: OSM-Tags auswerten. `parking.lua`, `conditions.lua` (Klassen der Parkregeln),
+  `obstacles.lua` und `entries.lua` (Einfahrten, die keine Straße sind) sind reine Logik, `style.lua` nur Anbindung.
 - `src/parkraum/sql/stages/`: Berechnung in nummerierten Stufen, laufen je Stapel
   Kacheln in temporären Tabellen. `000_input.sql` wählt die Rohdaten aus.
 - `src/parkraum/sql/checks/`: liefert eine Abfrage Zeilen, wird nicht veröffentlicht.
@@ -14,6 +14,7 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
   Deren Namen, Spalten und Typen lesen fremde Anwendungen: nie ändern (ADR 0021).
 - `web/`: Webserver, Startseite und Einstellungen für Kacheln und API. Limits je Besucher: `limits.conf` (ADR 0030).
 - `web/site/background.mjs`: Hintergründe der Karte und Luftbild je Region. Neue Region dort bei ihrem Land ergänzen.
+- `web/site/colors.mjs`: alle Farben der Karte und Diagramme, auch für die QGIS-Stile in `src/parkraum/qgis/`.
 - `web/tileserv/`, `web/featureserv/`: Kacheldienst und API, selbst gebaut aus fremden Quellen (ADR 0031).
 - `proxy/`: Vorlagen für nginx und fail2ban auf dem Server, davon startet nichts in Docker.
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.

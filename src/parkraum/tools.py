@@ -3,8 +3,11 @@
 import csv
 import json
 import os
+import re
+import sqlite3
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,6 +29,13 @@ from parkraum.regions import enqueue_missing
 
 STYLE = Path(__file__).parent / "lua" / "style.lua"
 OSM2PGSQL_OPTIONS = ["--slim", "--output=flex", f"--style={STYLE}", "--middle-schema=osm"]
+# Je Ebene ein Stil für QGIS. Statt Farben stehen dort Namen aus `colors.mjs`.
+QGIS_STYLES = Path(__file__).parent / "qgis"
+# Im Image liegt eine Kopie neben dieser Datei, siehe Dockerfile.
+COLORS = (
+    Path(__file__).parent / "colors.mjs",
+    Path(__file__).parents[2] / "web" / "site" / "colors.mjs",
+)
 EXPORT_LAYERS = (
     "segment",
     "space",
@@ -43,6 +53,8 @@ TABLE_DRIVERS = {"csv": "CSV", "xlsx": "XLSX"}
 ATTRIBUTION = "© OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright"
 DATA_LICENSE = "Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/"
 SOURCE_NOTE = "QUELLE.txt"
+README = "README.txt"
+FILE_LIST = "files.json"
 
 # Steht in den Tabellen vor den Spalten, deren Beschreibung aus `core.sql` kommt.
 TABLE_HINTS = (
@@ -54,6 +66,13 @@ TABLE_HINTS = (
 
 # Dateien der alten Schnittstelle (ADR 0021)
 OLD_TABLES = ("parking_lanes", "parking_spaces", "parking_segments")
+OLD_FILES = {
+    "parking_segments_{}.gpkg": "Parkstreifen und Straßenseiten ohne Parken",
+    "parking_spaces_{}.gpkg": "Ein Punkt je Stellplatz am Straßenrand",
+    "parking_lanes_{}.gpkg": "Alle Straßenseiten",
+    "region_{}.geojson": "Kennzahlen je Verwaltungsgebiet",
+    "summary_{}.geojson": "Dieselbe Datei unter zweitem Namen",
+}
 LICENSE = (
     "These data sets are made available under the Open Database License:"
     " http://opendatacommons.org/licenses/odbl/1.0/. Any rights in individual contents of the"
@@ -167,12 +186,14 @@ def export(
         raise ParkraumError(f"Unbekanntes Format {file_format}. Möglich: gpkg, geojson")
     if conn.execute("select to_regclass('api.segment')").fetchone() == (None,):
         raise ParkraumError("Es gibt noch kein Ergebnis. Zuerst `parkraum process` ausführen.")
-    statistics_condition = ""
+    statistics_condition = suffix = ""
     if region is not None:
         if conn.execute("select 1 from meta.region where name = %s", (region,)).fetchone() is None:
             raise ParkraumError(f"Die Region {region} gibt es nicht.")
         statistics_condition = f" where '{region}' = any(t.regions)"
         target = target / region
+        # Sonst hießen die Dateien aller Regionen nach dem Herunterladen gleich.
+        suffix = f"_{region}"
     target.mkdir(parents=True, exist_ok=True)
     source = _source(conn)
     columns = _statistics_columns(conn)
@@ -183,14 +204,17 @@ def export(
         else:
             where = _inside(f"api.{layer}", region) if region else ""
         query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
-        written.append(_write(target / f"{layer}.{file_format}", query, source))
+        written.append(
+            _write(target / f"{layer}{suffix}.{file_format}", query, source, style=layer)
+        )
     names = ", ".join(f"t.{name}" for name in columns)
     query = (
         f"select {names} from api.statistics as t{statistics_condition}"  # noqa: S608
         " order by length(t.admin_level) nulls first, t.admin_level, t.name"
     )
     for extension in TABLE_DRIVERS:
-        written.append(_write(target / f"statistics.{extension}", query, source, columns))
+        path = target / f"statistics{suffix}.{extension}"
+        written.append(_write(path, query, source, columns))
     return written
 
 
@@ -200,6 +224,8 @@ def write_downloads(conn: Connection, target: Path, url: str, jobs: int = 1) -> 
     with ThreadPoolExecutor(jobs) as executor:
         files = executor.map(lambda region: _write_region(target, region[0]), regions)
         written = [path for paths in files for path in paths]
+    for region, label in regions:
+        written += _describe_files(conn, target / region, region, label)
     today = f"{datetime.now(UTC):%d.%m.%Y}"
     kinds = [(table, "gpkg") for table in OLD_TABLES] + [("summary", "geojson")]
     entries = [
@@ -242,6 +268,70 @@ def _write_region(target: Path, region: str) -> list[Path]:
     for name in (f"summary_{region}", f"region_{region}"):
         written.append(write_text(folder / f"{name}.geojson", summary))
     return written
+
+
+def _describe_files(conn: Connection, folder: Path, region: str, label: str) -> list[Path]:
+    """Beschreibt die Dateien einer Region, als README und als Liste für die Website."""
+    # Die Beschreibung der Tabellen kommt wie in der API aus `core.sql`.
+    layers: dict[str, str] = dict(
+        conn.execute(
+            "select relname, obj_description(oid, 'pg_class') from pg_class"
+            " where relnamespace = 'api'::regnamespace"
+        ).fetchall()
+    )
+    sections = {
+        "Daten": {
+            **{f"{layer}_{region}.gpkg": layers[layer] for layer in EXPORT_LAYERS},
+            f"statistics_{region}.xlsx": "Dieselben Kennzahlen für Excel, mit Erläuterung",
+            f"statistics_{region}.csv": "Dieselben Kennzahlen als einfache Tabelle",
+        },
+        "Für ältere Anwendungen, gleiche Daten in alter Form": {
+            name.format(region): text for name, text in OLD_FILES.items()
+        },
+        "Begleitdateien": {
+            SOURCE_NOTE: "Quelle, Lizenz, Datenstand und Spalten der Statistik",
+            "history.json": "Verlauf der Erfassung für das Diagramm auf der Website",
+            FILE_LIST: "Diese Übersicht für die Website",
+        },
+    }
+    internal = {"history.json", FILE_LIST}
+    described = [
+        {
+            "title": title,
+            "files": [
+                {"name": name, "text": text, "bytes": (folder / name).stat().st_size}
+                for name, text in files.items()
+                if name not in internal
+            ],
+        }
+        for title, files in sections.items()
+    ]
+    osm_timestamp = _source(conn).get("Datenstand")
+    written = max((folder / name).stat().st_mtime for name in sections["Daten"])
+    created_at = f"{datetime.fromtimestamp(written, UTC):%Y-%m-%dT%H:%M:%SZ}"
+    listing = {
+        "osm_timestamp": osm_timestamp,
+        "created_at": created_at,
+        "sections": described,
+    }
+    width = max(len(name) for files in sections.values() for name in files)
+    lines = [
+        f"Parkraum-Daten: {label}",
+        f"OSM-Datenstand: {osm_timestamp or 'nicht bekannt'}",
+        f"Erstellt: {created_at}",
+        "",
+    ]
+    for title, files in sections.items():
+        lines += [title, *(f"  {name:{width}}  {text}" for name, text in files.items()), ""]
+    lines += [
+        "GeoPackage (.gpkg) und GeoJSON öffnet zum Beispiel QGIS. Koordinaten: WGS 84 (EPSG:4326).",
+        "Die Kartendateien unter „Daten“ öffnet QGIS gleich in den Farben der Website.",
+        "Bei Nutzung oder Weitergabe Quelle und Lizenz nennen: © OpenStreetMap-Mitwirkende, ODbL",
+    ]
+    return [
+        write_text(folder / README, "\n".join(lines) + "\n"),
+        write_text(folder / FILE_LIST, json.dumps(listing, ensure_ascii=False, indent=2)),
+    ]
 
 
 def _inside(view: str, region: str) -> str:
@@ -287,7 +377,7 @@ def _write_note(target: Path, source: dict[str, str], columns: dict[str, str]) -
         "Wer die Daten nutzt oder weitergibt, muss Quelle und Lizenz nennen, zum Beispiel so:\n"
         "Daten: © OpenStreetMap-Mitwirkende, ODbL\n"
         "Wer eine veränderte Datenbank veröffentlicht, muss sie unter derselben Lizenz anbieten.\n"
-        "\nZur Statistik (statistics.csv und statistics.xlsx):\n"
+        "\nZur Statistik als CSV und Excel:\n"
         + "".join(f"- {hint}\n" for hint in TABLE_HINTS)
         + "\n"
         + "".join(f"{name}: {meaning}\n" for name, meaning in columns.items())
@@ -328,6 +418,48 @@ def _add_sheets(path: Path, source: dict[str, str], columns: dict[str, str]) -> 
             _run(["ogr2ogr", "-f", "XLSX", "-update", str(path), str(table), "-nln", name])
 
 
+def map_colors() -> dict[str, str]:
+    """Farben der Karte, gemeinsam mit der Website."""
+    text = next(path for path in COLORS if path.exists()).read_text(encoding="utf-8")
+    return dict(json.loads(text.rpartition("export default")[2]))
+
+
+def qgis_style(layer: str) -> str | None:
+    """Stil einer Ebene, setzt Farben ein: `{green}`, mit Deckkraft `{parking_lot:0.6}`."""
+    path = QGIS_STYLES / f"{layer}.qml"
+    if not path.exists():
+        return None
+    colors = map_colors()
+
+    def insert(match: re.Match[str]) -> str:
+        red, green, blue = bytes.fromhex(colors[match[1]][1:])
+        return f"{red},{green},{blue},{round(255 * float(match[2] or 1))}"
+
+    return re.sub(r"\{(\w+)(?::([\d.]+))?\}", insert, path.read_text(encoding="utf-8"))
+
+
+def _add_style(path: Path, table: str, qml: str) -> None:
+    """Legt den Stil so ab, wie QGIS ihn selbst in einem GeoPackage speichert."""
+    with closing(sqlite3.connect(path)) as file, file:
+        file.execute(
+            "create table layer_styles (id integer primary key autoincrement not null,"
+            " f_table_catalog text(256), f_table_schema text(256), f_table_name text(256),"
+            " f_geometry_column text(256), styleName text(30), styleQML text, styleSLD text,"
+            " useAsDefault boolean, description text, owner text(30), ui text(30),"
+            " update_time datetime default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))"
+        )
+        file.execute(
+            "insert into gpkg_contents (table_name, data_type, identifier)"
+            " values ('layer_styles', 'attributes', 'layer_styles')"
+        )
+        file.execute(
+            "insert into layer_styles (f_table_catalog, f_table_schema, f_table_name,"
+            " f_geometry_column, styleName, styleQML, styleSLD, useAsDefault, description, owner)"
+            " values ('', '', ?, 'geom', 'Parkraum', ?, '', 1, 'Farben wie auf der Karte', '')",
+            (table, qml),
+        )
+
+
 def write_text(path: Path, content: str) -> Path:
     """Schreibt die Datei vollständig und ersetzt sie dann."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -338,17 +470,25 @@ def write_text(path: Path, content: str) -> Path:
 
 
 def _write(
-    path: Path, query: str, source: dict[str, str], columns: dict[str, str] | None = None
+    path: Path,
+    query: str,
+    source: dict[str, str],
+    columns: dict[str, str] | None = None,
+    style: str | None = None,
 ) -> Path:
     """Schreibt erst vollständig und ersetzt dann: keine halben Dateien."""
     driver = {**EXPORT_DRIVERS, **TABLE_DRIVERS}[path.suffix[1:]]
     partial = path.with_name(f".{path.stem}.partial{path.suffix}")
     partial.unlink(missing_ok=True)
     database = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
-    options = ["-sql", query, "-nln", path.stem, *_source_options(driver, source)]
+    # Excel erlaubt für Tabellenblätter nur 31 Zeichen, mit langem Namen der Region wären es mehr.
+    layer = "statistics" if driver == "XLSX" else path.stem
+    options = ["-sql", query, "-nln", layer, *_source_options(driver, source)]
     _run(["ogr2ogr", "-f", driver, str(partial), database, *options])
     if driver == "XLSX":
         _add_sheets(partial, source, columns or {})
+    if driver == "GPKG" and style and (qml := qgis_style(style)):
+        _add_style(partial, path.stem, qml)
     partial.replace(path)
     return path
 

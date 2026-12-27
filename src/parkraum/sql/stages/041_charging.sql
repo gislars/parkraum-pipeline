@@ -21,7 +21,7 @@ cross join
     lateral (
         select k.id
         from kerb_line as k
-        where st_dwithin(k.geom, local.geom, p.point_reach_m)
+        where not k.is_driveway and st_dwithin(k.geom, local.geom, p.point_reach_m)
         order by st_distance(k.geom, local.geom), k.id
         limit 1
     ) as near

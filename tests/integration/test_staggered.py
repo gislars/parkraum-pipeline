@@ -87,7 +87,7 @@ def test_strip_interrupted_by_a_crossing(osm, run):
     ("tags", "is_reported"),
     [
         ({}, True),
-        ({"width": "6.5"}, False),
+        ({"width": "6"}, False),  # genau 2 m, das kann stimmen
         ({"width": ""}, False),
         ({"parking__both__staggered": "yes"}, False),
         ({"parking__both": "street_side"}, False),
@@ -99,5 +99,32 @@ def test_narrow_lane_is_reported(osm, run, tags, is_reported):
     rows = run()(
         "select osm_type, osm_id, detail from api.tag_issue where code = 'lane_too_narrow'"
     )
-    text = "beidseitiges Parken lässt laut width nur 1,0 m Fahrgasse frei"
+    text = "laut width=5 bleiben zwischen den längs geparkten Autos beider Seiten nur 1,0 m frei"
     assert rows == ([("W", way, text)] if is_reported else [])
+
+
+MIXED = {
+    "parking__both": "lane",
+    "parking__left__orientation": "parallel",
+    "parking__right__orientation": "perpendicular",
+}
+
+
+@pytest.mark.parametrize(
+    ("tags", "sides", "needed"),
+    [
+        ({"width": "6", **MIXED}, "links längs und rechts quer", 7),  # Heidelberger Straße
+        ({"width": "7", **MIXED}, "links längs und rechts quer", 7),
+        ({"width": "8", **MIXED}, None, None),  # wie viel Platz bleibt, ist nur geschätzt
+        ({**BOTH, "width": "3.5"}, "links längs und rechts längs", 4),
+    ],
+)
+def test_parking_beyond_the_tagged_width_is_reported(osm, run, tags, sides, needed):
+    """Hier widersprechen sich die Angaben, versetztes Parken erklärt das nicht."""
+    osm.way((0, 0), (100, 0), **tags)
+    text = (
+        f"laut width={tags['width']} ist die Fahrbahn zu schmal für das Parken {sides},"
+        f" das braucht etwa {needed} m"
+    )
+    rows = run()("select code, detail from api.tag_issue")
+    assert rows == ([("parking_beyond_width", text)] if sides else [])

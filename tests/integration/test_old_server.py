@@ -214,7 +214,27 @@ def test_downloads_keep_names_and_index(conn, command, city, tmp_path):
         for entry in region["exports"]:
             dataset = "region" if entry["name"] == "summary" else entry["name"]
             assert (target / name / f"{dataset}_{name}.{entry['file_type']}").stat().st_size > 0
-    assert (target / "bad_stadt" / "segment.gpkg").exists()
+    # Auch die neuen Dateien nennen die Region, nur die Begleitdateien nicht.
+    names = {path.name for path in (target / "bad_stadt").iterdir()}
+    assert {"segment_bad_stadt.gpkg", "statistics_bad_stadt.xlsx"} <= names
+    notes = {"README.txt", "QUELLE.txt", "history.json", "files.json"}
+    assert {name for name in names if "_bad_stadt." not in name} == notes
+    # Die README beschreibt jede Datei und nennt keine, die fehlt.
+    readme = (target / "bad_stadt" / "README.txt").read_text(encoding="utf-8")
+    described = dict(re.findall(r"^  (\S+) +(.+)$", readme, re.MULTILINE))
+    assert readme.startswith("Parkraum-Daten: Bad Stadt\n")
+    assert set(described) == names - {"README.txt"}
+    assert "None" not in described.values()
+    # Die Website zeigt dieselbe Liste, ohne die Dateien, die sie nur selbst liest.
+    listing = json.loads((target / "bad_stadt" / "files.json").read_text(encoding="utf-8"))
+    listed = {file["name"]: file for section in listing["sections"] for file in section["files"]}
+    assert datetime.fromisoformat(listing["created_at"]).tzinfo
+    assert f"Erstellt: {listing['created_at']}\n" in readme
+    assert "osm_timestamp" in listing
+    assert set(listed) == set(described) - {"history.json", "files.json"}
+    for name, file in listed.items():
+        assert file["text"] == described[name]
+        assert file["bytes"] == (target / "bad_stadt" / name).stat().st_size
     assert "ODbL" in (target / "bad_stadt" / "QUELLE.txt").read_text(encoding="utf-8")
 
     summary = json.loads(

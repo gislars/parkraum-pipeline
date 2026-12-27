@@ -8,6 +8,7 @@ LAYERS = (
     "api.parking_lot",
     "api.parking_entrance",
     "api.cutout",
+    "api.tag_issue",
     "processing.parking_segments",
     "processing.parking_segments_label",
     "processing.parking_spaces",
@@ -36,10 +37,20 @@ def build_town(osm, rng):
         for x in (100, 700, 1100):
             areas.append(
                 osm.area(
-                    x, row * 300 + 5, 90, 2, capacity="9", parking=("lane", "street_side")[row % 2]
+                    x,
+                    row * 300 + 5,
+                    90,
+                    2,
+                    capacity="9",
+                    parking=("lane", "street_side")[row % 2],
+                    **{"street:name": ("A-Straße", "B-Straße", "C-Straße")[row % 3]},
                 )
             )
         osm.way((450, row * 300), (450, row * 300 + 40), highway="service")
+        # Parkfläche an einer Zufahrt, weit genug von jeder Straße
+        osm.way((450, row * 300 + 40), (450, row * 300 + 120), highway="service")
+        osm.area(453, row * 300 + 60, 2, 30)
+        osm.way((600, row * 300), (600, row * 300 + 40), highway="track")
         add_space(osm, 400, row * 300 + rng.choice([-5, 5]), disabled="designated")
         add_space(osm, 150, row * 300 + 6, capacity="2")
         osm.node((450, row * 300 + 6), amenity="car_sharing")
@@ -119,6 +130,7 @@ def edit_town(osm, rng, streets, areas):
     add_lot(osm, x + 20, y - rng.choice([2, 20]), 70, 20)
     add_lot(osm, x + 30, y - 15, 2.5, 5, amenity="parking_space")
     osm.node((x + 30, y + 60), amenity="parking_entrance")
+    osm.way((x, y), (x + 20, y + 40), highway="path", emergency="yes")
 
 
 def contents(query, zooms=(11, 13, 14, 15)):

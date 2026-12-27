@@ -19,7 +19,22 @@ a { color: var(--link); }
 .muted { color: var(--muted); }
 input:not([type]), select { width: 100%; padding: .45rem; font: inherit; color: inherit; background: #fff; border: 1px solid #8a95a3; border-radius: 4px; }
 button { padding: 0; font: inherit; color: var(--link); background: none; border: 0; text-decoration: underline; cursor: pointer; }
-:focus-visible { outline: 3px solid #f0a500; outline-offset: 1px; }
+/* Dunkel mit hellem Rand, damit der Rahmen auf jedem Hintergrund zu sehen ist */
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+/* Außen am Kartenbild wäre der Rahmen abgeschnitten. */
+.maplibregl-map:has(.maplibregl-canvas:focus-visible)::after { content: ""; position: absolute; z-index: 3; inset: 0; box-shadow: inset 0 0 0 3px var(--text), inset 0 0 0 5px #fff; pointer-events: none; }
+.maplibregl-ctrl-attrib a { text-decoration: underline; }
+/* Kartenmitte, solange die Karte mit der Tastatur bedient wird, siehe app.mjs */
+.crosshair { display: none; position: absolute; z-index: 2; top: 50%; left: 50%; pointer-events: none; }
+.aiming .crosshair { display: block; }
+.crosshair::before, .crosshair::after { content: ""; position: absolute; background: var(--text); box-shadow: 0 0 0 1.5px #fff; }
+.crosshair::before { width: 2px; height: 30px; margin: -15px 0 0 -1px; }
+.crosshair::after { width: 30px; height: 2px; margin: -1px 0 0 -15px; clip-path: polygon(-2px -2px, 32px -2px, 32px 4px, -2px 4px); }
+.aim { position: absolute; z-index: 2; bottom: 3.6rem; left: 50%; width: max-content; max-width: min(26rem, 90%); margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #fff; border-radius: 4px; transform: translateX(-50%); pointer-events: none; }
+.aim:not(:empty) { padding: .4rem .7rem; box-shadow: 0 0 0 2px rgb(0 0 0 / .1); }
+.corner { display: grid; justify-items: start; gap: .4rem; padding-right: 1rem; }
+/* Nur für Screenreader */
+.spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .search { position: relative; }
 #hits { position: absolute; z-index: 5; inset: 100% 0 auto; max-height: 20rem; overflow: auto; background: #fff; border: 1px solid #8a95a3; border-radius: 0 0 4px 4px; box-shadow: 0 4px 12px rgb(0 0 0 / .15); }
 #hits li { padding: .35rem .6rem; cursor: pointer; }
@@ -48,8 +63,17 @@ button { padding: 0; font: inherit; color: var(--link); background: none; border
 #layers label { display: flex; gap: .5rem; align-items: center; cursor: pointer; }
 .legend { padding-left: 1.7rem; font-size: .9rem; }
 .legend li { display: flex; gap: .5rem; align-items: center; padding: .05rem 0; }
-#layers label:not(:has(:checked)) + .legend { display: none; }
-.swatch { flex: none; width: 1.3rem; height: .8rem; border-radius: 2px; }
+.legend b { margin-left: auto; white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums; }
+#layers label:not(:has(:checked)) ~ :is(.legend, .takeaway) { display: none; }
+.takeaway { padding: .4rem 0 0 1.7rem; font-size: .9rem; }
+.takeaway .field { cursor: default; }
+.takeaway p { margin: .4rem 0 0; }
+button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.swatch { flex: none; width: 1.3rem; height: .8rem; border: 1px solid var(--muted); border-radius: 2px; background: var(--color); }
+.swatch:is(.dot, .ring) { width: .8rem; margin: 0 .25rem; border-radius: 50%; }
+.swatch.ring { border: 3px solid var(--color); background: #fff; }
+.swatch:is(.line, .dashes) { height: 4px; border: 0; border-radius: 0; }
+.swatch.dashes { background: repeating-linear-gradient(90deg, var(--color) 0 .3rem, transparent .3rem .5rem); }
 #layers small { margin-left: auto; white-space: nowrap; color: var(--muted); }
 code { display: block; padding: .5rem .6rem; font: 12.5px/1.45 ui-monospace, monospace; background: var(--track); border-radius: 4px; overflow-wrap: anywhere; }
 #request { max-height: 8.5rem; overflow: auto; }
@@ -59,7 +83,12 @@ footer { margin-top: 1.6rem; font-size: .85rem; color: var(--muted); }
 .maplibregl-popup-content h3 { margin: 0 1rem .3rem 0; font-size: 1rem; }
 .maplibregl-popup-content th, .maplibregl-popup-content td { padding: .2rem 0; }
 .maplibregl-popup-content th { padding-right: 1rem; font-weight: 400; color: var(--muted); }
+.district-name { pointer-events: none; }
+.district-name .maplibregl-popup-content { padding: .25rem .6rem; font-weight: 700; }
 .maplibregl-popup-content .links { margin-top: .6rem; }
+#layers .takeaway .field { display: grid; }
+.issues p { margin: .4rem 0 0; }
+.issues > div + div { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid #ddd; }
 .background select { width: auto; border: 0; font: 14px/1.4 system-ui, sans-serif; }
 .background label { display: flex; gap: .5rem; align-items: center; padding: .1rem .6rem .3rem; font: 13px/1.4 system-ui, sans-serif; }
 .background [type="range"] { flex: 1; min-width: 0; width: 6rem; }
@@ -97,6 +126,7 @@ figcaption { margin-top: .5rem; color: var(--muted); }
 .overview #map { height: min(60dvh, 34rem); margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 4px; }
 .pin { width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: var(--link); box-shadow: 0 0 0 1px var(--link); }
 .table { overflow-x: auto; }
+#files details { margin-top: 1rem; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .5rem .7rem .5rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 th button { font-weight: 700; color: inherit; text-align: inherit; }

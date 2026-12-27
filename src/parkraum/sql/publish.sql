@@ -113,8 +113,21 @@ select
     null,
     geom
 from gone;
-delete from core.tag_issue as t using cell as c
-where t.cell_x = c.x and t.cell_y = c.y;
+
+with gone as (
+    delete from core.tag_issue as t using cell as c
+    where t.cell_x = c.x and t.cell_y = c.y
+    returning t.*
+)
+
+insert into old_row (source, id, hash, area_id, geom)
+select
+    'tag_issue',
+    osm_id,
+    hash_record(gone),
+    null,
+    geom
+from gone;
 
 -- Beginnt ein Objekt jetzt in einer anderen Kachel, liegt sein altes Ergebnis noch dort.
 with gone as (
@@ -267,7 +280,7 @@ select
     st_transform(k.geom, 4326)
 from kerb_line as k
 inner join road as r on k.way_id = r.way_id
-where r.is_output;
+where r.is_output and not k.is_driveway;
 
 insert into
     core.segment (
@@ -306,6 +319,7 @@ insert into
         restrictions_temporary,
         access_type,
         is_staggered,
+        is_remnant,
         offset_m,
         lane_width_m,
         label_geom,
@@ -316,7 +330,7 @@ select
     t.cell_x,
     t.cell_y,
     s.strip_id,
-    t.kerb_line_id,
+    k.id as kerb_line_id,
     t.area_id,
     t.node_id,
     k.way_id,
@@ -324,7 +338,8 @@ select
     r.highway,
     r.name,
     r.surface,
-    r.operator_type,
+    -- Eine Parkfläche kann einen anderen Betreiber haben als die Straße.
+    coalesce(t.operator_type, r.operator_type),
     r.width_m,
     t.position,
     t.orientation,
@@ -347,6 +362,7 @@ select
     t.restrictions_temporary,
     t.access_type,
     t.is_staggered,
+    s.is_remnant,
     k.offset_m,
     greatest(r.width_m - r.strips_m, 0),
     st_transform(
@@ -361,7 +377,9 @@ select
 from segment as s
 cross join param as p
 inner join strip as t on s.strip_id = t.id
-inner join kerb_line as k on t.kerb_line_id = k.id
+inner join kerb_line as beside on t.kerb_line_id = beside.id
+left join area_street as named on t.area_key = named.area_key and t.row_no = 1
+inner join kerb_line as k on coalesce(named.kerb_line_id, t.kerb_line_id) = k.id
 inner join road as r on k.way_id = r.way_id
 cross join
     lateral (
@@ -369,7 +387,7 @@ cross join
             st_lineinterpolatepoint(s.geom, 0.5) as middle,
             -- weg von der Straße
             st_azimuth(st_startpoint(s.geom), st_endpoint(s.geom))
-            + case k.side when 'left' then -pi() / 2 else pi() / 2 end as outward
+            + case beside.side when 'left' then -pi() / 2 else pi() / 2 end as outward
     ) as label
 where t.is_output;
 
@@ -427,24 +445,6 @@ inner join kerb_line as k on t.kerb_line_id = k.id
 inner join road as r on k.way_id = r.way_id
 where t.is_output;
 
-with object as (
-    select
-        'W' as osm_type,
-        way_id as osm_id,
-        cell_x,
-        cell_y
-    from input_road
-    where is_output
-    union
-    select
-        osm_type,
-        osm_id,
-        cell_x,
-        cell_y
-    from input_area
-    where is_output
-)
-
 insert into
     core.tag_issue (
         cell_x,
@@ -453,129 +453,19 @@ insert into
         osm_id,
         side,
         code,
-        detail
+        detail,
+        geom
     )
 select
-    o.cell_x,
-    o.cell_y,
-    i.osm_type,
-    i.osm_id,
-    i.side,
-    i.code,
-    i.detail
-from object as o
-inner join osm.tag_issue as i
-    on o.osm_type = i.osm_type and o.osm_id = i.osm_id
-union all
-select
-    o.cell_x,
-    o.cell_y,
-    o.osm_type,
-    o.osm_id,
-    tagged.side,
-    'capacity_unusable',
-    'capacity=' || tagged.capacity || ' ist unplausibel hoch, Kapazität geschätzt'
-from object as o
-cross join param as p
-cross join
-    lateral (
-        select
-            ps.side,
-            ps.capacity
-        from osm.parking_side as ps
-        where o.osm_type = 'W' and ps.way_id = o.osm_id and ps.status = 'parking'
-        union all
-        select
-            null,
-            a.capacity
-        from osm.parking_area as a
-        where a.osm_type = o.osm_type and a.osm_id = o.osm_id
-    ) as tagged
-where tagged.capacity > p.street_max_capacity
-union all
-select
-    a.cell_x,
-    a.cell_y,
-    a.osm_type,
-    a.osm_id,
-    null,
-    'area_without_road',
-    'keine Straße in der Nähe der Parkfläche'
-from parking_area as a
-where
-    a.is_output
-    and not exists (
-        select 1 from area_anchor as n
-        where n.area_key = a.area_key
-    )
-union all
-select
-    r.cell_x,
-    r.cell_y,
-    'N',
-    s.node_id,
-    null,
-    'stop_without_side',
-    'Haltestelle auf der Straßenlinie, kein Bahnsteig in der Nähe'
-from stop_place as s
-inner join road as r on s.way_id = r.way_id
-where s.is_output and s.kind != 'tram' and coalesce(s.turn, 0) = 0
-union all
-select
-    r.cell_x,
-    r.cell_y,
-    'W',
-    r.way_id,
-    null,
-    'lane_too_narrow',
-    'beidseitiges Parken lässt laut width nur '
-    || replace(greatest(r.width_m - r.strips_m, 0)::numeric(4, 1)::text, '.', ',')
-    || ' m Fahrgasse frei'
-from road as r
-cross join param as p
-where
-    r.is_output
-    and r.is_width_tagged
-    and r.strips_m > 0
-    and r.width_m - r.strips_m < p.min_lane_m
-    and (
-        select count(*) from kerb_line as k
-        where k.way_id = r.way_id and k.status = 'parking' and not k.is_staggered
-    ) = 2
-union all
-select
-    r.cell_x,
-    r.cell_y,
-    s.osm_type,
-    s.osm_id,
-    null,
-    'car_sharing_without_space',
-    'Carsharing-Station am Parkstreifen, kein Carsharing-Platz in der Nähe erfasst'
-from input_car_sharing as s
-cross join param as p
-cross join lateral st_transform(s.geom, p.srid) as local (geom)
-cross join
-    lateral (
-        select k.way_id
-        from kerb_line as k
-        where k.status = 'parking' and st_dwithin(k.geom, local.geom, p.point_reach_m)
-        order by st_distance(k.geom, local.geom), k.id
-        limit 1
-    ) as near
-inner join road as r on near.way_id = r.way_id
-where r.is_output
-union all
-select
-    s.cell_x,
-    s.cell_y,
-    'N',
-    c.node_id,
-    null,
-    'charging_without_space',
-    'Ladesäule am Parkstreifen, kein Ladeplatz in der Nähe erfasst'
-from charging_station as c
-inner join strip as s on c.parent_id = s.id
-where s.is_output;
+    cell_x,
+    cell_y,
+    osm_type,
+    osm_id,
+    side,
+    code,
+    detail,
+    geom
+from tag_issue;
 
 insert into
     core.parking_area (

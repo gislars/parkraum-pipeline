@@ -29,6 +29,8 @@ select
     a.restrictions,
     a.restrictions_temporary,
     a.access_type,
+    a.operator_type,
+    a.street_name,
     -- Private Flächen und Taxistände belegen Platz, zählen aber nicht als Parkraum.
     a.access is distinct from 'private' and not a.is_taxi_rank as is_counted,
     st_transform(a.geom, p.srid) as geom_local
@@ -39,6 +41,148 @@ cross join param as p;
 alter table parking_area add primary key (area_key);
 create index on parking_area using gist (geom_local);
 analyze parking_area;
+
+create index on road using gist (geom);
+
+-- Nächster Bordstein je Fläche. Liegt eine andere Fahrbahn dazwischen, gehört er zur Gegenseite
+-- und zählt nur, wenn kein anderer in Reichweite ist (ADR 0009).
+create table area_anchor as
+select
+    a.area_key,
+    1 as row_no,
+    near.id as kerb_line_id
+from parking_area as a
+cross join param as p
+cross join lateral (
+    select k.id
+    from kerb_line as k
+    inner join road as r on k.way_id = r.way_id
+    cross join lateral st_shortestline(st_centroid(a.geom_local), r.geom) as way_there (geom)
+    where
+        st_dwithin(
+            k.geom, a.geom_local, case when a.is_point then p.point_reach_m else p.area_reach_m end
+        )
+    order by
+        exists (
+            select 1 from road as between_road
+            where
+                between_road.way_id != r.way_id
+                and not between_road.is_service
+                and not between_road.under_construction
+                and st_crosses(between_road.geom, way_there.geom)
+        ),
+        st_distance(k.geom, st_centroid(a.geom_local)),
+        k.id
+    limit 1
+) as near;
+
+-- Liegt kein Bordstein in Reichweite, zählt auch ein entfernterer mit `parking=separate`. Kein
+-- anderer Weg darf näher sein: Sonst gehört die Fläche eher zu einer Zufahrt (ADR 0034).
+insert into area_anchor (area_key, row_no, kerb_line_id)
+select
+    a.area_key,
+    1,
+    near.id
+from parking_area as a
+cross join param as p
+cross join lateral st_centroid(a.geom_local) as center (geom)
+cross join
+    lateral (
+        select
+            k.id,
+            k.way_id,
+            st_distance(r.geom, center.geom) as road_m
+        from kerb_line as k
+        inner join road as r on k.way_id = r.way_id
+        where k.status = 'separate' and st_dwithin(k.geom, a.geom_local, p.area_name_reach_m)
+        order by st_distance(k.geom, center.geom), k.id
+        limit 1
+    ) as near
+where
+    not a.is_point
+    and not exists (
+        select 1 from area_anchor as n
+        where n.area_key = a.area_key
+    )
+    and not exists (
+        select 1 from input_area_unrated as u
+        where u.area_key = a.area_key
+    )
+    and not exists (
+        select 1 from road as o
+        where
+            o.way_id != near.way_id
+            and st_dwithin(o.geom, center.geom, near.road_m)
+            and st_distance(o.geom, center.geom) < near.road_m
+    );
+
+-- Zufahrten haben ohne eigene Parktags keinen Bordstein. Liegt eine Parkfläche an keiner anderen
+-- Straße, zählt sie an der nächsten Zufahrt (ADR 0009). Die Hilfslinien dafür gelten nur für diese
+-- Flächen: Welche es gibt, hängt davon ab, welche Kacheln gerade gerechnet werden.
+create table driveway_area as
+select
+    a.area_key,
+    a.geom_local,
+    case when a.is_point then p.point_reach_m else p.area_reach_m end as reach_m
+from parking_area as a
+cross join param as p
+where
+    not exists (
+        select 1 from area_anchor as n
+        where n.area_key = a.area_key
+    )
+    and not exists (
+        select 1 from input_area_on_lot as l
+        where l.area_key = a.area_key
+    )
+    and not exists (
+        select 1 from input_area_unrated as u
+        where u.area_key = a.area_key
+    );
+
+insert into kerb_line (id, way_id, side, status, is_staggered, offset_m, is_driveway, geom)
+select
+    r.way_id * 2 + (s.side = 'right')::integer,
+    r.way_id,
+    s.side,
+    'not_expected',
+    false,
+    s.offset_m,
+    true,
+    line.geom
+from road as r
+cross join
+    lateral (values ('left', r.kerb_left_m), ('right', -r.kerb_right_m)) as s (side, offset_m)
+cross join lateral st_linemerge(st_offsetcurve(r.geom, s.offset_m)) as line (geom)
+where
+    r.is_service
+    and not r.under_construction
+    and not st_isempty(line.geom)
+    and not exists (
+        select 1 from kerb_line as k
+        where k.way_id = r.way_id
+    )
+    and exists (
+        select 1 from driveway_area as a
+        where st_dwithin(a.geom_local, r.geom, a.reach_m + greatest(r.kerb_left_m, r.kerb_right_m))
+    );
+
+analyze kerb_line;
+
+insert into area_anchor (area_key, row_no, kerb_line_id)
+select
+    a.area_key,
+    1,
+    near.id
+from driveway_area as a
+cross join
+    lateral (
+        select k.id
+        from kerb_line as k
+        where k.is_driveway and st_dwithin(k.geom, a.geom_local, a.reach_m)
+        order by st_distance(k.geom, st_centroid(a.geom_local)), k.id
+        limit 1
+    ) as near;
 
 -- An welchem Bordstein es hinter dem Ende eines Ways geradeaus weitergeht.
 create table kerb_link as
@@ -70,6 +214,8 @@ inner join kerb_line as following
         f.way_id = following.way_id
         -- Treffen zwei Anfänge oder zwei Enden zusammen, tauschen links und rechts.
         and (own.side = following.side) = (o.is_start != f.is_start)
+        -- Hilfslinien an Zufahrten setzen nur einander fort.
+        and own.is_driveway = following.is_driveway
 where cos(o.inward - f.inward) < -p.straight_min_cosine
 order by own.id, o.is_start, cos(o.inward - f.inward), following.id;
 
@@ -95,26 +241,7 @@ inner join kerb_link as back
 create index on kerb_through (kerb_line_id);
 analyze kerb_through;
 
--- Nächster Bordstein je Fläche. Auf dem Mittelstreifen zusätzlich der gegenüber,
--- falls dort zwei Reihen liegen.
-create table area_anchor as
-select
-    a.area_key,
-    1 as row_no,
-    near.id as kerb_line_id
-from parking_area as a
-cross join param as p
-cross join lateral (
-    select k.id
-    from kerb_line as k
-    where
-        st_dwithin(
-            k.geom, a.geom_local, case when a.is_point then p.point_reach_m else p.area_reach_m end
-        )
-    order by st_distance(k.geom, st_centroid(a.geom_local)), k.id
-    limit 1
-) as near;
-
+-- Auf dem Mittelstreifen zusätzlich der Bordstein gegenüber, falls dort zwei Reihen liegen.
 insert into area_anchor (area_key, row_no, kerb_line_id)
 select
     a.area_key,
@@ -131,6 +258,7 @@ cross join
         from kerb_line as k
         where
             st_dwithin(k.geom, a.geom_local, p.area_reach_m)
+            and k.is_driveway = own.is_driveway
             and cos(
                 st_azimuth(center.geom, st_closestpoint(k.geom, center.geom))
                 - st_azimuth(center.geom, st_closestpoint(own.geom, center.geom))
@@ -139,6 +267,44 @@ cross join
         limit 1
     ) as opposite
 where a.location = 'median' and not a.is_point;
+
+-- Straße der Fläche, wenn es nicht die am nächsten Bordstein ist (ADR 0034). Der Streifen bleibt
+-- dort, nur die Angaben zur Straße wechseln: Die andere hat neben ihr oft keinen Bordstein.
+create table area_street as
+select
+    a.area_key,
+    better.id as kerb_line_id
+from parking_area as a
+cross join param as p
+inner join area_anchor as n on a.area_key = n.area_key and n.row_no = 1
+inner join kerb_line as own on n.kerb_line_id = own.id
+inner join road as own_road on own.way_id = own_road.way_id
+cross join lateral st_centroid(a.geom_local) as center (geom)
+cross join
+    lateral (
+        select k.id
+        from kerb_line as k
+        inner join road as r on k.way_id = r.way_id
+        cross join
+            lateral (
+                select
+                    coalesce(r.name = a.street_name, false) as is_named,
+                    k.status = 'separate' and own.status is distinct from 'separate'
+                    and not a.is_point as is_tagged,
+                    st_distance(k.geom, center.geom)
+                    <= st_distance(own.geom, center.geom) + p.area_tie_m as is_tied
+            ) as match
+        where
+            not k.is_driveway
+            and st_dwithin(k.geom, a.geom_local, p.area_name_reach_m)
+            and r.name is distinct from own_road.name
+            -- Zwei der drei Merkmale müssen für die andere Straße sprechen.
+            and match.is_named::integer + match.is_tagged::integer + match.is_tied::integer >= 2
+            and not st_crosses(own_road.geom, st_shortestline(center.geom, r.geom))
+        order by match.is_named desc, st_distance(k.geom, center.geom) asc, k.id asc
+        limit 1
+    ) as better
+where own_road.name is distinct from a.street_name or a.street_name is null;
 
 -- Abschnitt des Bordsteins neben jeder Fläche. Reicht sie über das Ende eines Ways
 -- hinaus, geht es am anschließenden Way weiter.
@@ -196,17 +362,26 @@ member as (
         c.place,
         c.leaves_at_start = (c.step = 1) as is_reversed,
         r.geom as road_geom,
-        longest.geom
+        beside.geom
     from chain as c
+    inner join parking_area as a on c.area_key = a.area_key
     inner join kerb_line as k on c.kerb_line_id = k.id
     inner join road as r on k.way_id = r.way_id
+    -- Von mehreren Stücken eines Bordsteins zählt das, neben dem die Fläche am längsten liegt.
     cross join
         lateral (
             select d.geom
             from st_dump(k.geom) as d
-            order by st_length(d.geom) desc, d.path
+            order by
+                case when st_numgeometries(k.geom) > 1 then (
+                    select max(at.share) - min(at.share)
+                    from st_dumppoints(a.geom_local) as v
+                    cross join lateral st_linelocatepoint(d.geom, v.geom) as at (share)
+                ) * st_length(d.geom) end desc,
+                st_length(d.geom) desc,
+                d.path
             limit 1
-        ) as longest
+        ) as beside
     where c.place != 0 or c.step = 1
     order by c.area_key, c.row_no, c.kerb_line_id, c.gap, abs(c.place), c.place
 ),
@@ -387,6 +562,7 @@ source as (
         k.restrictions,
         k.restrictions_temporary,
         k.access_type,
+        null::text as operator_type,
         k.is_staggered,
         k.geom
     from kerb_line as k
@@ -422,6 +598,7 @@ source as (
         a.restrictions,
         a.restrictions_temporary,
         a.access_type,
+        a.operator_type,
         false,
         l.geom
     from line as l
@@ -459,3 +636,35 @@ inner join area_kerb as ak on s.area_key = ak.area_key and s.row_no = ak.row_no;
 
 create index on strip_kerb (kerb_line_id);
 analyze strip_kerb;
+
+-- Parkflächen neben Straßenseiten mit `separate`, nur für die Meldung fehlender Parkflächen.
+-- In schmalen Straßen reicht der Umkreis bis zur anderen Seite, deshalb zählt der nähere Bordstein.
+create table separate_area as
+select
+    k.id as kerb_line_id,
+    a.geom_local as geom
+from kerb_line as k
+cross join param as p
+inner join parking_area as a on st_dwithin(a.geom_local, k.geom, p.area_reach_m)
+where
+    k.status = 'separate'
+    and not exists (
+        select 1 from kerb_line as opposite
+        where
+            opposite.way_id = k.way_id
+            and opposite.side != k.side
+            and st_distance(opposite.geom, a.geom_local) < st_distance(k.geom, a.geom_local)
+    );
+
+-- Auch zugeordnete Flächen, die weiter entfernt liegen.
+insert into separate_area (kerb_line_id, geom)
+select
+    n.kerb_line_id,
+    a.geom_local
+from area_anchor as n
+inner join parking_area as a on n.area_key = a.area_key
+inner join kerb_line as k on n.kerb_line_id = k.id
+where k.status = 'separate';
+
+create index on separate_area (kerb_line_id);
+analyze separate_area (kerb_line_id);

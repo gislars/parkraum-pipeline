@@ -24,14 +24,15 @@ In Berlin (Dezember 2026) stehen 1.237 Säulen höchstens 6 m von einem Parkstre
 - **Erfasstes geht vor:** Liegt in `charging_reach_m` ein erfasster Ladeplatz, bleibt die Säule ohne Wirkung.
   Ebenso in eigens erfassten Parkflächen und an Streifen, die schon anders reserviert sind.
 - **Dichte Säulen:** Überschneiden sich ihre Plätze, liegen sie als ein Segment nebeneinander.
-- **Meldung** `charging_without_space`: nennt jede Säule, deren Plätze so angenommen wurden.
+- **Keine Meldung** in `api.tag_issue`: Die Plätze sind berechnet, und ob vor Ort eigene erfasst werden könnten, ist
+  nicht zu erkennen. Welche Segmente so entstanden sind, zeigt `node_id`.
 
 Anders als Carsharing-Stationen ([ADR 0019](0019-carsharing.md)), die meist nur den Ort markieren, stehen
 Ladesäulen unmittelbar an ihrem Platz und nennen dessen Zahl.
 
 ## Folgen
 In Berlin (Dezember 2026) werden so 435 weitere Stellplätze zu Ladeplätzen, zusätzlich zu 1.505 erfassten.
-Die Zahl aller Stellplätze ändert sich kaum (unter 0,01 %). Gemeldet werden 255 Säulen.
+Die Zahl aller Stellplätze ändert sich kaum (unter 0,01 %).
 
 Es bleibt eine Annahme: Nicht jede Säule hat reservierte Plätze, und ihre genaue Lage ist geschätzt. Genauer
 wird es, wenn die Plätze in OSM mit `restriction=charging_only` eingetragen sind.

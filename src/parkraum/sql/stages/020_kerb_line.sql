@@ -29,6 +29,8 @@ select
     ps.access_type,
     coalesce(ps.is_staggered, false) as is_staggered,
     s.offset_m,
+    -- Hilfslinien an Zufahrten kommen erst mit den Parkflächen dazu (040_strip.sql).
+    false as is_driveway,
     -- Beim Versetzen zerfallen Linien manchmal an Stützpunkten; wieder verbinden.
     st_linemerge(st_offsetcurve(r.geom, s.offset_m)) as geom
 from road as r

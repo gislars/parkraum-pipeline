@@ -119,13 +119,79 @@ where
     and st_distance(sc.away, sc.kerb_geom) - st_distance(sc.away, facing.geom)
     > (sc.kerb_m + abs(facing.offset_m)) / 2;
 
+-- Umschließt eine Parkfläche mehrere Zufahrten, liegt ihr Streifen auch am Bordstein der anderen.
+-- Dann bleibt nur deren Einmündung frei, nicht der ganze Weg neben dem Streifen.
 insert into cutout (strip_id, reason, geom)
 select
-    strip_id,
-    case when is_service then 'driveway' else 'junction' end,
-    geom
-from strip_crossing
-where st_intersects(strip_geom, geom);
+    sc.strip_id,
+    case when sc.is_service then 'driveway' else 'junction' end,
+    case
+        when
+            sc.area_key is not null and exists (
+                select 1 from strip_kerb as sk
+                inner join kerb_line as k on sk.kerb_line_id = k.id
+                where sk.strip_id = sc.strip_id and k.way_id = sc.other_id
+            )
+            then st_buffer(
+                st_intersection(sc.strip_geom, sc.other_geom),
+                greatest(r.kerb_left_m, r.kerb_right_m, p.min_driveway_radius_m)
+            )
+        else sc.geom
+    end
+from strip_crossing as sc
+cross join param as p
+inner join road as r on sc.other_id = r.way_id
+where st_intersects(sc.strip_geom, sc.geom);
+
+-- Feldwege, Feuerwehrzufahrten und Gehwege für Kfz bleiben frei wie eine Zufahrt, auch wenn der Way
+-- der Straße kurz davor oder dahinter endet.
+with opening as (
+    select
+        e.way_id,
+        line.geom as line_geom,
+        st_buffer(
+            line.geom,
+            greatest(e.width_m / 2, p.min_driveway_radius_m),
+            'endcap=flat'
+        ) as geom
+    from input_entry as e
+    cross join param as p
+    cross join
+        lateral (
+            select
+                st_intersection(
+                    st_transform(e.geom, p.srid),
+                    st_buffer(st_transform(e.node_geom, p.srid), p.junction_reach_m)
+                ) as geom
+        ) as line
+),
+
+reached as (
+    select
+        k.id as kerb_line_id,
+        o.line_geom,
+        o.geom
+    from opening as o
+    inner join kerb_line as k on o.way_id = k.way_id
+    union
+    select
+        l.kerb_line_id,
+        o.line_geom,
+        o.geom
+    from opening as o
+    inner join kerb_line as k on o.way_id = k.way_id
+    inner join kerb_link as l on k.id = l.next_id
+)
+
+insert into cutout (strip_id, reason, geom)
+select distinct
+    s.id,
+    'driveway',
+    r.geom
+from reached as r
+inner join strip_kerb as sk on r.kerb_line_id = sk.kerb_line_id
+inner join strip as s on sk.strip_id = s.id
+where st_intersects(s.geom, case when s.area_key is null then r.geom else r.line_geom end);
 
 -- Vor der Kreuzung gilt neben einem Radweg der größere Abstand: rechts in Zeichenrichtung
 -- der Straße, links entgegen. Geteilt wird, wo die andere Straße den Bordstein kreuzt.
@@ -187,6 +253,7 @@ with hit as (
         s.id,
         s.area_key,
         s.geom as strip_geom,
+        coalesce(straight.kerb_geom, s.geom) as beside_geom,
         kerb_point.geom,
         -- So weit liegt der Streifen einer Parkfläche neben diesem Bordstein.
         abs(abs(k.offset_m) - abs(own.offset_m)) as shift_m,
@@ -211,6 +278,7 @@ with hit as (
     inner join kerb_line as k on r.way_id = k.way_id
     inner join strip_kerb as sk on k.id = sk.kerb_line_id
     inner join strip as s on sk.strip_id = s.id
+    left join straight_strip as straight on s.id = straight.id
     inner join kerb_line as own on s.kerb_line_id = own.id
     cross join lateral st_closestpoint(k.geom, point.geom) as kerb_point (geom)
     where st_dwithin(r.geom, point.geom, 0.5)
@@ -228,7 +296,7 @@ from hit as h
 inner join param_crossing as pc on h.crossing_type = pc.crossing_type
 where
     h.area_key is null
-    or (h.crossing_type != 'signal' and st_dwithin(h.strip_geom, h.geom, h.shift_m + 0.05));
+    or (h.crossing_type != 'signal' and st_dwithin(h.beside_geom, h.geom, h.shift_m + 0.05));
 
 -- Wendekreise und Wendeschleifen, nur im Way, der dort endet oder hindurchführt: Ein eigener
 -- kurzer Way am Ende zeigt schon genauer, wo nicht geparkt wird.

@@ -1,4 +1,5 @@
 // Gemeinsames von Karte und Regionenübersicht
+import COLORS from './colors.mjs'
 import { LngLatBounds } from './maplibre/maplibre-gl.mjs'
 
 export const $ = (id) => document.getElementById(id)
@@ -35,10 +36,12 @@ export const element = (tag, properties = {}, ...children) => {
   return node
 }
 
-/** Farbfeld einer Legende */
-export const swatch = (color) => {
-  const node = element('i', { className: 'swatch' })
-  node.style.background = color
+/** Klasse ohne Angabe: dunkel mit hellen Strichen, damit sie nicht nur an der Farbe erkennbar ist. */
+export const DASHED = `repeating-linear-gradient(90deg, ${COLORS.dark} 0 3px, ${COLORS.white} 3px 6px) center / 100% 35% no-repeat ${COLORS.dark}`
+/** Farbfeld einer Legende, wahlweise in der Form auf der Karte: `dot`, `ring`, `line` oder `dashes` */
+export const swatch = (color, form = '') => {
+  const node = element('i', { className: `swatch ${form}` })
+  node.style.setProperty('--color', color)
   return node
 }
 
@@ -81,6 +84,24 @@ export function boundsOf(geometry) {
     .reduce((largest, bounds) => (size(bounds) > size(largest) ? bounds : largest))
 }
 
+/** Prüft Punkte gegen eine Fläche, auch mit Löchern: Innen kreuzt ein Strahl die Ränder ungerade oft. */
+export function within(geometry) {
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+  const rings = polygons.flat().map((ring) => ({ ring, bounds: extent(ring) }))
+  return ({ geometry: { coordinates: [x, y] } }) => {
+    let inside = false
+    for (const { ring, bounds } of rings) {
+      if (x < bounds.getWest() || x > bounds.getEast() || y < bounds.getSouth() || y > bounds.getNorth()) continue
+      for (let index = 0, last = ring.length - 1; index < ring.length; last = index++) {
+        const [x1, y1] = ring[index]
+        const [x2, y2] = ring[last]
+        if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside
+      }
+    }
+    return inside
+  }
+}
+
 export const background = {
   type: 'raster',
   tileSize: 256,
@@ -118,29 +139,16 @@ export const GERMAN = {
   'CooperativeGesturesHandler.MobileHelpText': 'Karte mit zwei Fingern bewegen',
 }
 
-export const FILES = [
-  ['statistics.xlsx', 'alle Zahlen (Excel)'],
-  ['segment.gpkg', 'Parkstreifen (GeoPackage)'],
-  ['', 'alle Dateien'],
-]
-export function fileLinks(name) {
-  const files = element('span')
-  FILES.forEach(([file, title], index) => {
-    files.append(index ? ', ' : '', element('a', { href: `export/${name}/${file}`, textContent: title }))
-  })
-  return files
-}
-
-export const NONE = '#9aa3ad'
+export const NONE = COLORS.none
 export const MANAGEMENT = {
   label: 'Bewirtschaftung',
   values: {
-    free: ['kostenlos', '#1b7f5c'],
-    paid: ['mit Parkschein', '#c2410c'],
-    mixed: ['Parkschein oder Bewohnerausweis', '#d99a00'],
-    residents: ['nur Bewohner', '#6d3fc0'],
-    reserved: ['reserviert oder Halteverbot', '#0b5cad'],
-    other: ['Regelung nicht bekannt', NONE],
+    free: ['kostenlos', COLORS.green],
+    paid: ['mit Parkschein', COLORS.red],
+    mixed: ['Parkschein oder Bewohnerausweis', COLORS.yellow],
+    residents: ['nur Bewohner', COLORS.purple],
+    reserved: ['reserviert oder Halteverbot', COLORS.blue],
+    other: ['Regelung nicht bekannt', DASHED],
   },
   columns: {
     free: 'capacity_rule_free',

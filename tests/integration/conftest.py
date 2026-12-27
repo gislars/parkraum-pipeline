@@ -92,10 +92,7 @@ def shared_result(conn, item, directory):
     here = f"st_setsrid(st_point({own.longitude}, {own.latitude}), 4326)::geography"
 
     def only_own(table):
-        if table[0] == "api.tag_issue":  # hat keine Geometrie
-            place = f"osm_id between {own.first_id} and {own.first_id + IDS - 1}"
-        else:
-            place = f"st_dwithin(st_transform(geom, 4326)::geography, {here}, 1000)"
+        place = f"st_dwithin(st_transform(geom, 4326)::geography, {here}, 1000)"
         return f"(select * from {table[0]} where {place})"
 
     def query(sql):
