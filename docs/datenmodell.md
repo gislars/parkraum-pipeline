@@ -181,7 +181,7 @@ dieselbe Stelle, liegen ihre Flächen übereinander.
 | Grund | Bedeutung |
 |---|---|
 | `junction` | Kreuzung oder Einmündung |
-| `driveway` | Zufahrt |
+| `driveway` | Zufahrt, auch Feldweg, Feuerwehrzufahrt oder Gehweg mit Freigabe für Kfz |
 | `crossing` | Querung oder Ampel |
 | `stop` | Haltestelle |
 | `turning` | Wendekreis oder Wendeschleife |

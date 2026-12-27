@@ -4,6 +4,7 @@ package.path = osm2pgsql.config_dir .. "/?.lua;" .. package.path
 local parking = require("parking")
 local obstacles = require("obstacles")
 local cycleways = require("cycleways")
+local entries = require("entries")
 local units = require("units")
 
 local SCHEMA = "osm"
@@ -185,6 +186,12 @@ local unrated_way = osm2pgsql.define_way_table("unrated_way", {
     geometry("linestring"),
 }, { schema = SCHEMA })
 
+-- Feldwege, Feuerwehrzufahrten und Gehwege mit Freigabe für Kfz, nur zum Freihalten der Einfahrt.
+local entry = osm2pgsql.define_way_table("entry", {
+    { column = "width_m", type = "real" },
+    geometry("linestring"),
+}, { schema = SCHEMA })
+
 local obstacle = osm2pgsql.define_table({
     name = "obstacle",
     schema = SCHEMA,
@@ -354,6 +361,9 @@ function osm2pgsql.process_way(object)
     local under_construction = tags.highway == "construction"
     local highway = under_construction and tags.construction or tags.highway
     if not ROAD_TYPES[highway] or tags.area == "yes" then
+        if entries.is_entry(tags) then
+            entry:insert({ width_m = units.to_meters(tags.width), geom = object:as_linestring() })
+        end
         for _, side in ipairs({ "both", "left", "right" }) do
             if highway and tags["parking:" .. side] == "separate" then
                 unrated_way:insert({ geom = object:as_linestring() })

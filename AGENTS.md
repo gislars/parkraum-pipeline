@@ -3,8 +3,8 @@
 Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Orientierung
-- `src/parkraum/lua/`: OSM-Tags auswerten. `parking.lua`, `conditions.lua` (Klassen der Parkregeln) und
-  `obstacles.lua` sind reine Logik, `style.lua` nur Anbindung.
+- `src/parkraum/lua/`: OSM-Tags auswerten. `parking.lua`, `conditions.lua` (Klassen der Parkregeln),
+  `obstacles.lua` und `entries.lua` (Einfahrten, die keine Straße sind) sind reine Logik, `style.lua` nur Anbindung.
 - `src/parkraum/sql/stages/`: Berechnung in nummerierten Stufen, laufen je Stapel
   Kacheln in temporären Tabellen. `000_input.sql` wählt die Rohdaten aus.
 - `src/parkraum/sql/checks/`: liefert eine Abfrage Zeilen, wird nicht veröffentlicht.

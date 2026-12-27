@@ -111,7 +111,7 @@ Aus den Streifen wird alles herausgeschnitten, wo nicht geparkt werden darf oder
 |---|---|
 | Kreuzung, Einmündung | Breite der anderen Straße und 5 m Abstand auf jeder Seite, vor der Kreuzung 8 m, wenn rechts der Fahrbahn ein Radweg angelegt ist. Gegenüber einer Einmündung darf geparkt werden. Teilt sich eine Straße in zwei Richtungsfahrbahnen, ist das keine Kreuzung |
 | Wendekreis, Wendeschleife | 10 m und 15 m um die Mitte |
-| Zufahrt | Breite der Zufahrt, mindestens 4 m |
+| Zufahrt, auch Feldwege, Feuerwehrzufahrten und Gehwege mit Freigabe für Kfz | Breite der Zufahrt, mindestens 4 m |
 | Zebrastreifen, Fußgängerampel | je 4,5 m nach beiden Seiten |
 | Ampel an der Haltelinie | je 10 m nach beiden Seiten, nur auf der Straßenseite der betroffenen Fahrtrichtung |
 | Querung mit vorgezogenem Gehweg oder Sperrfläche | je 3 m nach beiden Seiten |

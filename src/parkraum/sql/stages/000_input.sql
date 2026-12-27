@@ -571,6 +571,25 @@ where
 
 analyze input_recorded_lot (way_id);
 
+-- Feldwege, Feuerwehrzufahrten und Gehwege für Kfz, die an einem Knoten auf eine Straße treffen.
+-- Ohne gemeinsamen Knoten führen sie darüber oder darunter hindurch.
+create table input_entry as
+select distinct
+    i.way_id,
+    v.geom as node_geom,
+    e.width_m,
+    e.geom
+from input_road as i
+inner join osm.entry as e on st_intersects(e.geom, i.geom)
+cross join lateral st_dumppoints(e.geom) as v
+where
+    exists (
+        select 1 from st_dumppoints(i.geom) as own
+        where own.geom = v.geom
+    );
+
+analyze input_entry (way_id);
+
 -- Haltestellen mit ihrer nächsten Straße. Gesucht wird im ganzen Bestand, damit die
 -- Zuordnung nicht davon abhängt, welche Kacheln gerade gerechnet werden.
 create table input_stop as

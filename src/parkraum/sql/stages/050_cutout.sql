@@ -127,6 +127,56 @@ select
 from strip_crossing
 where st_intersects(strip_geom, geom);
 
+-- Feldwege, Feuerwehrzufahrten und Gehwege für Kfz bleiben frei wie eine Zufahrt, auch wenn der Way
+-- der Straße kurz davor oder dahinter endet.
+with opening as (
+    select
+        e.way_id,
+        line.geom as line_geom,
+        st_buffer(
+            line.geom,
+            greatest(e.width_m / 2, p.min_driveway_radius_m),
+            'endcap=flat'
+        ) as geom
+    from input_entry as e
+    cross join param as p
+    cross join
+        lateral (
+            select
+                st_intersection(
+                    st_transform(e.geom, p.srid),
+                    st_buffer(st_transform(e.node_geom, p.srid), p.junction_reach_m)
+                ) as geom
+        ) as line
+),
+
+reached as (
+    select
+        k.id as kerb_line_id,
+        o.line_geom,
+        o.geom
+    from opening as o
+    inner join kerb_line as k on o.way_id = k.way_id
+    union
+    select
+        l.kerb_line_id,
+        o.line_geom,
+        o.geom
+    from opening as o
+    inner join kerb_line as k on o.way_id = k.way_id
+    inner join kerb_link as l on k.id = l.next_id
+)
+
+insert into cutout (strip_id, reason, geom)
+select distinct
+    s.id,
+    'driveway',
+    r.geom
+from reached as r
+inner join strip_kerb as sk on r.kerb_line_id = sk.kerb_line_id
+inner join strip as s on sk.strip_id = s.id
+where st_intersects(s.geom, case when s.area_key is null then r.geom else r.line_geom end);
+
 -- Vor der Kreuzung gilt neben einem Radweg der größere Abstand: rechts in Zeichenrichtung
 -- der Straße, links entgegen. Geteilt wird, wo die andere Straße den Bordstein kreuzt.
 insert into cutout (strip_id, reason, geom)

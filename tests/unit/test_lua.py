@@ -231,3 +231,21 @@ def test_charging_stations_not_for_every_car(lua):
 def test_cycle_tracks(lua, tags, expected):
     module = lua.eval('(require("cycleways"))')
     assert module.tracks(lua.table_from(tags)) == expected
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"highway": "track"}, True),
+        ({"highway": "track", "vehicle": "no"}, False),
+        ({"highway": "track", "vehicle": "no", "motor_vehicle": "agricultural"}, True),
+        ({"highway": "footway", "motor_vehicle": "delivery; permit"}, True),
+        ({"highway": "path", "motor_vehicle": "yes", "motorcar": "no"}, False),
+        ({"highway": "path", "emergency": "no"}, False),
+        ({"highway": "footway", "emergency": "yes", "area": "yes"}, False),
+        ({"highway": "residential", "emergency": "yes"}, False),
+        ({"emergency": "yes"}, False),
+    ],
+)
+def test_entry_for_vehicles(lua, tags, expected):
+    assert lua.eval('(require("entries"))').is_entry(lua.table_from(tags)) == expected

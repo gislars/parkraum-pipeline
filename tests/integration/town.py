@@ -47,6 +47,7 @@ def build_town(osm, rng):
                 )
             )
         osm.way((450, row * 300), (450, row * 300 + 40), highway="service")
+        osm.way((600, row * 300), (600, row * 300 + 40), highway="track")
         add_space(osm, 400, row * 300 + rng.choice([-5, 5]), disabled="designated")
         add_space(osm, 150, row * 300 + 6, capacity="2")
         osm.node((450, row * 300 + 6), amenity="car_sharing")
@@ -126,6 +127,7 @@ def edit_town(osm, rng, streets, areas):
     add_lot(osm, x + 20, y - rng.choice([2, 20]), 70, 20)
     add_lot(osm, x + 30, y - 15, 2.5, 5, amenity="parking_space")
     osm.node((x + 30, y + 60), amenity="parking_entrance")
+    osm.way((x, y), (x + 20, y + 40), highway="path", emergency="yes")
 
 
 def contents(query, zooms=(11, 13, 14, 15)):

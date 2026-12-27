@@ -135,6 +135,69 @@ def test_split_driveway_is_kept_clear(osm, run):
     assert lengths(rows, "right") == [near(200)]
 
 
+@pytest.mark.parametrize(
+    ("tags", "is_cleared"),
+    [
+        ({"highway": "track"}, True),
+        ({"highway": "track", "motor_vehicle": "agricultural;forestry"}, True),
+        ({"highway": "track", "motor_vehicle": "no"}, False),
+        ({"highway": "track", "access": "no", "emergency": "yes"}, True),
+        ({"highway": "path", "emergency": "designated"}, True),
+        ({"highway": "footway", "motor_vehicle": "private"}, True),
+        ({"highway": "footway"}, False),
+        ({"highway": "cycleway", "motor_vehicle": "no"}, False),
+        ({"highway": "steps", "emergency": "yes"}, False),
+    ],
+)
+def test_way_for_vehicles_is_kept_clear(osm, run, tags, is_cleared):
+    """Feuerwehrzufahrten und Feldwege sind keine Straßen, brauchen aber freie Einfahrt."""
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, 0), (100, 40), **tags)
+    query = run()
+    rows = query(SIDES)
+    assert lengths(rows, "left") == ([near(98), near(98)] if is_cleared else [near(200)])
+    assert lengths(rows, "right") == [near(200)]
+    assert query("select distinct reason from api.cutout") == ([("driveway",)] * is_cleared)
+    assert query("select count(*) from api.kerb_line") == [(2,)]
+
+
+def test_way_for_vehicles_crossing_the_street(osm, run):
+    osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)
+    osm.way((100, -40), (100, 0), (100, 40), highway="track", width="6")
+    rows = run()(SIDES)
+    assert lengths(rows, "left") == [near(97), near(97)]
+    assert lengths(rows, "right") == [near(97), near(97)]
+
+
+def test_way_for_vehicles_needs_a_connection(osm, run):
+    """Ohne gemeinsamen Knoten führt der Weg über oder unter der Straße hindurch."""
+    osm.way((0, 0), (200, 0), **PARALLEL)
+    osm.way((100, -40), (100, 40), highway="track")
+    rows = run()(SIDES)
+    assert lengths(rows, "left") == [near(200)]
+    assert lengths(rows, "right") == [near(200)]
+
+
+def test_way_for_vehicles_where_the_street_is_split(osm, run):
+    osm.way((0, 0), (100, 0), **PARALLEL)
+    osm.way((100, 0), (101, 0), **PARALLEL)
+    osm.way((101, 0), (200, 0), **PARALLEL)
+    osm.way((100, 0), (100, 40), highway="track")
+    rows = run()(SIDES)
+    assert sum(lengths(rows, "left")) == near(196)
+    assert sum(lengths(rows, "right")) == near(200)
+
+
+@pytest.mark.parametrize(("x", "is_split"), [(80, True), (101, False)])
+def test_way_for_vehicles_at_an_area(osm, run, x, is_split):
+    """Eine eingezeichnete Fläche wird nur geteilt, wo der Weg hindurchführt."""
+    osm.way((0, 0), (100, 0), (200, 0), **WIDTH, parking__left="separate")
+    osm.area(x, 5.5, 40, 2)
+    osm.way((100, 0), (100, 40), highway="track")
+    lefts = lengths(run()(SIDES), "left")
+    assert lefts == ([near(18), near(18)] if is_split else [near(40)])
+
+
 def test_street_turning_off_does_not_clear_beyond_the_turn(osm, run):
     """Biegt es an der Teilung scharf ab, geht es dort nicht geradeaus weiter."""
     osm.way((0, 0), (100, 0), (200, 0), **PARALLEL)

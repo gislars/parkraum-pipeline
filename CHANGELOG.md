@@ -19,6 +19,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   und `tertiary` als 11 statt 17, 15 und 13 m. Die Parkstreifen liegen dort näher an der Straßenmitte.
 - **Betreiber:** `operator_type` in `api.segment` nennt bei Parkflächen und einzelnen Stellplätzen deren eigenen
   Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
+- **Zufahrten:** Vor Feldwegen, Feuerwehrzufahrten und Gehwegen mit Freigabe für Kfz bleiben 4 m frei. Dafür ist ein
+  neuer Import nötig.
 - **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest.
 
 ### Behoben
