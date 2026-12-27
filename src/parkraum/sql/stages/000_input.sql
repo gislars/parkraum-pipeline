@@ -162,7 +162,14 @@ from input_area as a
 cross join param as p
 inner join osm.turning_place as t
     on
-        st_dwithin(
+        -- Den Index nutzt nur ein Umkreis, der nicht vom Wendeplatz selbst abhängt.
+        t.geom && st_expand(
+            a.geom,
+            meta.web_meters(
+                greatest(p.turning_loop_radius_m, p.turning_circle_radius_m), a.geom
+            )
+        )
+        and st_dwithin(
             t.geom,
             a.geom,
             meta.web_meters(
