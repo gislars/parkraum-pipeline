@@ -59,6 +59,8 @@ for path in / $pages /maplibre/maplibre-gl.mjs /index.json /processing.parking_s
     head=$(curl -fsS -m 10 -D - -o /dev/null "$web$path") || fail "Scheitert: $path"
     test "$(grep -ci '^access-control-allow-origin: \*' <<< "$head")" = 1 || fail "CORS falsch: $path"
 done
+curl -fsS -D - -o /dev/null "$web/export/test/QUELLE.txt" | grep -qi '^content-type: text/plain; charset=utf-8' \
+    || fail "Kodierung der Quellenangabe fehlt"
 # Listen und Filter hängen an den Bibliotheken der selbst gebauten API (ADR 0031).
 features="$web/api/collections/api.segment/items.json"
 curl -fsS "$features?limit=1" | grep -q '"restrictions":\[' || fail "Die API liefert Listen in falscher Form"
