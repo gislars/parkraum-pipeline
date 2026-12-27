@@ -214,7 +214,10 @@ def test_downloads_keep_names_and_index(conn, command, city, tmp_path):
         for entry in region["exports"]:
             dataset = "region" if entry["name"] == "summary" else entry["name"]
             assert (target / name / f"{dataset}_{name}.{entry['file_type']}").stat().st_size > 0
-    assert (target / "bad_stadt" / "segment.gpkg").exists()
+    # Auch die neuen Dateien nennen die Region, nur die Begleitdateien nicht.
+    names = {path.name for path in (target / "bad_stadt").iterdir()}
+    assert {"segment_bad_stadt.gpkg", "statistics_bad_stadt.xlsx"} <= names
+    assert {name for name in names if "_bad_stadt." not in name} <= {"QUELLE.txt", "history.json"}
     assert "ODbL" in (target / "bad_stadt" / "QUELLE.txt").read_text(encoding="utf-8")
 
     summary = json.loads(

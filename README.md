@@ -76,8 +76,8 @@ make region ARGS="remove altstadt"
 ```
 
 Der nächste Lauf berechnet die neue Region. Eine einzelne exportiert
-`make export ARGS="--region berlin"` nach `output/berlin/`. Quelle, Lizenz und
-Datenstand stehen in den Dateien und in `QUELLE.txt`.
+`make export ARGS="--region berlin"` nach `output/berlin/`. Die Daten tragen dort den Namen der Region, etwa
+`segment_berlin.gpkg`. Quelle, Lizenz und Datenstand stehen in den Dateien und in `QUELLE.txt`.
 
 ## Aktuell bleiben
 

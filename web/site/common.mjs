@@ -151,14 +151,14 @@ export const GERMAN = {
 }
 
 export const FILES = [
-  ['statistics.xlsx', 'alle Zahlen (Excel)'],
-  ['segment.gpkg', 'Parkstreifen (GeoPackage)'],
-  ['', 'alle Dateien'],
+  [(name) => `statistics_${name}.xlsx`, 'alle Zahlen (Excel)'],
+  [(name) => `segment_${name}.gpkg`, 'Parkstreifen (GeoPackage)'],
+  [() => '', 'alle Dateien'],
 ]
 export function fileLinks(name) {
   const files = element('span')
   FILES.forEach(([file, title], index) => {
-    files.append(index ? ', ' : '', element('a', { href: `export/${name}/${file}`, textContent: title }))
+    files.append(index ? ', ' : '', element('a', { href: `export/${name}/${file(name)}`, textContent: title }))
   })
   return files
 }

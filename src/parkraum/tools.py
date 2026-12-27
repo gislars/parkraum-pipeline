@@ -167,12 +167,14 @@ def export(
         raise ParkraumError(f"Unbekanntes Format {file_format}. Möglich: gpkg, geojson")
     if conn.execute("select to_regclass('api.segment')").fetchone() == (None,):
         raise ParkraumError("Es gibt noch kein Ergebnis. Zuerst `parkraum process` ausführen.")
-    statistics_condition = ""
+    statistics_condition = suffix = ""
     if region is not None:
         if conn.execute("select 1 from meta.region where name = %s", (region,)).fetchone() is None:
             raise ParkraumError(f"Die Region {region} gibt es nicht.")
         statistics_condition = f" where '{region}' = any(t.regions)"
         target = target / region
+        # Sonst hießen die Dateien aller Regionen nach dem Herunterladen gleich.
+        suffix = f"_{region}"
     target.mkdir(parents=True, exist_ok=True)
     source = _source(conn)
     columns = _statistics_columns(conn)
@@ -183,14 +185,15 @@ def export(
         else:
             where = _inside(f"api.{layer}", region) if region else ""
         query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
-        written.append(_write(target / f"{layer}.{file_format}", query, source))
+        written.append(_write(target / f"{layer}{suffix}.{file_format}", query, source))
     names = ", ".join(f"t.{name}" for name in columns)
     query = (
         f"select {names} from api.statistics as t{statistics_condition}"  # noqa: S608
         " order by length(t.admin_level) nulls first, t.admin_level, t.name"
     )
     for extension in TABLE_DRIVERS:
-        written.append(_write(target / f"statistics.{extension}", query, source, columns))
+        path = target / f"statistics{suffix}.{extension}"
+        written.append(_write(path, query, source, columns))
     return written
 
 
@@ -287,7 +290,7 @@ def _write_note(target: Path, source: dict[str, str], columns: dict[str, str]) -
         "Wer die Daten nutzt oder weitergibt, muss Quelle und Lizenz nennen, zum Beispiel so:\n"
         "Daten: © OpenStreetMap-Mitwirkende, ODbL\n"
         "Wer eine veränderte Datenbank veröffentlicht, muss sie unter derselben Lizenz anbieten.\n"
-        "\nZur Statistik (statistics.csv und statistics.xlsx):\n"
+        "\nZur Statistik als CSV und Excel:\n"
         + "".join(f"- {hint}\n" for hint in TABLE_HINTS)
         + "\n"
         + "".join(f"{name}: {meaning}\n" for name, meaning in columns.items())
@@ -345,7 +348,9 @@ def _write(
     partial = path.with_name(f".{path.stem}.partial{path.suffix}")
     partial.unlink(missing_ok=True)
     database = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
-    options = ["-sql", query, "-nln", path.stem, *_source_options(driver, source)]
+    # Excel erlaubt für Tabellenblätter nur 31 Zeichen, mit langem Namen der Region wären es mehr.
+    layer = "statistics" if driver == "XLSX" else path.stem
+    options = ["-sql", query, "-nln", layer, *_source_options(driver, source)]
     _run(["ogr2ogr", "-f", driver, str(partial), database, *options])
     if driver == "XLSX":
         _add_sheets(partial, source, columns or {})
