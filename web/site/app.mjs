@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, COLORS, DASHED, GERMAN, MANAGEMENT, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled,
+  $, COLORS, DASHED, GERMAN, MANAGEMENT, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled, within,
 } from './common.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
@@ -300,6 +300,7 @@ const loaded = new Promise((resolve) => map.once('style.load', resolve))
 
 const hidden = Object.fromEntries(Object.keys(THEMES).map((key) => [key, new Set()]))
 let place = null // gewähltes Gebiet aus api.statistics
+let placeGeometry = null // seine Grenze
 const regionNames = new Map() // Region je Kennung in api.statistics
 let street = null // gesuchte Straße aus api.street
 // Auswahl aus der Adresse, bis sie geladen ist
@@ -468,13 +469,15 @@ function counts() {
   return sums
 }
 
+/** Worauf sich die Zahlen beziehen. */
+const countedWhere = () =>
+  place ? `in ${place.name}` : area ? 'in der gezeichneten Fläche' : 'im Kartenausschnitt'
+
 function showNumbers() {
   const sums = counts()
   const { values } = THEMES[theme]
   const shown = sums && Object.keys(values).filter((key) => place || !hidden[theme].has(key))
-  $('total-title').textContent = `Stellplätze ${
-    place ? `in ${place.name}` : area ? 'in der gezeichneten Fläche' : 'im Kartenausschnitt'
-  }`
+  $('total-title').textContent = `Stellplätze ${countedWhere()}`
   if (place) {
     $('total').textContent = number(place.capacity)
     $('note').textContent =
@@ -606,16 +609,21 @@ async function countVisible() {
 // Anzahl der Hinweise in der Legende, je Kategorie und zusammen
 const issueCounts = Object.fromEntries(Object.keys(CATEGORIES).map((category) => [category, element('b', { textContent: '–' })]))
 const issueTotal = element('b', { textContent: '–' })
+const issueWhere = element('span')
 let allIssues
-/** Zählt die Hinweise im Ausschnitt. Geladen werden sie einmal alle, wenn die Ebene an ist. */
+/** Zählt die Hinweise in der Auswahl, ohne Auswahl im Ausschnitt. Geladen werden sie einmal alle, wenn die Ebene an ist. */
 async function countIssues() {
+  issueWhere.textContent = countedWhere()
   if (!LAYERS.tag_issue.on) return
   const url = new URL(items('tag_issue'))
   url.search = new URLSearchParams({ limit: LIMIT, properties: 'code' })
   allIssues ??= getJson(url)
   try {
     const { features } = await allIssues
-    const inside = features.filter(isVisible).map(({ properties }) => ISSUES[properties.code]?.[0])
+    // Erst nach dem Laden lesen, die Auswahl kann inzwischen eine andere sein.
+    const chosen = place ? placeGeometry : area && { type: 'Polygon', coordinates: [area] }
+    const isInside = chosen ? within(chosen) : isVisible
+    const inside = features.filter(isInside).map(({ properties }) => ISSUES[properties.code]?.[0])
     // An der Grenze der API fehlen Hinweise, dann stimmt keine Zahl.
     const isComplete = features.length < LIMIT
     for (const [category, node] of Object.entries(issueCounts)) {
@@ -640,6 +648,7 @@ function update() {
     map.setFilter('segment_unknown', [...mapFilter(), unknown])
   })
   showNumbers()
+  countIssues()
   showRequest()
   writeAddress()
 }
@@ -732,7 +741,8 @@ map.on('moveend', () => {
   clearTimeout(timer)
   timer = setTimeout(() => {
     countVisible()
-    countIssues()
+    // In einer Auswahl hängt die Zahl nicht vom Ausschnitt ab.
+    if (!place && !area) countIssues()
   }, 300)
 })
 
@@ -761,7 +771,7 @@ $('layers').append(
       ...Object.entries(LEGENDS[key]).map(([value, [name, shade]]) =>
         element('li', {}, swatch(shade), name, ...(key === 'tag_issue' ? [issueCounts[value]] : [])),
       ),
-      ...(key === 'tag_issue' ? [element('li', {}, 'im Kartenausschnitt', issueTotal)] : []),
+      ...(key === 'tag_issue' ? [element('li', {}, issueWhere, issueTotal)] : []),
     )
     return element('li', {}, row, legend)
   }),
@@ -817,6 +827,7 @@ async function choosePlace(id, move = true) {
   if (!features.length) return
   street = null
   place = features[0].properties
+  placeGeometry = features[0].geometry
   dropArea()
   $('place').value = place.name
   $('clear').hidden = false
@@ -1158,7 +1169,6 @@ for (const { ids } of [...Object.values(LAYERS), { ids: ['districts'] }]) {
 
 update()
 countVisible()
-countIssues()
 loadPlaces().catch(console.error)
 loadRegionNames().catch(console.error)
 const failed = (error) => {

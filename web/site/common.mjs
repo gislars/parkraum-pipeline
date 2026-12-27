@@ -94,6 +94,24 @@ export function boundsOf(geometry) {
     .reduce((largest, bounds) => (size(bounds) > size(largest) ? bounds : largest))
 }
 
+/** Prüft Punkte gegen eine Fläche, auch mit Löchern: Innen kreuzt ein Strahl die Ränder ungerade oft. */
+export function within(geometry) {
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+  const rings = polygons.flat().map((ring) => ({ ring, bounds: extent(ring) }))
+  return ({ geometry: { coordinates: [x, y] } }) => {
+    let inside = false
+    for (const { ring, bounds } of rings) {
+      if (x < bounds.getWest() || x > bounds.getEast() || y < bounds.getSouth() || y > bounds.getNorth()) continue
+      for (let index = 0, last = ring.length - 1; index < ring.length; last = index++) {
+        const [x1, y1] = ring[index]
+        const [x2, y2] = ring[last]
+        if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside
+      }
+    }
+    return inside
+  }
+}
+
 export const background = {
   type: 'raster',
   tileSize: 256,

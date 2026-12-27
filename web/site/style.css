@@ -48,7 +48,7 @@ button { padding: 0; font: inherit; color: var(--link); background: none; border
 #layers label { display: flex; gap: .5rem; align-items: center; cursor: pointer; }
 .legend { padding-left: 1.7rem; font-size: .9rem; }
 .legend li { display: flex; gap: .5rem; align-items: center; padding: .05rem 0; }
-.legend b { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.legend b { margin-left: auto; white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums; }
 #layers label:not(:has(:checked)) + .legend { display: none; }
 .swatch { flex: none; width: 1.3rem; height: .8rem; border-radius: 2px; }
 #layers small { margin-left: auto; white-space: nowrap; color: var(--muted); }
