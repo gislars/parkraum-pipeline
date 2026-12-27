@@ -46,6 +46,7 @@ def build_town(osm, rng):
                     **{"street:name": ("A-Straße", "B-Straße", "C-Straße")[row % 3]},
                 )
             )
+        add_diagonal_areas(osm, row * 300 - 5)
         osm.way((450, row * 300), (450, row * 300 + 40), highway="service")
         # Parkfläche an einer Zufahrt, weit genug von jeder Straße
         osm.way((450, row * 300 + 40), (450, row * 300 + 120), highway="service")
@@ -71,6 +72,13 @@ def build_town(osm, rng):
         for x in range(205, 260, 3):
             add_lot(osm, x, row * 300 + 14, 2.5, 5, amenity="parking_space")
     return streets, areas
+
+
+def add_diagonal_areas(osm, y):
+    """Zwei Parallelogramme nebeneinander, das erste über die Grenze zweier Ways hinweg."""
+    for x in (735, 767):
+        corners = (x, y), (x + 32, y), (x + 35, y - 4.5), (x + 3, y - 4.5)
+        osm.polygon(*corners, orientation="diagonal")
 
 
 def add_lot(osm, x, y, length, depth, **tags):

@@ -615,3 +615,103 @@ def test_crossing_divides_a_turned_area(osm, run):
     osm.node((92, 2.5), highway="crossing", crossing="marked")
     osm.area(70, -9, 30, 4.6, orientation="perpendicular")
     assert len(run()(HEIGHTS)) == 2
+
+
+DIAGONAL = {"orientation": "diagonal"}
+
+
+def slanted(x, length, y=5, depth=4.5, overhang=3.3):
+    """Schrägparkfläche als Parallelogramm, (x, y) ist die Ecke an der Straße."""
+    return (x, y), (x + length, y), (x + length + overhang, y + depth), (x + overhang, y + depth)
+
+
+def test_diagonal_areas_follow_their_edge_at_the_street(osm, run):
+    """Wie in der Saltykowstraße in Berlin: Die Streifen beider Flächen überlappten sich."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.polygon(*slanted(20, 22.6), **DIAGONAL)
+    osm.polygon(*slanted(42.6, 15), **DIAGONAL)
+    query = run()
+    assert query(SEGMENTS) == [
+        ("left", near(22.6), 7, "estimated"),
+        ("left", near(15), 5, "estimated"),
+    ]
+    overlap = """
+        select st_length(st_intersection(a.geom, st_buffer(b.geom, 0.000001))::geography)
+        from core.segment as a inner join core.segment as b on a.id < b.id"""
+    assert query(overlap) == [(pytest.approx(0, abs=0.3),)]
+
+
+@pytest.mark.parametrize(
+    ("corners", "length", "capacity"),
+    [
+        # Umriss beginnt mitten auf der Kante, andere Richtung
+        (((30, 5), (20, 5), (16.7, 9.5), (39.3, 9.5), (42.6, 5)), 22.6, 7),
+        # leicht gebogene Kanten
+        (((20, 5), (30, 5.2), (40, 5), (43.3, 9.5), (33.3, 9.7), (23.3, 9.5)), 20, 6),
+        # rechteckig: Das letzte Fahrzeug braucht seinen ganzen Platz auf der Kante
+        (((20, 5), (42.6, 5), (42.6, 9.5), (20, 9.5)), 22.6, 6),
+        # abgeschnittene Ecke, Dreieck und ungleiche Kanten: weiter die ganze Ausdehnung
+        (((20, 5), (40, 5), (43.3, 9.5), (23.3, 9.5), (20, 7)), 23.3, 7),
+        (((20, 5), (40, 5), (43.3, 9.5)), 23.3, 7),
+        (((20, 5), (30, 5), (43.3, 9.5), (23.3, 9.5)), 23.3, 7),
+    ],
+)
+def test_diagonal_area_shapes(osm, run, corners, length, capacity):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.polygon(*corners, **DIAGONAL)
+    assert run()(SEGMENTS) == [("left", near(length), capacity, "estimated")]
+
+
+def test_other_areas_keep_their_whole_extent(osm, run):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.polygon(*slanted(20, 20), orientation="perpendicular")
+    assert run()(SEGMENTS) == [("left", near(23.3), 9, "estimated")]
+
+
+def test_driveway_divides_a_diagonal_area(osm, run):
+    """Neben der Zufahrt fehlt der Platz, den die Fläche am Ende über die Kante hinaus hat."""
+    osm.way((0, 0), (50, 0), (100, 0), **SEPARATE)
+    osm.way((50, 0), (50, 30), highway="service", width="4")
+    osm.polygon(*slanted(37, 26), **DIAGONAL)
+    rows = run()(SEGMENTS)
+    # 11 / 3,1 m sind 3,5, abgerundet passen drei
+    assert rows == [("left", near(11), 3, "estimated"), ("left", near(11), 3, "estimated")]
+
+
+def test_two_diagonal_rows_on_the_median(osm, run):
+    """Jede Reihe folgt der Kante an ihrer Straße."""
+    osm.way((0, 0), (100, 0), oneway="yes", **SEPARATE)
+    osm.way((100, 19), (0, 19), oneway="yes", **SEPARATE)
+    osm.polygon(*slanted(20, 31, depth=9, overhang=6), location="median", **DIAGONAL)
+    query = run()
+    assert query("select length_m, capacity from api.segment order by id") == [(near(31), 10)] * 2
+    starts = "select st_xmin(st_transform(geom, 25833)) from core.segment order by id"
+    lower, upper = (x for (x,) in query(starts))
+    assert upper - lower == near(6)
+
+
+def test_diagonal_area_beside_a_bend_keeps_its_length(osm, run):
+    osm.way((0, 0), (40, 0), (60, 4), **SEPARATE)
+    osm.polygon(*slanted(20, 31, y=6), **DIAGONAL)
+    assert run()(SEGMENTS) == [("left", near(31), 10, "estimated")]
+
+
+@pytest.mark.parametrize("length", [3.1, 9.3])
+def test_diagonal_area_at_the_end_of_the_street_is_kept(osm, run, length):
+    """Von der Kante liegt nur 1 m am Bordstein, die übrige Fläche reicht weiter zurück."""
+    osm.way((0, 0), (50, 0), **SEPARATE)
+    osm.polygon(*slanted(49, length, overhang=-3.3), **DIAGONAL)
+    assert run()(SEGMENTS) == [("left", near(4.3), 1, "estimated")]
+
+
+def test_curved_diagonal_area_keeps_its_overhang(osm, run):
+    """Zählte der Bogen statt der Sehne, ginge der Überstand verloren."""
+
+    def arc(radius, start, end):
+        turns = [radians(start + (end - start) * step / 20) for step in range(21)]
+        return [(radius * sin(turn), radius * cos(turn)) for turn in turns]
+
+    osm.way(*arc(60, -60, 60), **SEPARATE)
+    osm.polygon(*arc(65, -40, 40), *arc(69.5, 43, -37), **DIAGONAL)
+    ((length, capacity),) = run()("select length_m, capacity from api.segment")
+    assert capacity == round(length / 3.1) == 29

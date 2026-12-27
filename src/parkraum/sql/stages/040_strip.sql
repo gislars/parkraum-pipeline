@@ -306,9 +306,137 @@ cross join
     ) as better
 where own_road.name is distinct from a.street_name or a.street_name is null;
 
+-- Schräge Stellplätze ragen hinter das Ende der Kante an der Straße hinaus. Hat die Fläche vier Ecken
+-- und ist gegenüber etwa gleich lang, zählt deshalb nur diese Kante, sonst wie bisher die ganze
+-- Ausdehnung (ADR 0035).
+create table area_edge as
+with ring_part as (
+    select
+        a.area_key,
+        d.path[1] as part_no,
+        d.geom,
+        st_azimuth(st_startpoint(d.geom), st_endpoint(d.geom)) as azimuth
+    from parking_area as a
+    cross join param as p
+    cross join
+        lateral st_dumpsegments(
+            st_exteriorring(st_simplify(a.geom_local, p.area_straight_m))
+        ) as d
+    where a.orientation = 'diagonal' and geometrytype(a.geom_local) = 'POLYGON'
+),
+
+turned as (
+    select
+        r.*,
+        cos(
+            r.azimuth - coalesce(
+                lag(r.azimuth) over (partition by r.area_key order by r.part_no),
+                first_value(r.azimuth) over (partition by r.area_key order by r.part_no desc)
+            )
+        ) < p.area_turn_min_cosine as is_corner
+    from ring_part as r
+    cross join param as p
+),
+
+numbered as (
+    select
+        t.*,
+        count(*) filter (where t.is_corner)
+            over (partition by t.area_key order by t.part_no) as corner_no,
+        count(*) filter (where t.is_corner) over (partition by t.area_key) as corners
+    from turned as t
+),
+
+-- Der Umriss beginnt irgendwo: Was vor der ersten Ecke liegt, gehört zur letzten Seite.
+side as (
+    select
+        area_key,
+        corner_no % 4 as side_no,
+        st_linemerge(st_collect(geom order by part_no)) as geom
+    from numbered
+    where corners = 4
+    group by area_key, corner_no % 4
+),
+
+-- Je Bordstein und Paar gegenüberliegender Seiten: Richtung zur Straße und Abstand.
+compared as (
+    select
+        n.area_key,
+        n.row_no,
+        s.side_no,
+        s.geom,
+        st_length(s.geom) as length_m,
+        st_length(o.geom) as opposite_m,
+        chord.azimuth,
+        abs(cos(chord.azimuth - beside.azimuth)) as along_road,
+        st_distance(r.geom, st_lineinterpolatepoint(s.geom, 0.5)) as road_m
+    from area_anchor as n
+    inner join side as s on n.area_key = s.area_key
+    inner join side as o on s.area_key = o.area_key and (s.side_no + 2) % 4 = o.side_no
+    inner join kerb_line as k on n.kerb_line_id = k.id
+    inner join road as r on k.way_id = r.way_id
+    cross join
+        lateral (
+            select st_azimuth(st_startpoint(s.geom), st_endpoint(s.geom)) as azimuth
+        ) as chord
+    cross join
+        lateral meta.azimuth_beside(
+            r.geom, st_lineinterpolatepoint(s.geom, 0.5)
+        ) as beside (azimuth)
+),
+
+facing as (
+    select distinct on (area_key, row_no) *
+    from (
+        select
+            c.*,
+            sum(along_road) over (partition by area_key, row_no, side_no % 2) as pair_along
+        from compared as c
+    ) as rated
+    order by area_key asc, row_no asc, pair_along desc, road_m asc, side_no asc
+)
+
+select
+    f.area_key,
+    f.row_no,
+    f.geom,
+    -- So weit ragt die Fläche insgesamt über die Kante hinaus.
+    extent.area_m - extent.edge_m as overhang_m
+from facing as f
+inner join parking_area as a on f.area_key = a.area_key
+cross join param as p
+cross join
+    lateral (
+        select
+            max(ahead.m) - min(ahead.m) as area_m,
+            max(ahead.m) filter (where v.is_edge)
+            - min(ahead.m) filter (where v.is_edge) as edge_m
+        from (
+            select
+                false as is_edge,
+                (st_dumppoints(a.geom_local)).geom
+            union all
+            select
+                true as is_edge,
+                (st_dumppoints(f.geom)).geom
+        ) as v
+        cross join
+            lateral (
+                select st_x(v.geom) * sin(f.azimuth) + st_y(v.geom) * cos(f.azimuth) as m
+            ) as ahead
+    ) as extent
+where
+    f.along_road >= p.area_turn_min_cosine
+    and f.length_m >= p.min_segment_m
+    and least(f.length_m, f.opposite_m)
+    >= p.area_straight_share * greatest(f.length_m, f.opposite_m);
+
+analyze area_edge;
+
 -- Abschnitt des Bordsteins neben jeder Fläche. Reicht sie über das Ende eines Ways
--- hinaus, geht es am anschließenden Way weiter.
-create table area_kerb as
+-- hinaus, geht es am anschließenden Way weiter. Für schräge Flächen gibt es ihn zweimal: für die
+-- Kante an der Straße und für die ganze Fläche.
+create table area_section as
 with recursive chain as (
     select
         area_key,
@@ -386,21 +514,43 @@ member as (
     order by c.area_key, c.row_no, c.kerb_line_id, c.gap, abs(c.place), c.place
 ),
 
+shape as (
+    select
+        area_key,
+        row_no,
+        true as is_edge,
+        geom
+    from area_edge
+    union all
+    select
+        n.area_key,
+        n.row_no,
+        false,
+        a.geom_local
+    from area_anchor as n
+    inner join parking_area as a on n.area_key = a.area_key
+    where not a.is_point
+),
+
 -- Jeder Punkt der Fläche zählt nur für den nächsten Way. Sonst lägen an Knicken
 -- Abschnitte doppelt.
 located as (
-    select distinct on (m.area_key, m.row_no, v.path)
+    select distinct on (m.area_key, m.row_no, s.is_edge, v.path)
         m.*,
+        s.is_edge,
         st_linelocatepoint(m.geom, v.geom) as fraction
     from member as m
-    inner join parking_area as a on m.area_key = a.area_key
-    cross join lateral st_dumppoints(st_segmentize(a.geom_local, 0.5)) as v
-    order by m.area_key, m.row_no, v.path, st_distance(m.road_geom, v.geom), abs(m.place), m.place
+    inner join shape as s on m.area_key = s.area_key and m.row_no = s.row_no
+    cross join lateral st_dumppoints(st_segmentize(s.geom, 0.5)) as v
+    order by
+        m.area_key, m.row_no, s.is_edge, v.path, st_distance(m.road_geom, v.geom), abs(m.place),
+        m.place
 )
 
 select
     area_key,
     row_no,
+    is_edge,
     kerb_line_id,
     place,
     case
@@ -408,8 +558,29 @@ select
         else st_linesubstring(geom, min(fraction), max(fraction))
     end as geom
 from located
-group by area_key, row_no, kerb_line_id, place, is_reversed, geom
+group by area_key, row_no, is_edge, kerb_line_id, place, is_reversed, geom
 having (max(fraction) - min(fraction)) * st_length(geom) > 0.05;
+
+-- Bleibt von der Kante am Bordstein zu wenig, etwa am Ende der Straße, zählt die ganze Fläche.
+delete from area_edge as e
+using param as p
+where
+    p.min_segment_m > (
+        select coalesce(sum(st_length(s.geom)), 0)
+        from area_section as s
+        where s.area_key = e.area_key and s.row_no = e.row_no and s.is_edge
+    );
+
+create table area_kerb as
+select
+    s.area_key,
+    s.row_no,
+    s.kerb_line_id,
+    s.place,
+    s.geom
+from area_section as s
+left join area_edge as e on s.area_key = e.area_key and s.row_no = e.row_no
+where s.is_edge = (e.area_key is not null);
 
 -- Eine zweite Reihe gibt es nur, wenn der Mittelstreifen tief genug dafür ist.
 delete from area_kerb as ak
@@ -564,6 +735,7 @@ source as (
         k.access_type,
         null::text as operator_type,
         k.is_staggered,
+        0::double precision as overhang_m,
         k.geom
     from kerb_line as k
     inner join road as r on k.way_id = r.way_id
@@ -600,6 +772,7 @@ source as (
         a.access_type,
         a.operator_type,
         false,
+        coalesce(e.overhang_m, 0),
         l.geom
     from line as l
     inner join area_anchor as n on l.area_key = n.area_key and l.row_no = n.row_no
@@ -609,6 +782,7 @@ source as (
             select a.area_key * 2 + 2 as base
         ) as code
     left join point_place as pp on l.area_key = pp.area_key
+    left join area_edge as e on l.area_key = e.area_key and l.row_no = e.row_no
     where a.is_counted and a.is_output
 )
 
