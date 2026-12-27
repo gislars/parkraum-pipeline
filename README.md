@@ -6,7 +6,7 @@ Straßenrand geparkt werden kann: Parkstreifen, ihre Kapazität und einzelne Ste
 Neuentwicklung von [osm-parking-processing](https://github.com/osmberlin/osm-parking-processing).
 **Stand: Aufbau.** Parken am Fahrbahnrand und separat erfasste Parkflächen funktionieren,
 Parkplätze und Garagen abseits der Straße kommen in eigenen Tabellen dazu, ihre Kapazität ist meist
-berechnet. Was schon übernommen ist, steht in [docs/migration.md](docs/migration.md).
+berechnet. Was sich beim Umstieg ändert, steht in [docs/migration.md](docs/migration.md).
 
 ## Loslegen
 
@@ -165,7 +165,7 @@ neu bauen und `make process` ausführen. Alles wird dann neu berechnet, ein neue
 - [Methodik](docs/methodik.md): wie die Stellplätze berechnet werden, verständlich erklärt
 - [Architektur](docs/architektur.md): Ablauf, Schemas, Fehlerverhalten
 - [Datenmodell](docs/datenmodell.md): Tabellen und Spalten der Ausgabe
-- [Migration](docs/migration.md): Unterschiede zur alten Pipeline und offene Schritte
+- [Migration](docs/migration.md): Umstieg von der alten Pipeline und was sich dabei ändert
 - [Entscheidungen](docs/adr/README.md): warum etwas so gebaut ist
 - [Changelog](CHANGELOG.md): was sich geändert hat und ob ein neuer Import nötig ist
 - [Mitarbeiten](CONTRIBUTING.md) und [Sicherheit](SECURITY.md)
