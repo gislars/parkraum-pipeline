@@ -36,6 +36,19 @@ export const element = (tag, properties = {}, ...children) => {
 }
 
 /** Farbfeld einer Legende */
+// Bei Farbfehlsichtigkeit unterscheidbar: Der kleinste Abstand zweier Farben beträgt 11,9 (OKLab × 100), nachgerechnet
+// für Rot-, Grün- und Blauschwäche. Neue Farben ebenso prüfen.
+export const COLORS = {
+  blue: '#0462d3',
+  green: '#51b39a',
+  yellow: '#eaa000',
+  red: '#bc4e00',
+  purple: '#ad7ce8',
+  brown: '#600000',
+  dark: '#4a5058',
+}
+/** Klasse ohne Angabe: dunkel mit hellen Strichen, damit sie nicht nur an der Farbe erkennbar ist. */
+export const DASHED = `repeating-linear-gradient(90deg, ${COLORS.dark} 0 3px, #fff 3px 6px) center / 100% 35% no-repeat ${COLORS.dark}`
 export const swatch = (color) => {
   const node = element('i', { className: 'swatch' })
   node.style.background = color
@@ -135,12 +148,12 @@ export const NONE = '#9aa3ad'
 export const MANAGEMENT = {
   label: 'Bewirtschaftung',
   values: {
-    free: ['kostenlos', '#1b7f5c'],
-    paid: ['mit Parkschein', '#c2410c'],
-    mixed: ['Parkschein oder Bewohnerausweis', '#d99a00'],
-    residents: ['nur Bewohner', '#6d3fc0'],
-    reserved: ['reserviert oder Halteverbot', '#0b5cad'],
-    other: ['Regelung nicht bekannt', NONE],
+    free: ['kostenlos', COLORS.green],
+    paid: ['mit Parkschein', COLORS.red],
+    mixed: ['Parkschein oder Bewohnerausweis', COLORS.yellow],
+    residents: ['nur Bewohner', COLORS.purple],
+    reserved: ['reserviert oder Halteverbot', COLORS.blue],
+    other: ['Regelung nicht bekannt', DASHED],
   },
   columns: {
     free: 'capacity_rule_free',

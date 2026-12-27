@@ -19,6 +19,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   mit `is_remnant` gekennzeichnet.
 - **Straßenbreite:** Ohne `width` gelten Wohnstraßen und alle übrigen als 8 statt 11 m breit, `primary`, `secondary`
   und `tertiary` als 11 statt 17, 15 und 13 m. Die Parkstreifen liegen dort näher an der Straßenmitte.
+- **Farben der Karte:** Auch bei Farbfehlsichtigkeit zu unterscheiden. Streifen ohne bekannte Regelung sind dunkel
+  gestrichelt statt grau.
 - **Betreiber:** `operator_type` in `api.segment` nennt bei Parkflächen und einzelnen Stellplätzen deren eigenen
   Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
 - **Zufahrten:** Vor Feldwegen, Feuerwehrzufahrten und Gehwegen mit Freigabe für Kfz bleiben 4 m frei. Dafür ist ein

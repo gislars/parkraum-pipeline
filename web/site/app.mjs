@@ -1,6 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled,
+  $, COLORS, DASHED, GERMAN, MANAGEMENT, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled,
 } from './common.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
@@ -11,12 +11,12 @@ const THEMES = {
   position: {
     label: 'Lage',
     values: {
-      lane: ['auf der Fahrbahn', '#0b5cad'],
-      street_side: ['Parkbucht', '#1b7f5c'],
-      half_on_kerb: ['halb auf dem Gehweg', '#d99a00'],
-      on_kerb: ['auf dem Gehweg', '#c2410c'],
-      shoulder: ['auf dem Seitenstreifen', '#6d3fc0'],
-      other: ['andere', NONE],
+      lane: ['auf der Fahrbahn', COLORS.blue],
+      street_side: ['Parkbucht', COLORS.green],
+      half_on_kerb: ['halb auf dem Gehweg', COLORS.yellow],
+      on_kerb: ['auf dem Gehweg', COLORS.red],
+      shoulder: ['auf dem Seitenstreifen', COLORS.purple],
+      other: ['andere', DASHED],
     },
     columns: {
       lane: 'capacity_position_lane',
@@ -30,10 +30,10 @@ const THEMES = {
   orientation: {
     label: 'Ausrichtung',
     values: {
-      parallel: ['längs', '#0b5cad'],
-      diagonal: ['schräg', '#d99a00'],
-      perpendicular: ['quer', '#c2410c'],
-      other: ['nicht erfasst', NONE],
+      parallel: ['längs', COLORS.blue],
+      diagonal: ['schräg', COLORS.yellow],
+      perpendicular: ['quer', COLORS.red],
+      other: ['nicht erfasst', DASHED],
     },
     columns: {
       parallel: 'capacity_orientation_parallel',
@@ -44,7 +44,7 @@ const THEMES = {
   },
 }
 const LAYERS = {
-  segment: { label: 'Parkstreifen', color: '#0b5cad', ids: ['segment_edge', 'segment'], on: true },
+  segment: { label: 'Parkstreifen', color: '#0b5cad', ids: ['segment_edge', 'segment', 'segment_unknown'], on: true },
   space: { label: 'Einzelne Stellplätze', color: '#1c2530', ids: ['space'], from: 17 },
   parking_area: { label: 'Parkflächen an der Straße', color: '#8fb8e0', ids: ['parking_area'] },
   parking_lot: {
@@ -61,19 +61,19 @@ const LAYERS = {
 }
 // Gründe aus api.cutout
 const REASONS = {
-  junction: ['Kreuzung', '#c2410c'],
-  driveway: ['Zufahrt', '#0b5cad'],
-  crossing: ['Querung oder Ampel', '#d99a00'],
-  stop: ['Haltestelle', '#6d3fc0'],
-  turning: ['Wendeplatz', '#7a5230'],
-  obstacle: ['Hindernis', '#1b7f5c'],
-  parking_area: ['separate Parkfläche', '#d6247a'],
+  junction: ['Kreuzung', COLORS.red],
+  driveway: ['Zufahrt', COLORS.blue],
+  crossing: ['Querung oder Ampel', COLORS.yellow],
+  stop: ['Haltestelle', COLORS.purple],
+  turning: ['Wendeplatz', COLORS.brown],
+  obstacle: ['Hindernis', COLORS.green],
+  parking_area: ['separate Parkfläche', COLORS.dark],
 }
 // Hinweise aus api.tag_issue, eingefärbt nach Kategorie
 const CATEGORIES = {
-  missing: ['Vielleicht fehlen Stellplätze', '#c2410c'],
-  contradictory: ['Angaben passen nicht zusammen', '#d99a00'],
-  incomplete: ['Angabe fehlt oder ist unklar', '#0b5cad'],
+  missing: ['Vielleicht fehlen Stellplätze', COLORS.red],
+  contradictory: ['Angaben passen nicht zusammen', COLORS.yellow],
+  incomplete: ['Angabe fehlt oder ist unklar', COLORS.blue],
 }
 // Je Code: Kategorie, Titel und was zu prüfen ist. Nur offene Fragen und keine fertigen Tags: Sonst trägt sie jemand ein,
 // damit der Hinweis verschwindet, obwohl die Ursache eine andere ist.
@@ -133,14 +133,14 @@ const reasonColor = [
   'match',
   ['get', 'reason'],
   ...Object.entries(REASONS).flatMap(([reason, [, color]]) => [reason, color]),
-  NONE,
+  COLORS.dark,
 ]
 
 const issueColor = [
   'match',
   ['get', 'code'],
   ...Object.entries(ISSUES).flatMap(([code, [category]]) => [code, CATEGORIES[category][1]]),
-  NONE,
+  COLORS.dark,
 ]
 
 const map = new maplibregl.Map({
@@ -225,7 +225,9 @@ const map = new maplibregl.Map({
       },
       // Heller Rand, damit sich die Streifen vom Luftbild abheben, siehe showBackground()
       layer('segment_edge', 'line', 'segment', { 'line-color': '#fff', 'line-width': width(1.5), 'line-opacity': 0 }),
-      layer('segment', 'line', 'segment', { 'line-color': NONE, 'line-width': width(1) }),
+      layer('segment', 'line', 'segment', { 'line-color': COLORS.dark, 'line-width': width(1) }),
+      // Helle Striche für die Klasse ohne Angabe, siehe update()
+      layer('segment_unknown', 'line', 'segment', { 'line-color': '#fff', 'line-width': width(0.35), 'line-dasharray': [4, 4] }),
       layer('space', 'circle', 'space', {
         'circle-color': LAYERS.space.color,
         'circle-radius': 3.5,
@@ -632,8 +634,10 @@ function update() {
   loaded.then(() => {
     const { values } = THEMES[theme]
     const stops = known(theme).flatMap((value) => [value, values[value][1]])
-    map.setPaintProperty('segment', 'line-color', ['match', ['coalesce', ['get', theme], ''], ...stops, NONE])
+    map.setPaintProperty('segment', 'line-color', ['match', ['coalesce', ['get', theme], ''], ...stops, COLORS.dark])
     for (const id of LAYERS.segment.ids) map.setFilter(id, mapFilter())
+    const unknown = ['!', ['in', ['coalesce', ['get', theme], ''], ['literal', known(theme)]]]
+    map.setFilter('segment_unknown', [...mapFilter(), unknown])
   })
   showNumbers()
   showRequest()
