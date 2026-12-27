@@ -233,6 +233,30 @@ def test_status_of_each_side(osm, run):
     ]
 
 
+def test_issues_lie_where_they_belong(osm, run):
+    """Auf der gemeinten Straßenseite, sonst mitten auf der Straße, der Fläche oder am Punkt."""
+    osm.way((0, 0), (100, 0), width="10", parking__left="separate")
+    osm.way((0, 200), (100, 200), width="5", **PARALLEL)
+    osm.area(20, 60, 30, 2)
+    osm.way((0, 400), (100, 400), width="10", **PARALLEL)
+    osm.node((30, 400), highway="bus_stop")
+    query = run()
+    origin = f"st_setsrid(st_point({osm.longitude}, {osm.latitude}), 4326)"
+    assert query(
+        "select code, round(x::numeric), round(y::numeric) from ("
+        f"select code, st_distance({origin}::geography, geom::geography)"
+        f" * sin(st_azimuth({origin}::geography, geom::geography)) as x,"
+        f" st_distance({origin}::geography, geom::geography)"
+        f" * cos(st_azimuth({origin}::geography, geom::geography)) as y"
+        " from api.tag_issue) as found order by code"
+    ) == [
+        ("area_without_road", 35, 61),
+        ("lane_too_narrow", 50, 200),
+        ("separate_without_area", 50, 5),
+        ("stop_without_side", 30, 400),
+    ]
+
+
 def test_implausible_capacity_is_estimated_and_reported(osm, run):
     """Fünf Ziffern sind ein Tippfehler. Früher scheiterte daran die ganze Kachel."""
     lane = {"parking__left": "lane", "parking__left__orientation": "parallel"}

@@ -8,12 +8,15 @@ junction_clearance_cycle_track_m = 8 # davor, wenn rechts der Fahrbahn ein Radwe
 junction_reach_m = 30     # so weit wirkt eine kreuzende Straße um den Knoten
 min_driveway_radius_m = 2 # Mindestabstand von der Mitte einer Zufahrt
 area_reach_m = 10         # so weit darf eine Parkfläche vom Bordstein entfernt sein
+area_tie_m = 1            # liegen Bordsteine fast gleich nah, entscheiden street:name und parking=separate
+area_name_reach_m = 20    # so weit darf eine Straße entfernt sein, für die street:name oder parking=separate spricht
 area_straight_m = 0.3     # weicht der Streifen weiter von der Richtung seiner geraden Parkfläche ab, folgt er ihr
 area_straight_share = 0.8 # gerade ist eine Parkfläche, wenn eine Kante diesen Anteil ihrer Länge einnimmt
 area_turn_min_cosine = 0.87 # höchstens so weit dreht sich der Streifen dabei, 0.87 sind rund 30°
 area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
 separate_gap_m = 50       # so nah muss die Parkfläche sein, wenn sie erst an der Fortsetzung der Straßenseite liegt
+separate_min_m = 20       # kürzere Straßenseiten mit parking=separate dürfen ohne Parkfläche sein, oft liegen sie an einer Kreuzung
 straight_min_cosine = 0.7 # Way führt geradeaus weiter: Kosinus der Abweichung, 0.7 sind rund 45°
 opposite_min_cosine = 0.7 # dasselbe Maß für den Bordstein, der an einem Mittelstreifen gegenüberliegt
 split_min_cosine = 0.985  # Richtungsfahrbahn läuft hinter der Teilung wieder in Richtung der Straße, 0.985 sind rund 10°
@@ -23,6 +26,7 @@ turning_circle_radius_m = 10 # freier Radius am Wendekreis, wie im Prototyp der 
 turning_loop_radius_m = 15   # dasselbe an der Wendeschleife
 stop_clearance_m = 15     # Parkverbot vor und hinter einem Haltestellenschild (Zeichen 224)
 stop_reach_m = 20         # so weit liegen Straße, Haltestelle und Bahnsteig höchstens auseinander
+stop_hint_reach_m = 100   # so weit nennt der Hinweis zu einer Haltestelle ohne Seite den nächsten Bahnsteig
 platform_kerb_m = 3       # Bahnsteig einer Straßenbahn höchstens so weit vom Bordstein
 obstacle_reach_m = 5      # so weit darf ein markiertes Hindernis vom Bordstein entfernt sein
 facility_reach_m = 3      # dasselbe ohne obstacle:parking, z. B. Fahrradständer mit position=lane
@@ -31,7 +35,7 @@ stand_width_m = 1.6       # Platz je Fahrradbügel entlang des Bordsteins
 stand_capacity = 2        # Fahrräder je Bügel
 max_stands = 5            # mehr zählt bei einem Punkt nicht, größere Anlagen sind Flächen
 street_max_capacity = 500 # mehr je Straßenseite oder Parkfläche ist ein Tippfehler, höchster Wert in Berlin: 120
-min_lane_m = 2.5          # beidseitiges Parken, das weniger Fahrgasse frei lässt, wird gemeldet
+min_lane_m = 2.0          # beidseitiges Längsparken, das weniger Fahrgasse frei lässt, wird gemeldet
 car_sharing_reach_m = 15  # so nah an einer Carsharing-Station gilt ein Carsharing-Platz als ihr Platz
 charging_reach_m = 10     # so nah an einer Ladesäule gilt ein erfasster Ladeplatz als ihr Platz
 charging_capacity = 2     # Ladeplätze je Säule ohne Angabe, häufigster Wert in Berlin

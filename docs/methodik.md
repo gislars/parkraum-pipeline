@@ -93,8 +93,10 @@ Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei F�
 
 - **Parken als Eigenschaft der Straße:** Der Streifen reicht zunächst über die ganze Straßenseite.
 - **Eingezeichnete Parkfläche an der Straße,** zum Beispiel eine Parkbucht: Sie wird auf den nächsten Bordstein
-  der Fahrbahn neben ihr übertragen, wenn er höchstens 10 m entfernt ist. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze.
-  Ist sie gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt.
+  der Fahrbahn neben ihr übertragen, wenn er höchstens 10 m entfernt ist. Hat die Straße dort `parking=separate` und
+  verläuft kein anderer Weg näher, sind es bis zu 20 m. Sind zwei Straßen fast gleich nah, entscheiden `street:name`
+  der Fläche und `parking=separate` an der Straße. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze. Ist sie
+  gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt.
 - **Einzelner Stellplatz als Punkt,** oft ein Behindertenparkplatz: Er bekommt die Länge, die seine Fahrzeuge
   brauchen. Der Bordstein darf höchstens 6 m entfernt sein.
 
@@ -280,7 +282,8 @@ Bordstein etwas daneben, und an Einmündungen ändert sich die freigehaltene Lä
 - Als Quelle „© OpenStreetMap-Mitwirkende, ODbL“ angeben.
 
 Fehler lassen sich am besten direkt in [OpenStreetMap](https://www.openstreetmap.org) beheben, sie verschwinden dann mit der
-nächsten Aktualisierung. Auffällige Einträge sammelt `api.tag_issue`.
+nächsten Aktualisierung. Auffällige Einträge sammelt `api.tag_issue`,
+die Karte zeigt sie in der Ebene „Hinweise zu OSM-Daten“.
 
 ## Begriffe
 

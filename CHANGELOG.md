@@ -6,6 +6,12 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+- **Hinweise zu OSM-Daten** als Ebene auf der Karte. `api.tag_issue` hat dafür einen Punkt `geom` und ist jetzt auch
+  über API und Kacheln abrufbar. Der Code `charging_without_space` entfällt.
+- **Straßenname an Parkflächen:** `street:name` hilft bei der Zuordnung zur Straße. Passt der Name nicht, steht das in
+  den Hinweisen. Dafür ist ein neuer Import nötig.
+
 ### Geändert
 - **Reststücke:** Die Karte zeigt einzelne Abschnitte nicht mehr, auf die kein Fahrzeug passt. In `api.segment` sind sie
   mit `is_remnant` gekennzeichnet.
@@ -13,9 +19,13 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   und `tertiary` als 11 statt 17, 15 und 13 m. Die Parkstreifen liegen dort näher an der Straßenmitte.
 - **Betreiber:** `operator_type` in `api.segment` nennt bei Parkflächen und einzelnen Stellplätzen deren eigenen
   Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
-- **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest. Das Passwort
-  `MONITOR_PASSWORD` ergänzen `make monitor` und `make metrics` selbst in `.env`. Ohne `make`: Passwort eintragen,
-  `parkraum prepare` ausführen und den Dienst neu starten, sonst meldet er „Datenbank antwortet nicht“.
+- **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest.
+
+### Behoben
+- **Tiefgaragen:** Parkflächen unter der Erde (`level` negativ, `location=underground`) zählen nicht mehr als Parken am
+  Straßenrand.
+- **Haltestellen:** An U-Bahnhöfen blieb oft die falsche Straßenseite frei, weil der Bahnsteig unter der Straße als
+  Bussteig galt. Dafür ist ein neuer Import nötig.
 
 ## 0.1.0 – 2026-12-26
 

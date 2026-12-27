@@ -11,7 +11,10 @@ auch wenn gegenüber keine Haltestelle ist (bis zu 3.100 Stellplätze).
 - Gesperrt werden 15 m in beide Richtungen, gemessen vom Punkt am Bordstein. Das gilt auch in
   anschließenden Ways und für ausdrücklich erfasstes Parken.
 - Die Seite zeigt die Haltestelle selbst, wenn sie neben der Straße liegt. Liegt sie auf der Linie, zeigt
-  sie der nächste Bahnsteig. Fehlt er, wird nichts gesperrt und `stop_without_side` gemeldet.
+  sie der nächste Bahnsteig. Fehlt er, wird nichts gesperrt. `stop_without_side` meldet das, wo ein Parkstreifen in
+  der Nähe ist, denn sonst ändert die Seite nichts.
+- Bahnsteige von U-Bahn und Eisenbahn und andere unter der Straße zeigen keine Seite. Sie liegen oft genau unter
+  oder als Hochbahn über der Haltestelle und wären sonst der nächste.
 - Straßenbahnen zählen nur, wenn ihr Bahnsteig am Bordstein liegt, nicht in der Straßenmitte (#97).
 - Zeichen 224 ohne Haltestellen-Tag zählt wie eine Bushaltestelle (#92).
 - Zufahrten (`highway=service`) ziehen eine Haltestelle nur an, wenn sie darauf liegt oder keine andere
@@ -19,6 +22,7 @@ auch wenn gegenüber keine Haltestelle ist (bis zu 3.100 Stellplätze).
 - Parkbuchten (`street_side`) und Parkflächen bleiben unverändert, dort ist der Platz schon eingezeichnet.
 
 ## Folgen
-In Berlin (Dezember 2026) entfallen 4.619 von 1.195.134 Stellplätzen, 27 Haltestellen sind ohne Seite.
+In Berlin (Dezember 2026) entfallen 4.619 von 1.195.134 Stellplätzen. Nur 4 Haltestellen an Parkstreifen sind ohne
+Seite.
 Haltestellen, die nur zeitweise bedient werden, sperren ganztägig. Anschließende Ways zählen nur, wenn
 sie direkt auf den Way der Haltestelle folgen.

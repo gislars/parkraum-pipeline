@@ -46,15 +46,16 @@ class OsmFile:
         self._ways.append((way_id, [self.node(point) for point in points], tags))
         return way_id
 
-    def area(self, x: float, y: float, length: float, depth: float, **tags: str) -> int:
+    def area(self, x: float, y: float, length: float, depth: float, **tags: str | None) -> int:
         """Rechteckige Parkfläche, (x, y) ist die südwestliche Ecke."""
         corners = (x, y), (x + length, y), (x + length, y + depth), (x, y + depth)
         return self.polygon(*corners, **tags)
 
-    def polygon(self, *corners: tuple[float, float], **tags: str) -> int:
-        """Parkfläche mit beliebigem Umriss."""
+    def polygon(self, *corners: tuple[float, float], **tags: str | None) -> int:
+        """Parkfläche mit beliebigem Umriss, `None` lässt einen der üblichen Tags weg."""
         way_id = next(self._ids)
-        tags = {"amenity": "parking", "parking": "street_side", "orientation": "parallel", **tags}
+        usual = {"amenity": "parking", "parking": "street_side", "orientation": "parallel"}
+        tags = {key: value for key, value in (usual | tags).items() if value is not None}
         self._ways.append((way_id, [self.node(point) for point in (*corners, corners[0])], tags))
         return way_id
 

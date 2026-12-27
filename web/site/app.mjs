@@ -56,6 +56,8 @@ const LAYERS = {
   no_parking: { label: 'Kein Parken laut OSM', color: '#4a5058', ids: ['no_parking'] },
   kerb_line: { label: 'Straßenseiten ohne Angaben in OSM', color: '#d6247a', ids: ['kerb_line'] },
   cutout: { label: 'Freigehaltene Flächen', ids: ['cutout', 'cutout_border'], from: 15 },
+  // Wenige Punkte, die man aus der Ferne finden soll
+  tag_issue: { label: 'Hinweise zu OSM-Daten', ids: ['tag_issue'], from: 8 },
 }
 // Gründe aus api.cutout
 const REASONS = {
@@ -67,6 +69,30 @@ const REASONS = {
   obstacle: ['Hindernis', '#1b7f5c'],
   parking_area: ['separate Parkfläche', '#d6247a'],
 }
+// Hinweise aus api.tag_issue, eingefärbt nach Kategorie
+const CATEGORIES = {
+  missing: ['Vielleicht fehlen Stellplätze', '#c2410c'],
+  contradictory: ['Angaben passen nicht zusammen', '#d99a00'],
+  incomplete: ['Angabe fehlt oder ist unklar', '#0b5cad'],
+}
+// Je Code: Kategorie, Titel und was zu prüfen ist. Nur offene Fragen und keine fertigen Tags: Sonst trägt sie jemand ein,
+// damit der Hinweis verschwindet, obwohl die Ursache eine andere ist.
+const ISSUES = {
+  area_without_road: ['missing', 'Parkfläche ohne Straße', 'Die Fläche ist als Parken am Straßenrand erfasst, liegt aber an keiner Straße und zählt deshalb nicht mit. Stimmt ihre Lage? Fehlt eine Straße, oder ist es ein Parkplatz abseits davon?'],
+  separate_without_area: ['missing', 'Separate Parkfläche fehlt', 'Ist die Parkfläche auf dieser Seite noch nicht erfasst? Oder gibt es hier keine, etwa weil die Angabe für beide Seiten nur auf einer stimmt?'],
+  orientation_unusable: ['missing', 'Ausrichtung unklar', 'Ohne Ausrichtung lassen sich die Stellplätze nicht berechnen. Wird längs, schräg oder quer geparkt?'],
+  parking_on_lot: ['contradictory', 'Vielleicht doppelt erfasst', 'Der Weg liegt auf einem Parkplatz, dessen Stellplätze schon erfasst sind. Meinen die Parktags am Weg dieselben Plätze, oder gibt es dort weitere?'],
+  lane_too_narrow: ['contradictory', 'Breite passt nicht zum Parken', 'So käme kaum ein Auto durch, eine der Angaben stimmt also wohl nicht. Ist die Fahrbahn breiter als eingetragen? Oder wird anders geparkt, als es die Parktags beschreiben?'],
+  parking_beyond_width: ['contradictory', 'Breite passt nicht zum Parken', 'Ist die Fahrbahn breiter als eingetragen? Oder steht eine Reihe gar nicht auf der Fahrbahn, sondern in einer Parkbucht oder auf dem Gehweg?'],
+  area_beyond_width: ['contradictory', 'Parkfläche neben der Fahrbahn', 'Die Fläche soll auf der Fahrbahn liegen, laut Straßenbreite liegt sie daneben. Stimmt die Breite, oder ist es eine Parkbucht? Oder passen Straße und Parkfläche im Luftbild nicht zueinander?'],
+  street_name_mismatch: ['contradictory', 'Straßenname passt nicht', 'Name und Lage der Parkfläche widersprechen sich. Ist der Name verwechselt, veraltet oder anders geschrieben als an der Straße? Oder stimmt der Name an der Straße nicht, etwa auf einer Brücke? Oder gehört die Fläche wirklich zur genannten Straße?'],
+  side_and_both: ['contradictory', 'Widersprüchliche Parktags', 'Für diese Straßenseite gelten zwei verschiedene Angaben. Gerechnet wird mit der für die einzelne Seite.'],
+  capacity_unusable: ['incomplete', 'Kapazität unplausibel', 'Die eingetragene Anzahl ist nicht verwendbar, die Plätze sind geschätzt. Wie viele sind es?'],
+  stop_without_side: ['incomplete', 'Haltestelle ohne Straßenseite', 'Ohne Bahnsteig direkt daneben ist nicht erkennbar, auf welcher Seite die Haltestelle liegt. Dort bleibt deshalb nichts frei. Liegen Haltestelle und Bahnsteig an der richtigen Stelle? Oder fehlt hier ein Bahnsteig?'],
+  orientation_assumed: ['incomplete', 'Ausrichtung fehlt', 'Ohne Angabe wird mit Längsparken gerechnet. Wird hier längs, schräg oder quer geparkt?'],
+  car_sharing_without_space: ['incomplete', 'Carsharing ohne Stellplatz', 'In der Nähe der Station ist kein Carsharing-Platz erfasst. Gibt es hier einen?'],
+}
+const LEGENDS = { cutout: REASONS, tag_issue: CATEGORIES }
 const NOTHING = { type: 'FeatureCollection', features: [] }
 const MIN_ZOOM = 13
 const MIN_COUNT_ZOOM = 14
@@ -110,6 +136,13 @@ const reasonColor = [
   NONE,
 ]
 
+const issueColor = [
+  'match',
+  ['get', 'code'],
+  ...Object.entries(ISSUES).flatMap(([code, [category]]) => [code, CATEGORIES[category][1]]),
+  NONE,
+]
+
 const map = new maplibregl.Map({
   container: 'map',
   hash: 'map',
@@ -128,6 +161,7 @@ const map = new maplibregl.Map({
       parking_entrance: source('parking_entrance'),
       kerb_line: source('kerb_line'),
       cutout: source('cutout', 15),
+      tag_issue: source('tag_issue', LAYERS.tag_issue.from),
       statistics: source('statistics', 8),
       place: { type: 'geojson', data: NOTHING, attribution },
       street: { type: 'geojson', data: NOTHING, attribution },
@@ -203,6 +237,12 @@ const map = new maplibregl.Map({
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 6],
         'circle-stroke-color': '#fff',
         'circle-stroke-width': 1.5,
+      }),
+      layer('tag_issue', 'circle', 'tag_issue', {
+        'circle-color': issueColor,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 11, 5, 16, 8],
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 11, 1.5, 16, 2],
       }),
       {
         id: 'place',
@@ -561,6 +601,33 @@ async function countVisible() {
   showNumbers()
 }
 
+// Anzahl der Hinweise in der Legende, je Kategorie und zusammen
+const issueCounts = Object.fromEntries(Object.keys(CATEGORIES).map((category) => [category, element('b', { textContent: '–' })]))
+const issueTotal = element('b', { textContent: '–' })
+let allIssues
+/** Zählt die Hinweise im Ausschnitt. Geladen werden sie einmal alle, wenn die Ebene an ist. */
+async function countIssues() {
+  if (!LAYERS.tag_issue.on) return
+  const url = new URL(items('tag_issue'))
+  url.search = new URLSearchParams({ limit: LIMIT, properties: 'code' })
+  allIssues ??= getJson(url)
+  try {
+    const { features } = await allIssues
+    const inside = features.filter(isVisible).map(({ properties }) => ISSUES[properties.code]?.[0])
+    // An der Grenze der API fehlen Hinweise, dann stimmt keine Zahl.
+    const isComplete = features.length < LIMIT
+    for (const [category, node] of Object.entries(issueCounts)) {
+      node.textContent = isComplete ? number(inside.filter((value) => value === category).length) : '–'
+    }
+    issueTotal.textContent = isComplete
+      ? `${number(inside.length)} von ${number(features.length)}`
+      : `insgesamt über ${number(LIMIT)}`
+  } catch (error) {
+    allIssues = undefined
+    console.error(error)
+  }
+}
+
 function update() {
   loaded.then(() => {
     const { values } = THEMES[theme]
@@ -659,7 +726,10 @@ let timer
 map.on('moveend', () => {
   showRequest()
   clearTimeout(timer)
-  timer = setTimeout(countVisible, 300)
+  timer = setTimeout(() => {
+    countVisible()
+    countIssues()
+  }, 300)
 })
 
 // ---- Ebenen
@@ -672,18 +742,22 @@ $('layers').append(
     box.addEventListener('change', async () => {
       LAYERS[key].on = box.checked
       writeAddress()
+      if (key === 'tag_issue') countIssues()
       await loaded
       for (const id of ids) map.setLayoutProperty(id, 'visibility', box.checked ? 'visible' : 'none')
       if (box.checked && from && map.getZoom() < from) map.easeTo({ zoom: from + 0.5 })
     })
-    // Parkstreifen und freigehaltene Flächen haben mehrere Farben.
+    // Parkstreifen und Ebenen mit Legende haben mehrere Farben.
     const row = element('label', {}, box, ...(key === 'segment' || !color ? [] : [swatch(color)]), label)
     row.append(element('small', { textContent: `ab ZL ${from ?? MIN_ZOOM}`, title: 'Zoomstufe, ab der die Ebene erscheint' }))
-    if (key !== 'cutout') return element('li', {}, row)
+    if (!LEGENDS[key]) return element('li', {}, row)
     const legend = element(
       'ul',
       { className: 'legend' },
-      ...Object.values(REASONS).map(([name, shade]) => element('li', {}, swatch(shade), name)),
+      ...Object.entries(LEGENDS[key]).map(([value, [name, shade]]) =>
+        element('li', {}, swatch(shade), name, ...(key === 'tag_issue' ? [issueCounts[value]] : [])),
+      ),
+      ...(key === 'tag_issue' ? [element('li', {}, 'im Kartenausschnitt', issueTotal)] : []),
     )
     return element('li', {}, row, legend)
   }),
@@ -989,6 +1063,29 @@ async function lotOf({ properties: { kind }, geometry: { coordinates: [x, y] } }
     .sort((a, b) => a.id - b.id)[0]
 }
 
+const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
+/** Verweise zum Objekt in OpenStreetMap, `object` wie way/123 */
+const links = (object, json) =>
+  element(
+    'p',
+    { className: 'links' },
+    link('OpenStreetMap', `https://www.openstreetmap.org/${object}`),
+    link('Bearbeiten', `https://www.openstreetmap.org/edit?${object.replace('/', '=')}`),
+    link('JSON', json),
+  )
+
+/** Ein Hinweis aus api.tag_issue. Er kann falsch sein, deshalb die Bitte um Prüfung. */
+function issue({ osm_type: type, osm_id: id, side, code, detail }) {
+  const [, title, advice] = ISSUES[code] ?? [, 'Hinweis']
+  return details(
+    title,
+    [['Befund', detail], ...pick({ side }, ...(side ? ['side'] : []))],
+    ...(advice ? [element('p', { textContent: advice })] : []),
+    element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort oder im Luftbild zu erkennen ist.' }),
+    links(`${TYPES[type]}/${id}`, `${items('tag_issue')}?osm_type=${type}&osm_id=${id}`),
+  )
+}
+
 map.on('click', (event) => {
   if (pen.click(event)) return
   const reach = 4
@@ -1021,21 +1118,27 @@ map.on('click', (event) => {
     new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content).addTo(map)
     return
   }
+  if (feature.source === 'tag_issue') {
+    // Zu einem Objekt kann es mehrere Hinweise an derselben Stelle geben, am Rand einer Kachel doppelt.
+    const found = map.queryRenderedFeatures(box, { layers: LAYERS.tag_issue.ids }).map(({ properties }) => properties)
+    const unique = [...new Map(found.map((p) => [[p.osm_type, p.osm_id, p.side, p.code].join('|'), p])).values()]
+    // Aus der Ferne liegen viele Punkte übereinander.
+    if (unique.length > 3 && map.getZoom() < MIN_ZOOM) {
+      map.easeTo({ center: event.lngLat, zoom: map.getZoom() + 2 })
+      return
+    }
+    const content = element('div', { className: 'issues' }, ...unique.map(issue))
+    new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content).addTo(map)
+    return
+  }
   const p = feature.properties
   const object = feature.source === 'parking_entrance'
     ? `node/${p.id}`
     : p.osm_id ? `${TYPES[p.osm_type]}/${p.osm_id}` : `way/${p.way_id}`
-  const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
   // Namen stammen aus OpenStreetMap, deshalb nur als Text einsetzen.
   const content = (lot) => details(
     ...DETAILS[feature.source](p, lot),
-    element(
-      'p',
-      { className: 'links' },
-      link('OpenStreetMap', `https://www.openstreetmap.org/${object}`),
-      link('Bearbeiten', `https://www.openstreetmap.org/edit?${object.replace('/', '=')}`),
-      link('JSON', `${items(feature.source)}?id=${p.id}`),
-    ),
+    links(object, `${items(feature.source)}?id=${p.id}`),
   )
   const popup = new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(event.lngLat).setDOMContent(content()).addTo(map)
   if (feature.source === 'parking_entrance') {
@@ -1051,6 +1154,7 @@ for (const { ids } of [...Object.values(LAYERS), { ids: ['districts'] }]) {
 
 update()
 countVisible()
+countIssues()
 loadPlaces().catch(console.error)
 loadRegionNames().catch(console.error)
 const failed = (error) => {

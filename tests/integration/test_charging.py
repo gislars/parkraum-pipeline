@@ -8,7 +8,8 @@ CHARGING = (
     " where 'charging' = any(restrictions) order by node_id"
 )
 TOTAL = "select sum(capacity) from api.segment"
-ISSUES = "select osm_id from api.tag_issue where code = 'charging_without_space' order by osm_id"
+# Die Plätze sind abgeleitet, an den Daten ist nichts zu verbessern: Säulen sind nie ein Hinweis.
+ISSUES = "select code, osm_id from api.tag_issue where osm_type = 'N'"
 
 
 def near(value):
@@ -36,7 +37,7 @@ def test_station_reserves_spaces_of_the_strip(osm, run):
         "select management, parking_rule, restrictions, side, orientation, zone"
         " from api.segment where node_id is not null"
     ) == [("mixed", "reserved", ["charging"], "left", "perpendicular", "43")]
-    assert query(ISSUES) == [(node,)]
+    assert query(ISSUES) == []
     # Die Säule ist keine eigens erfasste Parkfläche.
     assert query("select count(*) from api.parking_area") == [(0,)]
 
@@ -124,14 +125,15 @@ def test_station_in_a_mapped_bay_changes_nothing(osm, run):
 
 def test_neighbouring_stations_share_the_strip(osm, run):
     osm.way((0, 0), (100, 0), **STREET)
-    first, second = station(osm, 48, capacity="2"), station(osm, 51, capacity="2")
+    first = station(osm, 48, capacity="2")
+    station(osm, 51, capacity="2")
     far = station(osm, 80, capacity="1")
     query = run()
     assert query(CHARGING) == [
         (first, near(20.8), 4, "estimated"),
         (far, near(5.2), 1, "estimated"),
     ]
-    assert query(ISSUES) == [(first,), (second,), (far,)]
+    assert query(ISSUES) == []
     assert query("select sum(length_m) from api.segment") == [(near(100),)]
 
 

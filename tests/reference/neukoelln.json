@@ -32,10 +32,8 @@
     "turning": [14]
   },
   "Auffällige Tags je Code": {
-    "area_without_road": [3],
-    "charging_without_space": [4],
-    "lane_too_narrow": [2],
-    "orientation_assumed": [5]
+    "orientation_assumed": [2],
+    "street_name_mismatch": [2]
   },
   "Stellplätze je Bewirtschaftung": {
     "free": [21999],

@@ -163,6 +163,15 @@ def test_area_without_road_is_reported(osm, run):
     ]
 
 
+def test_area_at_service_road_is_not_reported(osm, run):
+    """Wie im Gewerbegebiet an der Sonnenallee in Berlin: richtig erfasst, zählt aber nicht mit."""
+    osm.way((0, 0), (100, 0), highway="service")
+    osm.area(20, 3, 30, 5, access="customers", orientation="perpendicular")
+    query = run()
+    assert query(SEGMENTS) == []
+    assert query("select code from api.tag_issue") == []
+
+
 def test_area_beyond_the_tagged_width_is_reported(osm, run):
     """Bernhard-Weiß-Straße in Berlin: parking=lane, laut width aber neben der Fahrbahn."""
     lane = {"parking": "lane"}
@@ -191,9 +200,88 @@ def test_area_beyond_the_tagged_width_is_reported(osm, run):
     ]
 
 
+def test_width_says_nothing_beside_the_normal_carriageway(osm, run):
+    """Nur die erste Fläche liegt längs neben der Straße, zu der `width` gehört."""
+    lane = {"parking": "lane"}
+    for y in (0, 200, 400, 600, 800):
+        osm.way((0, y), (100, y), width="6", parking__both="separate")
+    reported = osm.area(20, 5, 30, 2, **lane)
+    # Wendeplatz am Ende
+    osm.node((100, 200), highway="turning_circle")
+    osm.area(80, 205, 15, 2, **lane)
+    # Schräg über der Ecke einer Kreuzung
+    osm.way((0, 400), (0, 500), width="6")
+    osm.polygon((4, 408), (8, 404), (9.4, 405.4), (5.4, 409.4), **lane)
+    # Näher an einer Zufahrt daneben, die andere Zufahrt quert nur
+    osm.way((0, 609), (100, 609), highway="service")
+    osm.area(20, 605, 30, 2, **lane)
+    osm.way((35, 800), (35, 850), highway="service")
+    crossed = osm.area(20, 805, 30, 2, **lane)
+    query = "select osm_id from api.tag_issue where code = 'area_beyond_width' order by osm_id"
+    assert run()(query) == [(reported,), (crossed,)]
+
+
+@pytest.mark.parametrize(("side", "is_reported"), [("separate", False), ("no", True), (None, True)])
+def test_area_at_unrated_way_is_not_reported(osm, run, side, is_reported):
+    """Ein Feldweg wird nicht ausgewertet, seine Parkfläche ist trotzdem richtig erfasst."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.way((0, 60), (100, 60), highway="track", **({"parking__left": side} if side else {}))
+    osm.area(20, 63, 30, 2)
+    query = run()
+    assert query(SEGMENTS) == []
+    codes = query("select code from api.tag_issue where osm_id is not null and side is null")
+    assert codes == ([("area_without_road",)] if is_reported else [])
+
+
+@pytest.mark.parametrize(
+    ("case", "is_assigned"),
+    [
+        (("separate", 12, None), True),  # Brauereihof
+        (("separate", 21, None), False),
+        (("no", 12, None), False),
+        (("separate", 12, "track"), False),
+    ],
+)
+def test_farther_kerb_needs_separate(osm, run, case, is_assigned):
+    status, distance, other = case
+    osm.way((0, 0), (100, 0), width="10", parking__left=status)
+    osm.area(20, 5 + distance, 30, 2)
+    if other:
+        osm.way((0, 12 + distance), (100, 12 + distance), highway=other, parking__right="separate")
+    query = run()
+    spaces = query("select capacity from api.segment")
+    assert spaces == ([(5,)] if is_assigned else [])
+    codes = {code for (code,) in query("select code from api.tag_issue")}
+    if is_assigned:
+        assert codes == set()
+    else:
+        assert ("area_without_road" in codes) == (other is None)
+
+
+def test_farther_kerb_is_not_used_at_a_driveway(osm, run):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.way((0, 22), (100, 22), highway="service")
+    osm.area(20, 17, 30, 2)
+    assert run()(SEGMENTS) == []
+
+
+@pytest.mark.parametrize("tags", [{"level": "-1"}, {"location": "underground"}])
+def test_underground_area_is_not_at_the_street(osm, run, tags):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(20, 5, 30, 2, orientation=None, **tags)
+    query = run()
+    assert query(SEGMENTS) == []
+    assert query("select code from api.tag_issue") == [("separate_without_area",)]
+
+
+def test_area_in_an_underpass_counts(osm, run):
+    osm.way((0, 0), (100, 0), layer="-1", **SEPARATE)
+    osm.area(20, 5, 30, 2, layer="-1")
+    assert run()(SEGMENTS) == [("left", near(30), 5, "estimated")]
+
+
 SEPARATE_ISSUES = (
-    "select osm_id, side, detail like '%Parkplatz%' from api.tag_issue"
-    " where code = 'separate_without_area' order by osm_id"
+    "select osm_id, side from api.tag_issue where code = 'separate_without_area' order by osm_id"
 )
 
 
@@ -201,7 +289,13 @@ def test_separate_side_without_area_is_reported(osm, run):
     """Die Fläche gegenüber liegt im Umkreis, gehört aber zur anderen Seite."""
     street = osm.way((0, 0), (100, 0), width="8", parking__both="separate")
     osm.area(20, 4, 30, 2)
-    assert run()(SEPARATE_ISSUES) == [(street, "right", False)]
+    empty = osm.way((0, 200), (100, 200), width="8", parking__right="separate")
+    query = run()
+    assert query(SEPARATE_ISSUES) == [(street, "right"), (empty, "right")]
+    assert query("select detail from api.tag_issue order by osm_id") == [
+        ("parking=separate steht für beide Seiten, eine Parkfläche ist aber nur links erfasst",),
+        ("für die rechte Seite steht parking=separate, dort ist aber keine Parkfläche erfasst",),
+    ]
 
 
 @pytest.mark.parametrize("tags", [{"access": "private"}, {"taxi": "designated"}])
@@ -211,12 +305,113 @@ def test_uncounted_area_explains_separate_side(osm, run, tags):
     assert run()(SEPARATE_ISSUES) == []
 
 
+def test_area_at_the_next_way_is_not_on_the_facing_side(osm, run):
+    """Fanningerstraße: Die Fläche liegt im Umkreis, aber neben dem Way davor."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(60, 5, 38, 2)
+    street = osm.way((100, 0), (150, 0), width="10", parking__both="separate")
+    query = run()
+    assert query(SEPARATE_ISSUES) == [(street, "right")]
+    assert query("select detail from api.tag_issue") == [
+        ("für die rechte Seite steht parking=separate, dort ist aber keine Parkfläche erfasst",)
+    ]
+
+
+@pytest.mark.parametrize(("length", "is_reported"), [(15, False), (25, True)])
+def test_short_side_needs_no_area(osm, run, length, is_reported):
+    """Auf dem kurzen Stück an einer Kreuzung ist kein Platz zum Parken."""
+    street = osm.way((0, 0), (length, 0), **SEPARATE)
+    osm.way((0, -50), (0, 50), width="8")
+    assert run()(SEPARATE_ISSUES) == ([(street, "left")] if is_reported else [])
+
+
+A_STREET = {"name": "A-Straße", "width": "10"}
+B_STREET = {"name": "B-Straße", "width": "10"}
+NAME_ISSUES = "select osm_id, detail from api.tag_issue where code = 'street_name_mismatch'"
+
+
+@pytest.mark.parametrize(
+    ("sides", "name", "expected"),
+    [
+        (("no", "separate"), "B-Straße", "B-Straße"),  # Brauereihof, Kissingenplatz
+        (("no", "separate"), None, "B-Straße"),
+        (("no", "separate"), "A-Straße", "A-Straße"),
+        (("separate", "separate"), "B-Straße", "B-Straße"),
+        (("separate", "separate"), None, "A-Straße"),
+    ],
+)
+def test_name_and_tags_decide_between_close_streets(osm, run, sides, name, expected):
+    """Der Bordstein von A ist 3,2 m entfernt, der von B 3,8 m."""
+    osm.way((0, 0), (100, 0), parking__left=sides[0], **A_STREET)
+    osm.way((0, 17), (100, 17), parking__right=sides[1], **B_STREET)
+    osm.area(20, 7.2, 30, 2, **{"street:name": name})
+    query = run()
+    assert query("select name, capacity from api.segment") == [(expected, 5)]
+    assert query(NAME_ISSUES) == []
+
+
+@pytest.mark.parametrize(
+    ("side_a", "side_b", "expected"),
+    [
+        ("no", "separate", "B-Straße"),  # Maximiliankorso
+        ("separate", "separate", "A-Straße"),  # Johannes-Tobei-Straße
+        ("separate", "no", "A-Straße"),
+    ],
+)
+def test_farther_street_needs_name_and_tags(osm, run, side_a, side_b, expected):
+    """Der Streifen bleibt am nächsten Bordstein, nur die Straße wechselt."""
+    osm.way((0, 0), (100, 0), parking__left=side_a, **A_STREET)
+    osm.way((0, 25), (100, 25), parking__right=side_b, **B_STREET)
+    area = osm.area(20, 5, 30, 2, **{"street:name": "B-Straße"})
+    query = run()
+    assert query("select name, capacity from api.segment") == [(expected, 5)]
+    assert query(
+        "select round(st_distance(s.geom::geography, k.geom::geography)) from api.segment as s"
+        " cross join api.kerb_line as k where k.name = 'A-Straße' and k.side = 'left'"
+    ) == [(0,)]
+    text = "laut street:name gehört die Fläche zu „B-Straße“, daneben liegt aber „A-Straße“"
+    assert query(NAME_ISSUES) == ([(area, text)] if expected == "A-Straße" else [])
+
+
+def test_other_street_does_not_cost_spaces(osm, run):
+    """Die andere Straße endet vor der Fläche, neben ihr hat sie keinen Bordstein."""
+    osm.way((0, 0), (100, 0), parking__left="no", **A_STREET)
+    osm.way((35, 100), (35, 11), parking__both="separate", **B_STREET)
+    osm.area(20, 6, 30, 5, orientation="perpendicular", **{"street:name": "B-Straße"})
+    assert run()("select name, sum(capacity) from api.segment group by name") == [("B-Straße", 12)]
+
+
+@pytest.mark.parametrize(
+    ("road", "is_reported"),
+    [("A-Straße", True), ("Seidelstraße", False), (None, False)],  # ohne Namen: Venusstraße
+)
+def test_wrong_street_name_is_reported(osm, run, road, is_reported):
+    osm.way((0, 0), (100, 0), **SEPARATE, **({"name": road} if road else {}))
+    area = osm.area(20, 5, 30, 2, **{"street:name": "Seidelstraße"})
+    text = "laut street:name gehört die Fläche zu „Seidelstraße“, daneben liegt aber „A-Straße“"
+    assert run()(NAME_ISSUES) == ([(area, text)] if is_reported else [])
+
+
+def test_only_counted_areas_are_reported(osm, run):
+    """Zählt eine Fläche nicht mit, hilft auch eine erfasste Ausrichtung nicht."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.way((0, 100), (100, 100), highway="service")
+    counted = osm.area(5, 5, 20, 2, orientation=None, access="permissive")
+    osm.area(35, 5, 20, 2, orientation=None, access="private")
+    osm.area(65, 5, 20, 2, orientation="unknown", access="private")
+    osm.area(5, 103, 20, 2, orientation=None)
+    osm.area(0, 300, 20, 2, access="private")
+    assert run()("select osm_id, code from api.tag_issue") == [(counted, "orientation_assumed")]
+
+
 @pytest.mark.parametrize("highway", ["residential", "service"])
 def test_separate_side_at_parking_lot(osm, run, highway):
-    """An der Straße ist die Fläche vielleicht falsch erfasst, an einer Zufahrt ist sie gemeint."""
-    street = osm.way((0, 0), (100, 0), **{**SEPARATE, "highway": highway})
+    """Der Parkplatz ist gemeint, an einer Straße aber nur auf seiner Seite."""
+    osm.way((0, 0), (100, 0), **{**SEPARATE, "highway": highway})
+    both = osm.way((0, 200), (100, 200), width="6", highway=highway, parking__both="separate")
     osm.area(20, 6, 30, 20, parking="surface")
-    expected = [(street, "left", True)] if highway == "residential" else []
+    osm.area(20, 204, 30, 20, parking="surface")
+    expected = [(both, "right")] if highway == "residential" else []
     assert run()(SEPARATE_ISSUES) == expected
 
 
@@ -226,7 +421,7 @@ def test_separate_side_continues_to_area(osm, run, length, is_reported):
     osm.way((0, 0), (100, 0), **SEPARATE)
     rest = osm.way((100, 0), (100 + length, 0), **SEPARATE)
     osm.area(10 if is_reported else 40, 5, 30, 2)
-    assert run()(SEPARATE_ISSUES) == ([(rest, "left", False)] if is_reported else [])
+    assert run()(SEPARATE_ISSUES) == ([(rest, "left")] if is_reported else [])
 
 
 @pytest.mark.parametrize("y", [-7, 105])

@@ -155,6 +155,32 @@ inner join osm.parking_area as a
 create index on input_area using gist (geom);
 analyze input_area;
 
+-- Wendeplätze und nicht ausgewertete Wege neben Parkflächen, nur für die Hinweise.
+create table input_area_turning as
+select distinct a.area_key
+from input_area as a
+cross join param as p
+inner join osm.turning_place as t
+    on
+        st_dwithin(
+            t.geom,
+            a.geom,
+            meta.web_meters(
+                case t.kind
+                    when 'turning_loop' then p.turning_loop_radius_m
+                    else p.turning_circle_radius_m
+                end,
+                a.geom
+            )
+        );
+
+create table input_area_unrated as
+select distinct a.area_key
+from input_area as a
+cross join param as p
+inner join osm.unrated_way as w
+    on st_dwithin(w.geom, a.geom, meta.web_meters(p.area_reach_m, a.geom));
+
 -- Suchgebiet je Kachel: alles, was höchstens `context_m` entfernt sein kann. Erst darin suchen und
 -- dann genau prüfen, denn von jeder Straße aus gesucht fände sich jedes Objekt dutzendfach.
 -- Der Abstand gilt am Ort der Straße. Den Index nutzt nur ein Umkreis am Ort des Objekts, deshalb
@@ -582,8 +608,20 @@ select
     p.geom,
     p.platform_geom,
     r.way_id,
-    st_distance(r.geom, p.geom) <= meta.web_meters(1, p.geom) as is_on_road
+    st_distance(r.geom, p.geom) <= meta.web_meters(1, p.geom) as is_on_road,
+    -- Nur für den Hinweis, wenn die Seite nicht erkennbar ist.
+    hint.platform_m
 from placed as p
+cross join param as pa
+left join
+    lateral (
+        select st_distance(pf.geom, p.geom) / meta.web_meters(1, p.geom) as platform_m
+        from osm.platform as pf
+        where st_dwithin(pf.geom, p.geom, meta.web_meters(pa.stop_hint_reach_m, p.geom))
+        order by st_distance(pf.geom, p.geom)
+        limit 1
+    ) as hint
+    on true
 cross join
     lateral (
         select

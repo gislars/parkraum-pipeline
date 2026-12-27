@@ -25,7 +25,8 @@ SNAPSHOT = [
     "select id, kind, capacity, capacity_source, access_type, round(area_m2::numeric, 1),"
     " st_astext(st_snaptogrid(geom, 1e-6)) from core.parking_lot order by id",
     "select id, kind, access_type from core.parking_entrance order by id",
-    "select osm_type, osm_id, side, code from core.tag_issue order by 1, 2, 3, 4",
+    "select osm_type, osm_id, side, code, st_astext(st_snaptogrid(geom, 1e-6))"
+    " from core.tag_issue order by 1, 2, 3, 4",
 ]
 
 

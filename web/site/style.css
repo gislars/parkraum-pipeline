@@ -48,6 +48,7 @@ button { padding: 0; font: inherit; color: var(--link); background: none; border
 #layers label { display: flex; gap: .5rem; align-items: center; cursor: pointer; }
 .legend { padding-left: 1.7rem; font-size: .9rem; }
 .legend li { display: flex; gap: .5rem; align-items: center; padding: .05rem 0; }
+.legend b { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
 #layers label:not(:has(:checked)) + .legend { display: none; }
 .swatch { flex: none; width: 1.3rem; height: .8rem; border-radius: 2px; }
 #layers small { margin-left: auto; white-space: nowrap; color: var(--muted); }
@@ -60,6 +61,8 @@ footer { margin-top: 1.6rem; font-size: .85rem; color: var(--muted); }
 .maplibregl-popup-content th, .maplibregl-popup-content td { padding: .2rem 0; }
 .maplibregl-popup-content th { padding-right: 1rem; font-weight: 400; color: var(--muted); }
 .maplibregl-popup-content .links { margin-top: .6rem; }
+.issues p { margin: .4rem 0 0; }
+.issues > div + div { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid #ddd; }
 .background select { width: auto; border: 0; font: 14px/1.4 system-ui, sans-serif; }
 .background label { display: flex; gap: .5rem; align-items: center; padding: .1rem .6rem .3rem; font: 13px/1.4 system-ui, sans-serif; }
 .background [type="range"] { flex: 1; min-width: 0; width: 6rem; }

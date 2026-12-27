@@ -202,9 +202,11 @@ create table core.tag_issue (
     osm_id bigint not null,
     side text,
     code text not null,
-    detail text not null
+    detail text not null,
+    geom geometry (point, 4326) not null
 );
 create index on core.tag_issue (cell_x, cell_y);
+create index on core.tag_issue using gist (geom);
 
 -- Kennzahlen je Gebiet, neu berechnet bei jedem Export (sql/statistics.sql).
 create table core.statistics (
@@ -480,7 +482,8 @@ select
     osm_id,
     side,
     code,
-    detail
+    detail,
+    geom
 from core.tag_issue;
 
 create view api.statistics as

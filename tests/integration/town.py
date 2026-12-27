@@ -8,6 +8,7 @@ LAYERS = (
     "api.parking_lot",
     "api.parking_entrance",
     "api.cutout",
+    "api.tag_issue",
     "processing.parking_segments",
     "processing.parking_segments_label",
     "processing.parking_spaces",
@@ -36,7 +37,13 @@ def build_town(osm, rng):
         for x in (100, 700, 1100):
             areas.append(
                 osm.area(
-                    x, row * 300 + 5, 90, 2, capacity="9", parking=("lane", "street_side")[row % 2]
+                    x,
+                    row * 300 + 5,
+                    90,
+                    2,
+                    capacity="9",
+                    parking=("lane", "street_side")[row % 2],
+                    **{"street:name": ("A-Straße", "B-Straße", "C-Straße")[row % 3]},
                 )
             )
         osm.way((450, row * 300), (450, row * 300 + 40), highway="service")

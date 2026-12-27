@@ -92,6 +92,23 @@ returns double precision
 language sql immutable parallel safe
 return meters * cosh(greatest(abs(st_ymin(geom)), abs(st_ymax(geom))) / 6378137);
 
+-- Richtung einer Linie an der Stelle, die dem Punkt am nächsten liegt.
+create or replace function meta.azimuth_beside(line geometry, near geometry)
+returns double precision
+language sql immutable parallel safe
+return (
+    select
+        st_azimuth(
+            st_lineinterpolatepoint(line, greatest(f.at - f.step, 0)),
+            st_lineinterpolatepoint(line, least(f.at + f.step, 1))
+        )
+    from (
+        select
+            st_linelocatepoint(line, near) as at,
+            0.5 / nullif(st_length(line), 0) as step
+    ) as f
+);
+
 -- Eine Nummer je OSM-Objekt, denn Nodes, Ways und Relationen zählen jeweils für sich.
 create or replace function meta.object_key(osm_type text, osm_id bigint) returns bigint
 language sql immutable parallel safe

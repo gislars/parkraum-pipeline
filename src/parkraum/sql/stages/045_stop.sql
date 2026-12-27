@@ -53,7 +53,8 @@ select
     s.kind,
     s.turn,
     k.id as kerb_line_id,
-    st_closestpoint(k.geom, s.geom) as geom
+    -- ohne Seite der Punkt der Haltestelle selbst
+    coalesce(st_closestpoint(k.geom, s.geom), s.geom) as geom
 from sided as s
 cross join param as p
 left join kerb_line as k

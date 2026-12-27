@@ -86,6 +86,7 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 12. `060_segment`: verbleibende Parkstreifen mit Kapazität
 13. `070_space`: ein Punkt je Stellplatz
 14. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+15. `090_tag_issue`: Hinweise auf auffällige Tags mit ihrer Lage
 
 ## Statistik
 
