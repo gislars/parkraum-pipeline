@@ -1,6 +1,7 @@
 """Separat erfasste Parkflächen. Die Straße ist 10 m breit, der Bordstein liegt bei y = ±5."""
 
 from itertools import pairwise
+from math import cos, radians, sin
 
 import pytest
 
@@ -208,6 +209,32 @@ def test_area_on_a_parking_lot_is_counted_there(osm, run):
     query = run()
     assert query(SEGMENTS) == []
     assert query("select count(*) from api.tag_issue") == [(0,)]
+
+
+def test_strip_on_the_edge_of_a_driveway(osm, run):
+    """Wie in Lübeck (Way 131388670): Die Fläche umschließt einen Ring aus zwei Zufahrten.
+
+    Frei bleibt nur die Einmündung, egal wie der Ring gedreht ist.
+    """
+    service = {"highway": "service"}
+    for number in range(12):
+        x, y, angle = 100 * (number % 4), 100 * (number // 4), radians(15 * number + 3)
+
+        def turned(*points, x=x, y=y, angle=angle):
+            return [
+                (x + e * cos(angle) - n * sin(angle), y + e * sin(angle) + n * cos(angle))
+                for e, n in points
+            ]
+
+        start, end = turned((-7.44, -6.59), (-7.43, 12.36))
+        osm.way(start, *turned((8.4, -12.03), (14.03, 5.17)), end, **service)
+        osm.way(end, *turned((-12.52, -5.03)), start, **service)
+        osm.way(*turned((-40.43, -8.07), (-9.96, -17.19), (-9.04, -14.54)), start, **service)
+        osm.way(end, *turned((-15.35, 15.02), (-31.71, 20.49)), **service)
+        corners = (-21.75, -4.32), (-7.36, -14.85), (9.06, -20.48), (22.37, 4.95), (-14.44, 17.02)
+        osm.polygon(*turned(*corners))
+    lengths = run()("select sum(length_m) from api.segment group by area_id")
+    assert lengths == [(pytest.approx(64.5, abs=1),)] * 12
 
 
 def test_driveway_with_an_area_leaves_the_street_alone(osm, run):

@@ -119,13 +119,29 @@ where
     and st_distance(sc.away, sc.kerb_geom) - st_distance(sc.away, facing.geom)
     > (sc.kerb_m + abs(facing.offset_m)) / 2;
 
+-- Umschließt eine Parkfläche mehrere Zufahrten, liegt ihr Streifen auch am Bordstein der anderen.
+-- Dann bleibt nur deren Einmündung frei, nicht der ganze Weg neben dem Streifen.
 insert into cutout (strip_id, reason, geom)
 select
-    strip_id,
-    case when is_service then 'driveway' else 'junction' end,
-    geom
-from strip_crossing
-where st_intersects(strip_geom, geom);
+    sc.strip_id,
+    case when sc.is_service then 'driveway' else 'junction' end,
+    case
+        when
+            sc.area_key is not null and exists (
+                select 1 from strip_kerb as sk
+                inner join kerb_line as k on sk.kerb_line_id = k.id
+                where sk.strip_id = sc.strip_id and k.way_id = sc.other_id
+            )
+            then st_buffer(
+                st_intersection(sc.strip_geom, sc.other_geom),
+                greatest(r.kerb_left_m, r.kerb_right_m, p.min_driveway_radius_m)
+            )
+        else sc.geom
+    end
+from strip_crossing as sc
+cross join param as p
+inner join road as r on sc.other_id = r.way_id
+where st_intersects(sc.strip_geom, sc.geom);
 
 -- Feldwege, Feuerwehrzufahrten und Gehwege für Kfz bleiben frei wie eine Zufahrt, auch wenn der Way
 -- der Straße kurz davor oder dahinter endet.
