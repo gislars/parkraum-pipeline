@@ -284,7 +284,15 @@ Bordstein etwas daneben, und an Einmündungen ändert sich die freigehaltene Lä
 
 Fehler lassen sich am besten direkt in [OpenStreetMap](https://www.openstreetmap.org) beheben, sie verschwinden dann mit der
 nächsten Aktualisierung. Auffällige Einträge sammelt `api.tag_issue`,
-die Karte zeigt sie in der Ebene „Hinweise zu OSM-Daten“.
+die Karte zeigt sie in der Ebene „Hinweise zu OSM-Daten“. Zum Abarbeiten gibt es dort zwei Wege, jeweils für das
+gewählte Gebiet, die eigene Fläche oder den Ausschnitt und auf Wunsch nur für eine Art:
+
+- **In JOSM laden** öffnet die betroffenen Objekte in einer eigenen Ebene, ohne ihre Umgebung. Dafür muss JOSM laufen
+  und die Fernsteuerung in seinen Einstellungen aktiviert sein.
+- **Als GPX laden** liefert je Hinweis einen Wegpunkt mit Befund und Prüffrage, für JOSM und für Karten-Apps unterwegs.
+
+Einen einzelnen Hinweis öffnen die Links an seinem Punkt in iD oder mit Umgebung in JOSM. Hinweise können falsch sein:
+nur ändern, was vor Ort oder im Luftbild zu erkennen ist.
 
 ## Begriffe
 

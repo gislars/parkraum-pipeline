@@ -4,6 +4,7 @@ import {
 } from './common.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
+import { MAX_OBJECTS, TYPES, gpx, josmObjects, josmPlace, objectsOf, sendToJosm } from './josm.mjs'
 
 // `other` sammelt alle Werte, die hier nicht einzeln stehen, auch fehlende.
 const THEMES = {
@@ -428,15 +429,17 @@ $('copy').addEventListener('click', () =>
     return 'Markiert, bitte selbst kopieren'
   }),
 )
+function download(text, type, name) {
+  const link = element('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+}
 // Die API nennt keine Quelle, deshalb kommt sie hier in die Datei.
 $('save').addEventListener('click', async (event) => {
   event.preventDefault()
   try {
     const { type, ...rest } = await getJson(requestUrl())
-    const file = new Blob([JSON.stringify({ type, ...origin, ...rest })], { type: 'application/geo+json' })
-    const link = element('a', { href: URL.createObjectURL(file), download: 'parkraum.geojson' })
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    download(JSON.stringify({ type, ...origin, ...rest }), 'application/geo+json', 'parkraum.geojson')
   } catch (error) {
     console.error(error)
     $('note').textContent = 'Die API antwortet gerade nicht.'
@@ -611,19 +614,21 @@ const issueCounts = Object.fromEntries(Object.keys(CATEGORIES).map((category) =>
 const issueTotal = element('b', { textContent: '–' })
 const issueWhere = element('span')
 let allIssues
+let countedIssues = [] // was gerade gezählt ist, zum Mitnehmen
 /** Zählt die Hinweise in der Auswahl, ohne Auswahl im Ausschnitt. Geladen werden sie einmal alle, wenn die Ebene an ist. */
 async function countIssues() {
   issueWhere.textContent = countedWhere()
   if (!LAYERS.tag_issue.on) return
   const url = new URL(items('tag_issue'))
-  url.search = new URLSearchParams({ limit: LIMIT, properties: 'code' })
+  url.search = new URLSearchParams({ limit: LIMIT })
   allIssues ??= getJson(url)
   try {
     const { features } = await allIssues
     // Erst nach dem Laden lesen, die Auswahl kann inzwischen eine andere sein.
     const chosen = place ? placeGeometry : area && { type: 'Polygon', coordinates: [area] }
     const isInside = chosen ? within(chosen) : isVisible
-    const inside = features.filter(isInside).map(({ properties }) => ISSUES[properties.code]?.[0])
+    const found = features.filter(isInside)
+    const inside = found.map(({ properties }) => ISSUES[properties.code]?.[0])
     // An der Grenze der API fehlen Hinweise, dann stimmt keine Zahl.
     const isComplete = features.length < LIMIT
     for (const [category, node] of Object.entries(issueCounts)) {
@@ -632,11 +637,65 @@ async function countIssues() {
     issueTotal.textContent = isComplete
       ? `${number(inside.length)} von ${number(features.length)}`
       : `insgesamt über ${number(LIMIT)}`
+    countedIssues = isComplete ? found : []
+    showTakeaway()
   } catch (error) {
     allIssues = undefined
+    countedIssues = []
+    showTakeaway()
     console.error(error)
   }
 }
+
+// ---- Hinweise mitnehmen: nach JOSM oder als GPX
+
+const issueKind = element('select')
+const issueJosm = element('button', { type: 'button', textContent: 'In JOSM laden' })
+const issueGpx = element('button', { type: 'button', textContent: 'Als GPX laden' })
+const issueNote = element('p', { className: 'muted', role: 'status' })
+const takeaway = element(
+  'div',
+  { className: 'takeaway' },
+  element('label', { className: 'field' }, 'Abarbeiten', issueKind),
+  element('p', { className: 'links' }, issueJosm, issueGpx),
+  issueNote,
+)
+// Zwei Codes können denselben Titel haben, zur Wahl steht er nur einmal.
+issueKind.append(
+  new Option('alle Hinweise', ''),
+  ...Object.entries(CATEGORIES).map(([category, [label]]) => {
+    const titles = new Set(Object.values(ISSUES).filter(([key]) => key === category).map(([, title]) => title))
+    return element('optgroup', { label }, ...[...titles].map((title) => new Option(title, title)))
+  }),
+)
+const takenIssues = (title = issueKind.value) =>
+  title ? countedIssues.filter(({ properties }) => ISSUES[properties.code]?.[1] === title) : countedIssues
+
+function showTakeaway() {
+  for (const option of issueKind.options) {
+    option.dataset.label ??= option.textContent
+    option.textContent = `${option.dataset.label} (${number(takenIssues(option.value).length)})`
+  }
+  issueJosm.disabled = issueGpx.disabled = !takenIssues().length
+  issueNote.textContent = ''
+}
+issueKind.addEventListener('change', showTakeaway)
+showTakeaway()
+
+issueJosm.addEventListener('click', async () => {
+  const objects = objectsOf(takenIssues())
+  if (objects.length > MAX_OBJECTS) {
+    issueNote.textContent = `JOSM bekommt höchstens ${number(MAX_OBJECTS)} Objekte auf einmal, hier sind es ${number(objects.length)}. Bitte ein kleineres Gebiet oder eine Art wählen.`
+    return
+  }
+  issueNote.textContent = 'JOSM lädt …'
+  issueNote.textContent = (await sendToJosm(josmObjects(objects)))
+    ?? `${number(objects.length)} ${objects.length === 1 ? 'Objekt' : 'Objekte'} an JOSM übergeben, ohne Umgebung. Die Befunde dazu stehen in der GPX-Datei.`
+})
+issueGpx.addEventListener('click', () => {
+  const describe = ({ code }) => ({ title: ISSUES[code]?.[1] ?? 'Hinweis', advice: ISSUES[code]?.[2] })
+  download(gpx(takenIssues(), describe), 'application/gpx+xml', 'parkraum-hinweise.gpx')
+})
 
 function update() {
   loaded.then(() => {
@@ -773,7 +832,7 @@ $('layers').append(
       ),
       ...(key === 'tag_issue' ? [element('li', {}, issueWhere, issueTotal)] : []),
     )
-    return element('li', {}, row, legend)
+    return element('li', {}, row, legend, ...(key === 'tag_issue' ? [takeaway] : []))
   }),
 )
 
@@ -1006,7 +1065,6 @@ const KINDS = {
   loading_ramp: 'Laderampe',
 }
 const ACCESS = { public: 'öffentlich', customers: 'nur für Kunden', private: 'privat', other: 'eingeschränkt' }
-const TYPES = { N: 'node', W: 'way', R: 'relation' }
 const named = (key, value) => THEMES[key].values[classOf(key, value)][0]
 const missing = (value) => value === undefined || value === null
 const SOURCES = { estimated: 'berechnet', spaces: 'gezählt' }
@@ -1080,24 +1138,43 @@ async function lotOf({ properties: { kind }, geometry: { coordinates: [x, y] } }
 
 const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
 /** Verweise zum Objekt in OpenStreetMap, `object` wie way/123 */
-const links = (object, json) =>
+const links = (object, json, ...editors) =>
   element(
     'p',
     { className: 'links' },
     link('OpenStreetMap', `https://www.openstreetmap.org/${object}`),
-    link('Bearbeiten', `https://www.openstreetmap.org/edit?${object.replace('/', '=')}`),
+    ...(editors.length ? editors : [link('Bearbeiten', editUrl(object))]),
     link('JSON', json),
   )
+const editUrl = (object) => `https://www.openstreetmap.org/edit?${object.replace('/', '=')}`
 
+const ISSUE_KEYS = ['osm_type', 'osm_id', 'side', 'code']
 /** Ein Hinweis aus api.tag_issue. Er kann falsch sein, deshalb die Bitte um Prüfung. */
-function issue({ osm_type: type, osm_id: id, side, code, detail }) {
+function issue({ properties, geometry }) {
+  const { osm_type: type, osm_id: id, side, code, detail } = properties
   const [, title, advice] = ISSUES[code] ?? [, 'Hinweis']
+  const object = `${TYPES[type]}/${id}`
+  const status = element('p', { className: 'muted', role: 'status' })
+  // Als Verweis lässt er sich auch dann öffnen, wenn der Browser die Anfrage der Seite an JOSM sperrt.
+  const josm = link('In JOSM öffnen', josmPlace(properties, geometry.coordinates))
+  josm.addEventListener('click', async (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    status.textContent = 'JOSM lädt …'
+    status.textContent = (await sendToJosm(josm.href)) ?? 'An JOSM übergeben.'
+  })
   return details(
     title,
     [['Befund', detail], ...pick({ side }, ...(side ? ['side'] : []))],
     ...(advice ? [element('p', { textContent: advice })] : []),
     element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort oder im Luftbild zu erkennen ist.' }),
-    links(`${TYPES[type]}/${id}`, `${items('tag_issue')}?osm_type=${type}&osm_id=${id}`),
+    links(
+      object,
+      `${items('tag_issue')}?osm_type=${type}&osm_id=${id}`,
+      link('In iD öffnen', `${editUrl(object)}&editor=id`),
+      josm,
+    ),
+    status,
   )
 }
 
@@ -1135,8 +1212,8 @@ map.on('click', (event) => {
   }
   if (feature.source === 'tag_issue') {
     // Zu einem Objekt kann es mehrere Hinweise an derselben Stelle geben, am Rand einer Kachel doppelt.
-    const found = map.queryRenderedFeatures(box, { layers: LAYERS.tag_issue.ids }).map(({ properties }) => properties)
-    const unique = [...new Map(found.map((p) => [[p.osm_type, p.osm_id, p.side, p.code].join('|'), p])).values()]
+    const found = map.queryRenderedFeatures(box, { layers: LAYERS.tag_issue.ids })
+    const unique = [...new Map(found.map((one) => [ISSUE_KEYS.map((key) => one.properties[key]).join('|'), one])).values()]
     // Aus der Ferne liegen viele Punkte übereinander.
     if (unique.length > 3 && map.getZoom() < MIN_ZOOM) {
       map.easeTo({ center: event.lngLat, zoom: map.getZoom() + 2 })

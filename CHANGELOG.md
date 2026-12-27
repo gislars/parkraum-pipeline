@@ -6,6 +6,10 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+- **Hinweise abarbeiten:** Die Karte öffnet Hinweise zu OSM-Daten in iD oder JOSM und gibt sie gesammelt an JOSM oder als
+  GPX-Datei weiter.
+
 ## 0.2.0 – 2026-12-27
 
 ### Hinzugefügt
