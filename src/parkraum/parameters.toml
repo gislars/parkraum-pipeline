@@ -11,8 +11,8 @@ area_reach_m = 10         # so weit darf eine Parkfläche vom Bordstein entfernt
 area_tie_m = 1            # liegen Bordsteine fast gleich nah, entscheiden street:name und parking=separate
 area_name_reach_m = 20    # so weit darf eine Straße entfernt sein, für die street:name oder parking=separate spricht
 area_straight_m = 0.3     # weicht der Streifen weiter von der Richtung seiner geraden Parkfläche ab, folgt er ihr
-area_straight_share = 0.8 # gerade ist eine Parkfläche, wenn eine Kante diesen Anteil ihrer Länge einnimmt
-area_turn_min_cosine = 0.87 # höchstens so weit dreht sich der Streifen dabei, 0.87 sind rund 30°
+area_straight_share = 0.8 # gerade ist eine Parkfläche, wenn eine Kante diesen Anteil ihrer Länge einnimmt; so ähnlich lang sind auch die Längskanten schräger Flächen
+area_turn_min_cosine = 0.87 # höchstens so weit dreht sich der Streifen dabei, 0.87 sind rund 30°; ein stärkerer Knick im Umriss ist eine Ecke
 area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
 separate_gap_m = 50       # so nah muss die Parkfläche sein, wenn sie erst an der Fortsetzung der Straßenseite liegt

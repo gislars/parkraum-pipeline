@@ -162,6 +162,12 @@ with measured as (
         p.*,
         not c.enters_at_start as is_reversed,
         s.is_staggered,
+        -- Was hinter die Kante einer schrägen Fläche ragt, gibt dem Fahrzeug dort Platz, je Ende
+        -- zur Hälfte. Neben einer Aussparung fehlt dieser Platz (ADR 0035).
+        least(coalesce(s.overhang_m, 0), v.footprint_m - v.spacing_m / 2)
+        * (p.reaches_start::integer + p.reaches_end::integer) / 2 as overhang_m,
+        v.footprint_m,
+        v.spacing_m,
         -- Versetzt zählt links jedes erste, rechts jedes zweite Fahrzeug (ADR 0017).
         first_strip.id % 8 as first_place,
         coalesce(sum(p.length_m) over before_part, 0) as from_m,
@@ -172,6 +178,7 @@ with measured as (
     inner join strip as s on p.strip_id = s.id
     inner join part as first_part on c.chain_id = first_part.part_id
     inner join strip as first_strip on first_part.strip_id = first_strip.id
+    left join param_vehicle as v on p.orientation = v.orientation
     window
         before_part as (
             partition by c.chain_id order by c.place
@@ -190,15 +197,13 @@ with measured as (
 counted as (
     select
         m.*,
-        v.footprint_m,
         -- So viele Fahrzeuge passen in den ganzen Streifen (ADR 0006).
         case
-            when m.chain_m < v.footprint_m then 0
-            else floor((m.chain_m - v.footprint_m) / v.spacing_m) + 1
+            when m.chain_m + m.overhang_m < m.footprint_m then 0
+            else floor((m.chain_m + m.overhang_m - m.footprint_m) / m.spacing_m) + 1
         end as chain_capacity
     from measured as m
     cross join param as p
-    left join param_vehicle as v on m.orientation = v.orientation
     where m.chain_m >= p.min_segment_m
 ),
 

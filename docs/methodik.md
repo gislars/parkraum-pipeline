@@ -96,7 +96,8 @@ Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei F�
   der Fahrbahn neben ihr übertragen, wenn er höchstens 10 m entfernt ist. Hat die Straße dort `parking=separate` und
   verläuft kein anderer Weg näher, sind es bis zu 20 m. Sind zwei Straßen fast gleich nah, entscheiden `street:name`
   der Fläche und `parking=separate` an der Straße. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze. Ist sie
-  gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt.
+  gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt. Beim
+  Schrägparken zählt die Kante an der Straße, wenn die Fläche vier Ecken und zwei etwa gleich lange Längskanten hat.
 - **Einzelner Stellplatz als Punkt,** oft ein Behindertenparkplatz: Er bekommt die Länge, die seine Fahrzeuge
   brauchen. Der Bordstein darf höchstens 6 m entfernt sein.
 
@@ -164,6 +165,10 @@ Besonderheiten:
 - **Versetztes Parken:** In manchen schmalen Straßen ist Parken auf beiden Seiten erlaubt, aber nicht nebeneinander. Ist
   das in OSM eingetragen, zählt jede Seite nur zur Hälfte, auch bei einer eingetragenen Anzahl.
 - **Eingezeichnete Parkflächen** haben mindestens einen Stellplatz, auch wenn sie sehr klein sind.
+- **Eingezeichnete Schrägparkflächen** sind oft Parallelogramme. Die Fahrzeuge am Ende ragen dann schräg über die Kante
+  an der Straße hinaus. Deshalb gilt dort: Länge der Kante ÷ 3,1 m, gerundet. Ist die Fläche rechteckig gezeichnet, gilt
+  die Formel oben, bei steileren Parallelogrammen ein Wert dazwischen. Neben einer Zufahrt oder einem Hindernis fehlt
+  der Platz am Ende, dort zählt entsprechend weniger ([ADR 0035](adr/0035-schraege-parkflaechen.md)).
 - **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,33 m breit.
 
 Jeder gezählte Stellplatz am Straßenrand bekommt einen Punkt auf der Karte. Er zeigt eine rechnerische Verteilung, keine
@@ -249,6 +254,7 @@ Beide Vergleiche gelten für frühere Fassungen der Berechnung nach demselben Gr
 | Geprüft | Ergebnis |
 |---|---|
 | Eingezeichnete Parkflächen an der Straße, Nord-Neukölln | berechnete Zahl stimmt in 78 % der Fälle genau mit der eingetragenen überein |
+| Eingezeichnete Schrägparkflächen, Berlin | Summe der berechneten Zahlen 0,5 % niedriger als eingetragen, in 50 % der Fälle genau gleich |
 | Parkplätze abseits der Straße, Berlin | Summe der berechneten Zahlen weicht etwa 5 % von den eingetragenen Zahlen ab |
 | Garagen, Berlin | berechnete Zahl 3 % zu niedrig |
 | Parkhäuser, Berlin | berechnete Zahl 13 % zu niedrig |

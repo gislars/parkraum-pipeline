@@ -7,6 +7,7 @@ select
     l.geom as kerb_geom
 from strip as l
 inner join parking_area as a on l.area_key = a.area_key
+left join area_edge as e on l.area_key = e.area_key and l.row_no = e.row_no
 cross join param as p
 cross join
     lateral (
@@ -37,13 +38,13 @@ cross join
             order by st_length(d.geom) desc, d.path
             limit 1
         ) as edge
-        -- Ausdehnung der Fläche in dieser Richtung, von der Mitte des Streifens aus
+        -- Ausdehnung der Fläche oder ihrer Kante an der Straße, von der Mitte des Streifens aus
         cross join
             lateral (
                 select
                     min(ahead.m) as from_m,
                     max(ahead.m) as to_m
-                from st_dumppoints(a.geom_local) as v
+                from st_dumppoints(coalesce(e.geom, a.geom_local)) as v
                 cross join
                     lateral (
                         select
