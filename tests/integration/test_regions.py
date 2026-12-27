@@ -96,7 +96,7 @@ def test_export_of_one_region(town, command, tmp_path):
     target = tmp_path / "ausgabe"
     code, _ = command("export", target, "--format", "geojson", "--region", "west")
     assert code == 0
-    assert len(json.loads((target / "west" / "segment.geojson").read_text())["features"]) == 2
+    assert len(json.loads((target / "west" / "segment_west.geojson").read_text())["features"]) == 2
     assert "gibt es nicht" in command("export", target, "--region", "fehlt")[1]
 
 
