@@ -64,6 +64,8 @@ footer { margin-top: 1.6rem; font-size: .85rem; color: var(--muted); }
 .maplibregl-popup-content h3 { margin: 0 1rem .3rem 0; font-size: 1rem; }
 .maplibregl-popup-content th, .maplibregl-popup-content td { padding: .2rem 0; }
 .maplibregl-popup-content th { padding-right: 1rem; font-weight: 400; color: var(--muted); }
+.district-name { pointer-events: none; }
+.district-name .maplibregl-popup-content { padding: .25rem .6rem; font-weight: 700; }
 .maplibregl-popup-content .links { margin-top: .6rem; }
 #layers .takeaway .field { display: grid; }
 .issues p { margin: .4rem 0 0; }

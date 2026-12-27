@@ -164,7 +164,8 @@ const map = new maplibregl.Map({
       kerb_line: source('kerb_line'),
       cutout: source('cutout', 15),
       tag_issue: source('tag_issue', LAYERS.tag_issue.from),
-      statistics: source('statistics', 8),
+      // Die Kennung braucht highlight().
+      statistics: { ...source('statistics', 8), promoteId: 'id' },
       place: { type: 'geojson', data: NOTHING, attribution },
       street: { type: 'geojson', data: NOTHING, attribution },
       area: { type: 'geojson', data: NOTHING },
@@ -177,8 +178,11 @@ const map = new maplibregl.Map({
         source: 'statistics',
         'source-layer': 'api.statistics',
         maxzoom: MIN_ZOOM,
-        // Nur zum Anklicken: Gebiete liegen übereinander, sichtbare Flächen würden sich aufschaukeln.
-        paint: { 'fill-opacity': 0 },
+        // Sichtbar ist nur das Gebiet unter dem Mauszeiger: Sie liegen übereinander und würden sich aufschaukeln.
+        paint: {
+          'fill-color': '#0b5cad',
+          'fill-opacity': ['case', ['boolean', ['feature-state', 'hovered'], false], 0.18, 0],
+        },
       },
       {
         id: 'district_borders',
@@ -586,7 +590,7 @@ async function countVisible() {
   if (place) return
   if (map.getZoom() < MIN_COUNT_ZOOM) {
     visible = null
-    $('note').textContent = 'Zum Zählen näher heranzoomen oder ein Gebiet anklicken.'
+    $('note').textContent = 'Zum Zählen näher heranzoomen oder ein Gebiet auf der Karte anklicken.'
     return showNumbers()
   }
   running = new AbortController()
@@ -748,7 +752,10 @@ function showPen() {
   $('draw-remove').textContent = pen.active ? 'Abbrechen' : 'Fläche entfernen'
 }
 
+let placePopup // Fenster zum gewählten Gebiet, siehe pickPlace()
+
 function dropArea() {
+  placePopup?.remove()
   pen.stop()
   area = null
   showPen()
@@ -924,9 +931,7 @@ async function chooseStreet(id, move = true) {
 }
 
 $('clear').addEventListener('click', async () => {
-  const wasPlace = place
   await clearChoice()
-  if (wasPlace && map.getZoom() < MIN_COUNT_ZOOM) map.jumpTo({ zoom: MIN_COUNT_ZOOM })
   countVisible()
 })
 
@@ -1187,19 +1192,76 @@ function issue({ properties, geometry }) {
   )
 }
 
+const boxAround = ({ x, y }, reach) => [[x - reach, y - reach], [x + reach, y + reach]]
+const featureIn = (box) =>
+  map.queryRenderedFeatures(box, { layers: Object.values(LAYERS).flatMap(({ ids }) => ids) })[0]
+// Von überlappenden Gebieten das kleinste
+const districtAt = (point) =>
+  map
+    .queryRenderedFeatures(point, { layers: ['districts'] })
+    .sort((a, b) => a.properties.area_km2 - b.properties.area_km2)[0]
+
+/** Wählt ein Gebiet auf der Karte aus. Der Ausschnitt bleibt, heranzoomen lässt sich im Fenster. */
+async function pickPlace(id, lngLat) {
+  highlight()
+  await choosePlace(id, false)
+  // Inzwischen kann etwas anderes gewählt sein.
+  if (place?.id !== id) return
+  const bounds = boundsOf(placeGeometry)
+  const isCloser = map.cameraForBounds(bounds, FIT).zoom > map.getZoom()
+  const zoom = element('button', { type: 'button', textContent: isCloser ? 'Heranzoomen' : 'Ganzes Gebiet zeigen' })
+  zoom.addEventListener('click', () => {
+    placePopup.remove()
+    map.fitBounds(bounds, { ...FIT, animate: true, duration: 900 })
+  })
+  const content = details(
+    place.name,
+    [
+      ['Stellplätze', number(place.capacity)],
+      ['Straßenseiten erfasst', coverage(place.coverage_percent)],
+    ],
+    element('p', { className: 'links' }, zoom),
+  )
+  placePopup = new maplibregl.Popup({ maxWidth: '20rem' }).setLngLat(lngLat).setDOMContent(content).addTo(map)
+}
+
+// Ohne Maus bliebe das zuletzt angetippte Gebiet hervorgehoben.
+const canHover = matchMedia('(hover: hover)')
+const hoverName = new maplibregl.Popup({
+  closeButton: false, closeOnClick: false, focusAfterOpen: false, className: 'district-name',
+})
+let hovered
+/** Hebt das Gebiet hervor, das ein Klick auswählen würde, und nennt seinen Namen. */
+function highlight(district, lngLat) {
+  const id = district?.properties.id
+  if (id) hoverName.setLngLat(lngLat)
+  if (id === hovered) return
+  // Ein Filter würde bei jedem Wechsel die Kacheln neu aufbauen und der Maus hinterherhinken.
+  const mark = (id, on) =>
+    id && map.setFeatureState({ source: 'statistics', sourceLayer: 'api.statistics', id }, { hovered: on })
+  mark(hovered, false)
+  mark(id, true)
+  hovered = id
+  if (id) hoverName.setText(district.properties.name).addTo(map)
+  else hoverName.remove()
+}
+map.on('mousemove', ({ point, lngLat, originalEvent }) => {
+  if (!canHover.matches || !map.getLayer('districts')) return
+  const isFree = !pen.active && !originalEvent.buttons && !featureIn(boxAround(point, 4))
+  const district = isFree ? districtAt(point) : undefined
+  // Das gewählte Gebiet ist schon umrandet und im Fenster benannt.
+  highlight(district?.properties.id === place?.id ? undefined : district, lngLat)
+})
+map.on('mouseout', () => highlight())
+map.on('zoomend', () => map.getZoom() >= MIN_ZOOM && highlight())
+
 map.on('click', (event) => {
   if (pen.click(event)) return
-  const reach = 4
-  const { x, y } = event.point
-  const box = [[x - reach, y - reach], [x + reach, y + reach]]
-  const layers = Object.values(LAYERS).flatMap(({ ids }) => ids)
-  const [feature] = map.queryRenderedFeatures(box, { layers })
+  const box = boxAround(event.point, 4)
+  const feature = featureIn(box)
   if (!feature) {
-    // Von überlappenden Gebieten das kleinste
-    const [district] = map
-      .queryRenderedFeatures(event.point, { layers: ['districts'] })
-      .sort((a, b) => a.properties.area_km2 - b.properties.area_km2)
-    if (district) choosePlace(district.properties.id).catch(console.error)
+    const district = districtAt(event.point)
+    if (district) pickPlace(district.properties.id, event.lngLat).catch(console.error)
     return
   }
   if (feature.source === 'cutout') {
