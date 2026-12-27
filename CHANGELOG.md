@@ -6,18 +6,6 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
-### Hinzugefügt
-- **Hinweise abarbeiten:** Die Karte öffnet Hinweise zu OSM-Daten in iD oder JOSM und gibt sie gesammelt an JOSM oder als
-  GPX-Datei weiter.
-- **Karte mit der Tastatur bedienen:** Ein Fadenkreuz in der Kartenmitte zeigt die Auskunft und zeichnet Flächen.
-  Eckpunkte lassen sich auch ohne Ziehen verschieben.
-- **Stil für QGIS:** Die Kartendateien der Downloads öffnen sich in QGIS in den Farben der Website.
-
-### Geändert
-- **Plätze nur für andere Fahrzeuge als Pkw**, etwa für Einsatzfahrzeuge oder Busse, gelten in `parking_rule` als
-  `reserved` statt als kostenlos oder unbekannt. Ebenso Kundenparkplätze und private Plätze mit Höchstparkdauer.
-  Dafür ist ein neuer Import nötig.
-
 ## 0.2.0 – 2026-12-27
 
 ### Hinzugefügt
@@ -25,6 +13,11 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   über API und Kacheln abrufbar. Der Code `charging_without_space` entfällt.
 - **Straßenname an Parkflächen:** `street:name` hilft bei der Zuordnung zur Straße. Passt der Name nicht, steht das in
   den Hinweisen. Dafür ist ein neuer Import nötig.
+- **Hinweise abarbeiten:** Die Karte öffnet Hinweise zu OSM-Daten in iD oder JOSM und gibt sie gesammelt an JOSM oder als
+  GPX-Datei weiter.
+- **Karte mit der Tastatur bedienen:** Ein Fadenkreuz in der Kartenmitte zeigt die Auskunft und zeichnet Flächen.
+  Eckpunkte lassen sich auch ohne Ziehen verschieben.
+- **Stil für QGIS:** Die Kartendateien der Downloads öffnen sich in QGIS in den Farben der Website.
 
 ### Geändert
 - **Reststücke:** Die Karte zeigt einzelne Abschnitte nicht mehr, auf die kein Fahrzeug passt. In `api.segment` sind sie
@@ -44,6 +37,9 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 - **Unplausible Kapazität:** Über 500 Stellplätze je Straßenseite oder Parkfläche gelten als Tippfehler und werden
   geschätzt ([ADR 0006](docs/adr/0006-kapazitaet.md)).
 - **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest.
+- **Plätze nur für andere Fahrzeuge als Pkw**, etwa für Einsatzfahrzeuge oder Busse, gelten in `parking_rule` als
+  `reserved` statt als kostenlos oder unbekannt. Ebenso Kundenparkplätze und private Plätze mit Höchstparkdauer.
+  Dafür ist ein neuer Import nötig.
 
 ### Behoben
 - **Parkflächen an Zufahrten:** Eingezeichnete Flächen fehlten dort und zählen jetzt mit
