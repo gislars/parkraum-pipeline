@@ -6,6 +6,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+## 0.2.0 – 2026-12-27
+
 ### Hinzugefügt
 - **Hinweise zu OSM-Daten** als Ebene auf der Karte. `api.tag_issue` hat dafür einen Punkt `geom` und ist jetzt auch
   über API und Kacheln abrufbar. Der Code `charging_without_space` entfällt.
@@ -21,11 +23,19 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   Betreiber, sonst wie bisher den der Straße. Dafür ist ein neuer Import nötig.
 - **Zufahrten:** Vor Feldwegen, Feuerwehrzufahrten und Gehwegen mit Freigabe für Kfz bleiben 4 m frei. Dafür ist ein
   neuer Import nötig.
+- **Einseitiges Längsparken:** Der Bordstein liegt meist gleich weit von der Straßenmitte entfernt wie gegenüber
+  ([ADR 0008](docs/adr/0008-fahrgasse.md)).
+- **Lage der Parkstreifen:** An Gabelungen in zwei Richtungsfahrbahnen und neben geraden Parkflächen liegen sie parallel
+  zur Straße ([ADR 0032](docs/adr/0032-richtungsfahrbahnen.md), [ADR 0033](docs/adr/0033-richtung-der-parkflaechen.md)).
+- **Unplausible Kapazität:** Über 500 Stellplätze je Straßenseite oder Parkfläche gelten als Tippfehler und werden
+  geschätzt ([ADR 0006](docs/adr/0006-kapazitaet.md)).
 - **Prüfdienst:** `make monitor` meldet sich mit einer eigenen Rolle an, die nur liest.
 
 ### Behoben
 - **Parkflächen an Zufahrten:** Eingezeichnete Flächen fehlten dort und zählen jetzt mit
   ([ADR 0009](docs/adr/0009-parkflaechen.md)).
+- **Richtungsfahrbahnen:** Wo sich eine Straße in zwei Fahrbahnen teilt, wurde wie an einer Kreuzung Platz freigehalten
+  ([ADR 0007](docs/adr/0007-kreuzungen.md)).
 - **Tiefgaragen:** Parkflächen unter der Erde (`level` negativ, `location=underground`) zählen nicht mehr als Parken am
   Straßenrand.
 - **Haltestellen:** An U-Bahnhöfen blieb oft die falsche Straßenseite frei, weil der Bahnsteig unter der Straße als
