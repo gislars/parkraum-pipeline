@@ -55,7 +55,8 @@ for path in / $pages /maplibre/maplibre-gl.mjs /index.json /processing.parking_s
     "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" /tiles/ \
     /api/api.html "/api/functions/api.search_street/items.json?query=a" \
     "/api/collections/api.statistics/items.json?limit=1&transform=ST_PointOnSurface" /export/exports.json \
-    /export/test/parking_segments_test.gpkg /export/test/region_test.geojson /export/test/history.json; do
+    /export/test/parking_segments_test.gpkg /export/test/region_test.geojson /export/test/history.json \
+    /export/test/files.json; do
     head=$(curl -fsS -m 10 -D - -o /dev/null "$web$path") || fail "Scheitert: $path"
     test "$(grep -ci '^access-control-allow-origin: \*' <<< "$head")" = 1 || fail "CORS falsch: $path"
 done

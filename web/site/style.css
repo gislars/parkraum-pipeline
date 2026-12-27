@@ -126,6 +126,7 @@ figcaption { margin-top: .5rem; color: var(--muted); }
 .overview #map { height: min(60dvh, 34rem); margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 4px; }
 .pin { width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: var(--link); box-shadow: 0 0 0 1px var(--link); }
 .table { overflow-x: auto; }
+#files details { margin-top: 1rem; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .5rem .7rem .5rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 th button { font-weight: 700; color: inherit; text-align: inherit; }

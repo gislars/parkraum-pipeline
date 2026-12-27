@@ -150,19 +150,6 @@ export const GERMAN = {
   'CooperativeGesturesHandler.MobileHelpText': 'Karte mit zwei Fingern bewegen',
 }
 
-export const FILES = [
-  [(name) => `statistics_${name}.xlsx`, 'alle Zahlen (Excel)'],
-  [(name) => `segment_${name}.gpkg`, 'Parkstreifen (GeoPackage)'],
-  [() => '', 'alle Dateien'],
-]
-export function fileLinks(name) {
-  const files = element('span')
-  FILES.forEach(([file, title], index) => {
-    files.append(index ? ', ' : '', element('a', { href: `export/${name}/${file(name)}`, textContent: title }))
-  })
-  return files
-}
-
 export const NONE = '#9aa3ad'
 export const MANAGEMENT = {
   label: 'Bewirtschaftung',

@@ -43,6 +43,8 @@ TABLE_DRIVERS = {"csv": "CSV", "xlsx": "XLSX"}
 ATTRIBUTION = "© OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright"
 DATA_LICENSE = "Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/"
 SOURCE_NOTE = "QUELLE.txt"
+README = "README.txt"
+FILE_LIST = "files.json"
 
 # Steht in den Tabellen vor den Spalten, deren Beschreibung aus `core.sql` kommt.
 TABLE_HINTS = (
@@ -54,6 +56,13 @@ TABLE_HINTS = (
 
 # Dateien der alten Schnittstelle (ADR 0021)
 OLD_TABLES = ("parking_lanes", "parking_spaces", "parking_segments")
+OLD_FILES = {
+    "parking_segments_{}.gpkg": "Parkstreifen und Straßenseiten ohne Parken",
+    "parking_spaces_{}.gpkg": "Ein Punkt je Stellplatz am Straßenrand",
+    "parking_lanes_{}.gpkg": "Alle Straßenseiten",
+    "region_{}.geojson": "Kennzahlen je Verwaltungsgebiet",
+    "summary_{}.geojson": "Dieselbe Datei unter zweitem Namen",
+}
 LICENSE = (
     "These data sets are made available under the Open Database License:"
     " http://opendatacommons.org/licenses/odbl/1.0/. Any rights in individual contents of the"
@@ -203,6 +212,8 @@ def write_downloads(conn: Connection, target: Path, url: str, jobs: int = 1) -> 
     with ThreadPoolExecutor(jobs) as executor:
         files = executor.map(lambda region: _write_region(target, region[0]), regions)
         written = [path for paths in files for path in paths]
+    for region, label in regions:
+        written += _describe_files(conn, target / region, region, label)
     today = f"{datetime.now(UTC):%d.%m.%Y}"
     kinds = [(table, "gpkg") for table in OLD_TABLES] + [("summary", "geojson")]
     entries = [
@@ -245,6 +256,69 @@ def _write_region(target: Path, region: str) -> list[Path]:
     for name in (f"summary_{region}", f"region_{region}"):
         written.append(write_text(folder / f"{name}.geojson", summary))
     return written
+
+
+def _describe_files(conn: Connection, folder: Path, region: str, label: str) -> list[Path]:
+    """Beschreibt die Dateien einer Region, als README und als Liste für die Website."""
+    # Die Beschreibung der Tabellen kommt wie in der API aus `core.sql`.
+    layers: dict[str, str] = dict(
+        conn.execute(
+            "select relname, obj_description(oid, 'pg_class') from pg_class"
+            " where relnamespace = 'api'::regnamespace"
+        ).fetchall()
+    )
+    sections = {
+        "Daten": {
+            **{f"{layer}_{region}.gpkg": layers[layer] for layer in EXPORT_LAYERS},
+            f"statistics_{region}.xlsx": "Dieselben Kennzahlen für Excel, mit Erläuterung",
+            f"statistics_{region}.csv": "Dieselben Kennzahlen als einfache Tabelle",
+        },
+        "Für ältere Anwendungen, gleiche Daten in alter Form": {
+            name.format(region): text for name, text in OLD_FILES.items()
+        },
+        "Begleitdateien": {
+            SOURCE_NOTE: "Quelle, Lizenz, Datenstand und Spalten der Statistik",
+            "history.json": "Verlauf der Erfassung für das Diagramm auf der Website",
+            FILE_LIST: "Diese Übersicht für die Website",
+        },
+    }
+    internal = {"history.json", FILE_LIST}
+    described = [
+        {
+            "title": title,
+            "files": [
+                {"name": name, "text": text, "bytes": (folder / name).stat().st_size}
+                for name, text in files.items()
+                if name not in internal
+            ],
+        }
+        for title, files in sections.items()
+    ]
+    osm_timestamp = _source(conn).get("Datenstand")
+    written = max((folder / name).stat().st_mtime for name in sections["Daten"])
+    created_at = f"{datetime.fromtimestamp(written, UTC):%Y-%m-%dT%H:%M:%SZ}"
+    listing = {
+        "osm_timestamp": osm_timestamp,
+        "created_at": created_at,
+        "sections": described,
+    }
+    width = max(len(name) for files in sections.values() for name in files)
+    lines = [
+        f"Parkraum-Daten: {label}",
+        f"OSM-Datenstand: {osm_timestamp or 'nicht bekannt'}",
+        f"Erstellt: {created_at}",
+        "",
+    ]
+    for title, files in sections.items():
+        lines += [title, *(f"  {name:{width}}  {text}" for name, text in files.items()), ""]
+    lines += [
+        "GeoPackage (.gpkg) und GeoJSON öffnet zum Beispiel QGIS. Koordinaten: WGS 84 (EPSG:4326).",
+        "Bei Nutzung oder Weitergabe Quelle und Lizenz nennen: © OpenStreetMap-Mitwirkende, ODbL",
+    ]
+    return [
+        write_text(folder / README, "\n".join(lines) + "\n"),
+        write_text(folder / FILE_LIST, json.dumps(listing, ensure_ascii=False, indent=2)),
+    ]
 
 
 def _inside(view: str, region: str) -> str:
