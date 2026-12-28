@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 
 from parkraum import tile_version
 from parkraum.database import (
@@ -20,6 +21,14 @@ from parkraum.database import (
 )
 from parkraum.errors import ParkraumError
 
+# Je Region gespeichert, siehe sql/network (ADR 0037)
+NETWORK_TABLES = (
+    "street_section",
+    "street_section_side",
+    "network_edge",
+    "network_node",
+    "network_strip",
+)
 _INSERT = """
     insert into meta.region (name, source, geom)
     select %s, %s, st_multi(st_collectionextract(st_makevalid(st_unaryunion(g.geom)), 3))
@@ -122,6 +131,13 @@ def remove(conn: Connection, name: str) -> None:
             raise ParkraumError(f"Die Region {name} gibt es nicht.")
         conn.execute("delete from meta.history where place_id = %s", (f"region/{name}",))
         execute(conn, SQL_DIR / "queue" / "prune.sql")
+        for table in NETWORK_TABLES:
+            # Ein Ergebnis aus einer älteren Version kennt das Straßennetz noch nicht.
+            if conn.execute("select to_regclass(%s)", (f"core.{table}",)).fetchone() != (None,):
+                conn.execute(
+                    sql.SQL("delete from core.{} where region = %s").format(sql.Identifier(table)),
+                    (name,),
+                )
     tile_version.renew()
 
 

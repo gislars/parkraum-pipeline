@@ -7,7 +7,7 @@
       <rule key="rule2" label="12,5 bis unter 17,5 je 100 m Straßenseite" filter="coalesce(&quot;coverage_percent&quot; &lt; 50, false) = false and &quot;capacity&quot; &gt; 0 and (100.0 * &quot;capacity&quot; / &quot;length_m&quot;) &gt;= 12.5 and (100.0 * &quot;capacity&quot; / &quot;length_m&quot;) &lt; 17.5" symbol="2"/>
       <rule key="rule3" label="ab 17,5 je 100 m Straßenseite" filter="coalesce(&quot;coverage_percent&quot; &lt; 50, false) = false and &quot;capacity&quot; &gt; 0 and (100.0 * &quot;capacity&quot; / &quot;length_m&quot;) &gt;= 17.5" symbol="3"/>
       <rule key="rule4" label="keine Stellplätze" filter="coalesce(&quot;coverage_percent&quot; &lt; 50, false) = false and &quot;capacity&quot; = 0" symbol="4"/>
-      <rule key="rule5" label="Parken nicht erfasst" filter="&quot;coverage_percent&quot; &lt; 50" symbol="5"/>
+      <rule key="rule5" label="Parken überwiegend nicht erfasst" filter="&quot;coverage_percent&quot; &lt; 50" symbol="5"/>
     </rules>
     <symbols>
       <symbol name="0" type="line" alpha="1" clip_to_extent="1" force_rhr="0">

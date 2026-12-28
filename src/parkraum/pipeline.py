@@ -176,6 +176,8 @@ def refresh_network(conn: Connection, parameters: Parameters) -> None:
                 conn.execute("create table target_region as select %s::text as name", (region,))
                 _load_parameters(conn, parameters, srid)
                 _compute_network(conn, region)
+                tiles = execute(conn, SQL_DIR / "map_tiles.sql").fetchall()
+            tile_version.mark(tiles)
             conn.execute("discard temp")
 
 
@@ -293,7 +295,8 @@ def _compute(conn: Connection, parameters: Parameters, srid: int, result: Result
     execute(conn, SQL_DIR / "publish.sql")
     result.add_time("publish", perf_counter() - started)
     started = perf_counter()
-    result.tiles.update(execute(conn, SQL_DIR / "changed_tiles.sql").fetchall())
+    execute(conn, SQL_DIR / "changed_tiles.sql")
+    result.tiles.update(execute(conn, SQL_DIR / "map_tiles.sql").fetchall())
     result.add_time("changed_tiles", perf_counter() - started)
     row = conn.execute("select count(*) from cell").fetchone()
     result.cells = row[0] if row else 0

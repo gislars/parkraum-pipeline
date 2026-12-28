@@ -160,6 +160,25 @@ export const MANAGEMENT = {
   },
 }
 
+// Einschränkungen aus `restrictions` und `restrictions_temporary`
+export const RESTRICTIONS = {
+  no_parking: 'eingeschränktes Halteverbot',
+  no_standing: 'Halten nur zum Ein- und Aussteigen',
+  no_stopping: 'absolutes Halteverbot',
+}
+export const LIMITS = {
+  loading: 'Ladezone',
+  charging: 'nur zum Laden von Elektroautos',
+  disabled: 'Behindertenparkplatz',
+  disabled_private: 'Behindertenparkplatz',
+  taxi: 'nur Taxis',
+  car_sharing: 'nur Carsharing',
+  time_limited: 'Höchstparkdauer',
+  vehicle_restriction: 'nur bestimmte Fahrzeuge',
+  access_restriction: 'nur bestimmte Nutzer',
+  ...RESTRICTIONS,
+}
+
 export const regionPage = (name) => `region.html?name=${encodeURIComponent(name)}`
 
 /** Alle Regionen mit Namen, Kennzahlen und Grenze. Mit `areas` auch die Zahlen aller Gebiete darin. */

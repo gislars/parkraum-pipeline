@@ -590,7 +590,8 @@ def _network_text(conn: Connection, region: str) -> str:
     counts = " von ".join(f"{number or 0:,}".replace(",", ".") for number in (inside, total))
     return (
         f"Straßennetz von Kreuzung zu Kreuzung mit {counts} Stellplätzen an Straßen."
-        " Die übrigen liegen fast alle an Zufahrten"
+        " Die übrigen liegen fast alle an Zufahrten."
+        " Vorläufig: Namen und Spalten können sich ändern"
     )
 
 

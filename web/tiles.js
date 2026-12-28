@@ -3,7 +3,7 @@
 import fs from 'fs'
 
 const ROOT = '/srv/downloads/.tile-version'
-const MAX_ZOOM = 15 // feinste Zoomstufe in changed_tiles.sql
+const MAX_ZOOM = 15 // feinste Zoomstufe in map_tiles.sql
 const STATISTICS = /(^|,)(api\.(statistics|street|region)|processing\.boundaries_stats)(,|$)/
 const HOUR = 3600 * 1000
 

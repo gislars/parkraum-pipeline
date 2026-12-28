@@ -340,7 +340,7 @@ create table core.street_section (
     capacity_loading_temporary integer not null,
     calculated_at timestamptz not null,
     geom geometry (multilinestring, 4326) not null,
-    primary key (region, id)
+    primary key (id, region)
 );
 create index on core.street_section using gist (geom);
 
@@ -719,6 +719,80 @@ as $$
         s.kerb_m desc,
         s.id
     limit 100
+$$;
+
+-- Straßennetz (ADR 0037), Namen und Spalten sind vorläufig. Überlappen sich Regionen, steht ein
+-- Abschnitt in beiden, hier nur einmal.
+create view api.street_section as
+select
+    t.id,
+    t.name,
+    t.highway,
+    t.from_street,
+    t.to_street,
+    t.from_junction_id,
+    t.to_junction_id,
+    st_x(t.from_geom) as from_lon,
+    st_y(t.from_geom) as from_lat,
+    st_x(t.to_geom) as to_lon,
+    st_y(t.to_geom) as to_lat,
+    t.is_dual_carriageway,
+    t.length_m,
+    t.coverage_percent,
+    t.parking_m,
+    t.capacity_per_100_m,
+    t.capacity_median,
+    t.capacity,
+    t.capacity_estimated,
+    t.capacity_on_kerb,
+    t.capacity_rule_free,
+    t.capacity_rule_paid,
+    t.capacity_rule_mixed,
+    t.capacity_rule_residents,
+    t.capacity_rule_reserved,
+    t.capacity_rule_unknown,
+    t.capacity_unrestricted,
+    t.capacity_restricted_temporary,
+    t.capacity_loading,
+    t.capacity_loading_temporary,
+    t.geom
+from core.street_section as t
+where not exists (
+    select 1 from core.street_section as o
+    where o.id = t.id and o.region < t.region
+);
+
+-- Angaben zu einem Abschnitt für das Fenster der Karte: ein Eintrag je Parkstreifen, dazu je einer für
+-- Seiten ohne. Eine Funktion statt weiterer Views, denn dieselben Stellplätze stehen schon in api.segment.
+create function api.street_section_details(section_id text default '')
+returns table (
+    compass text,
+    is_median boolean,
+    capacity integer,
+    parking_rule text,
+    restrictions_temporary text[],
+    restriction_conditional text,
+    maxstay text
+)
+language sql stable security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+    select
+        t.compass,
+        t.is_median,
+        n.capacity,
+        s.parking_rule,
+        s.restrictions_temporary,
+        s.restriction_conditional,
+        s.maxstay
+    from core.street_section_side as t
+    left join core.network_strip as n
+        on t.region = n.region and t.edge_id = n.edge_id and t.side = n.side
+    left join api.segment as s on n.segment_id = s.id
+    where
+        t.street_section_id = section_id
+        and t.region = (select min(o.region) from core.street_section as o where o.id = section_id)
+    order by t.id, n.start_m, n.segment_id
 $$;
 
 -- Erscheinen als Beschreibung in der API und der Vorschau der Kacheln.
@@ -1326,3 +1400,31 @@ comment on column api.segment.lane_width_m is
 'Freie Fahrgasse der Straße neben den Parkstreifen';
 comment on column api.segment.is_remnant is
 'Reststück, auf das kein Fahrzeug passt';
+comment on view api.street_section is
+'Vorläufig: Straßen von Kreuzung zu Kreuzung mit allen Stellplätzen beider Seiten. Nicht mit segment oder space addieren, es sind dieselben Plätze';
+comment on function api.street_section_details is
+'Vorläufig: Straßenseiten und Parkstreifen eines Abschnitts aus street_section';
+
+-- Der View übernimmt die Beschreibung seiner Spalten aus der Tabelle.
+do $$
+declare
+    found record;
+begin
+    for found in
+        select
+            v.attname as column_name,
+            col_description(t.attrelid, t.attnum) as meaning
+        from pg_attribute as v
+        inner join pg_attribute as t
+            on t.attname = regexp_replace(v.attname, '_(lon|lat)$', '_geom')
+        where
+            v.attrelid = 'api.street_section'::regclass
+            and v.attnum > 0
+            and t.attrelid = 'core.street_section'::regclass
+    loop
+        execute format(
+            'comment on column api.street_section.%I is %L', found.column_name, found.meaning
+        );
+    end loop;
+end
+$$;

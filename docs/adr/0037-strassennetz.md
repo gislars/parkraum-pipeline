@@ -24,6 +24,14 @@ erste Grundlage geben, für Anordnungen oder Entwürfe reichen die Daten nicht.
   Region, in der die Mitte seiner längsten Kante liegt.
 - **Ein GeoPackage je Region** (`street_network_<Region>.gpkg`) mit allen Ebenen, weil sie über Kennungen
   zusammengehören. Stile für QGIS und die Beschreibung jeder Spalte liegen darin.
+- **In API und Kacheln nur `api.street_section`.** Seiten und Streifen als weitere Ebenen hätten dieselben Stellplätze
+  noch einmal enthalten und nur dem Fenster der Karte gedient. Das bekommt sie aus der Funktion
+  `api.street_section_details`. Überlappen sich Regionen, steht ein Abschnitt nur einmal da. Nach jeder Berechnung
+  verlieren nur Kacheln mit geänderten Zeilen ihre Gültigkeit ([ADR 0023](0023-kachelspeicher.md)).
+- **Karte:** Die Ansicht „Stellplätze je Straße“ ersetzt die Parkstreifen, die Voreinstellung bleiben sie. Klassen und
+  Breiten stehen in `web/site/density.mjs`, ein Test hält die QGIS-Stile gleich.
+- **Namen und Spalten sind vorläufig**, in Download, API und Kacheln, bis Planende sie erprobt haben. So lange dürfen sie
+  sich ohne eigenes ADR ändern, abweichend von [ADR 0021](0021-webserver.md).
 - **OSM-Fehler bleiben sichtbar.** Das Netz gleicht nichts aus, dafür gibt es `api.tag_issue`.
 
 ## Folgen
@@ -36,6 +44,8 @@ erste Grundlage geben, für Anordnungen oder Entwürfe reichen die Daten nicht.
   | Saarland | 41.734 | 23.363 | 25 s | 84 MB |
 
 - In der Datenbank belegt Berlin 135 MB, nach mehreren Läufen rund 255 MB, bis PostgreSQL alte Zeilen aufräumt.
+- Der Vergleich für die Kartenkacheln dauert in Berlin 1 s, ändert sich alles, rund 30 s. Die Kacheln sind etwa halb so
+  groß wie die der Parkstreifen.
 - In Berlin und Hamburg liegen rund 97 % der Stellplätze an Straßen im Netz, im Saarland 91 %. Die übrigen liegen fast
   alle an Zufahrten, die Beschreibung der Datei nennt beide Zahlen.
 - Der Ortsteil Neukölln ergibt für sich dieselben Abschnitte, Kennungen und Summen wie als Teil von Berlin, ebenso der

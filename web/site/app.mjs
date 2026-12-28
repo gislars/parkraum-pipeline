@@ -1,11 +1,13 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import COLORS from './colors.mjs'
 import {
-  $, DASHED, GERMAN, MANAGEMENT, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled, within,
+  $, DASHED, GERMAN, LIMITS, MANAGEMENT, RESTRICTIONS, areaSize, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, source as origin, swatch, titled, within,
 } from './common.mjs'
+import { markObject, placeBeside, unmarkObject } from './beside.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 import { MAX_OBJECTS, TYPES, gpx, josmObjects, josmPlace, objectsOf, sendToJosm } from './josm.mjs'
+import { comparison } from './streets.mjs'
 
 // `other` sammelt alle Werte, die hier nicht einzeln stehen, auch fehlende.
 const THEMES = {
@@ -170,6 +172,8 @@ const map = new maplibregl.Map({
       statistics: { ...source('statistics', 8), promoteId: 'id' },
       place: { type: 'geojson', data: NOTHING, attribution },
       street: { type: 'geojson', data: NOTHING, attribution },
+      // Angeklickte Stelle, wenn dort mehrere Flächen liegen
+      spot: { type: 'geojson', data: NOTHING },
       area: { type: 'geojson', data: NOTHING },
     },
     layers: [
@@ -317,9 +321,26 @@ let opacity = /^\d+$/.test(address.get('deckkraft')) ? Math.min(100, address.get
 map.addControl(new BackgroundControl({ value: chosenBackground, opacity, before: 'districts', changed: showBackground }), 'top-left')
 const loaded = new Promise((resolve) => map.once('style.load', resolve))
 
+const streets = comparison({
+  map,
+  loaded,
+  source: source('street_section'),
+  strips: LAYERS.segment.ids,
+  isStripsOn: () => LAYERS.segment.on,
+  showPopup: (...values) => showPopup(...values),
+  chosen() {
+    popup?.remove()
+    writeAddress()
+  },
+  shown: () => update(),
+})
+
 // ---- Auswahl: Aufteilung, abgewählte Klassen, Gebiet
 
 const hidden = Object.fromEntries(Object.keys(THEMES).map((key) => [key, new Set()]))
+const NOTHING_HIDDEN = new Set()
+/** Abgewählte Klassen. Sie gelten nur, solange die Karte Parkstreifen zeigt. */
+const off = (key) => (streets.isShown() ? NOTHING_HIDDEN : hidden[key])
 let place = null // gewähltes Gebiet aus api.statistics
 let placeGeometry = null // seine Grenze
 const regionNames = new Map() // Region je Kennung in api.statistics
@@ -348,6 +369,7 @@ function writeAddress() {
     gebiet: place?.id ?? wanted.place,
     strasse: street?.id ?? wanted.street,
     flaeche: area ? toAddress(area) : wanted.area && toAddress(wanted.area),
+    ansicht: streets.isOn() ? 'strassen' : undefined,
     thema: theme === 'parking_rule' ? undefined : theme,
     ohne: without.length ? without.join(',') : undefined,
     ebenen: layers.join() === 'segment' ? undefined : layers.join(','),
@@ -369,6 +391,7 @@ function showBackground(value, newOpacity) {
   for (const id of ['no_parking_edge', 'kerb_line_edge']) map.setPaintProperty(id, 'line-opacity', aerial ? 0.9 : 0)
   const isDark = aerial && opacity > 50
   map.setPaintProperty('segment_edge', 'line-color', isDark ? COLORS.white : COLORS.dark)
+  streets.onDark(isDark)
   map.setPaintProperty('cutout_edge', 'line-color', isDark ? COLORS.white : COLORS.dark)
   map.setPaintProperty('tag_issue', 'circle-stroke-color', isDark ? COLORS.white : COLORS.dark)
   for (const id of ['place', 'area_border']) map.setPaintProperty(id, 'line-color', isDark ? COLORS.white : COLORS.text)
@@ -382,11 +405,11 @@ const classOf = (key, value) => (known(key).includes(value) ? value : 'other')
 function cql() {
   const quoted = (values) => values.map((value) => `'${value}'`).join(',')
   return Object.keys(THEMES)
-    .filter((key) => hidden[key].size)
+    .filter((key) => off(key).size)
     .map((key) => {
-      const shown = known(key).filter((value) => !hidden[key].has(value))
-      if (hidden[key].has('other')) return shown.length ? `${key} IN (${quoted(shown)})` : `${key} = ''`
-      const without = known(key).filter((value) => hidden[key].has(value))
+      const shown = known(key).filter((value) => !off(key).has(value))
+      if (off(key).has('other')) return shown.length ? `${key} IN (${quoted(shown)})` : `${key} = ''`
+      const without = known(key).filter((value) => off(key).has(value))
       return `(${key} IS NULL OR ${key} NOT IN (${quoted(without)}))`
     })
     .join(' AND ')
@@ -396,12 +419,12 @@ function mapFilter() {
   // Einzelne Reststücke, auf die kein Fahrzeug passt, sähen sonst aus wie Parkplätze.
   const whole = ['!=', ['get', 'is_remnant'], true]
   const parts = Object.keys(THEMES)
-    .filter((key) => hidden[key].size)
+    .filter((key) => off(key).size)
     .map((key) => [
       'match',
       ['coalesce', ['get', key], ''],
-      ...known(key).flatMap((value) => [value, !hidden[key].has(value)]),
-      !hidden[key].has('other'),
+      ...known(key).flatMap((value) => [value, !off(key).has(value)]),
+      !off(key).has('other'),
     ])
   return ['all', whole, ...parts]
 }
@@ -491,7 +514,7 @@ function counts() {
   const sums = Object.fromEntries(Object.keys(values).map((key) => [key, 0]))
   for (const row of visible) {
     const others = Object.keys(THEMES).filter((key) => key !== theme)
-    if (others.some((key) => hidden[key].has(classOf(key, row[key])))) continue
+    if (others.some((key) => off(key).has(classOf(key, row[key])))) continue
     sums[classOf(theme, row[theme])] += row.capacity ?? 0
   }
   return sums
@@ -509,7 +532,7 @@ function note(text) {
 function showNumbers() {
   const sums = counts()
   const { values } = THEMES[theme]
-  const shown = sums && Object.keys(values).filter((key) => place || !hidden[theme].has(key))
+  const shown = sums && Object.keys(values).filter((key) => place || !off(theme).has(key))
   $('total-title').textContent = `Stellplätze ${countedWhere()}`
   if (place) {
     $('total').textContent = number(place.capacity)
@@ -524,8 +547,8 @@ function showNumbers() {
   const all = sums ? Object.values(sums).reduce((sum, value) => sum + value, 0) : 0
   $('classes').replaceChildren(
     ...Object.entries(values).map(([key, [label, color]]) => {
-      const off = hidden[theme].has(key)
-      const box = element('input', { type: 'checkbox', checked: !off })
+      const isOff = hidden[theme].has(key)
+      const box = element('input', { type: 'checkbox', checked: !isOff })
       box.addEventListener('change', () => {
         hidden[theme][box.checked ? 'delete' : 'add'](key)
         update()
@@ -535,7 +558,7 @@ function showNumbers() {
       bar.style.setProperty('--color', color)
       bar.style.setProperty('--share', all ? `${(100 * sums[key]) / all}%` : '0')
       const value = element('b', { textContent: sums ? number(sums[key]) : '' })
-      const row = element('label', { className: off ? 'off' : '' }, box, swatch(color), label, value, ...(sums ? [bar] : []))
+      const row = element('label', { className: isOff ? 'off' : '' }, box, swatch(color), label, value, ...(sums ? [bar] : []))
       if (all) row.title = `${number((100 * sums[key]) / all, 1)} %`
       return element('li', {}, row)
     }),
@@ -792,6 +815,7 @@ function showPen() {
 
 function dropArea() {
   popup?.remove()
+  streets.drop()
   pen.stop()
   area = null
   showPen()
@@ -1079,23 +1103,6 @@ const LOTS = {
   space: 'Einzelner Stellplatz',
 }
 const POSITIONS = { yes: 'nicht genauer erfasst' }
-const RESTRICTIONS = {
-  no_parking: 'eingeschränktes Halteverbot',
-  no_standing: 'Halten nur zum Ein- und Aussteigen',
-  no_stopping: 'absolutes Halteverbot',
-}
-const LIMITS = {
-  loading: 'Ladezone',
-  charging: 'nur zum Laden von Elektroautos',
-  disabled: 'Behindertenparkplatz',
-  disabled_private: 'Behindertenparkplatz',
-  taxi: 'nur Taxis',
-  car_sharing: 'nur Carsharing',
-  time_limited: 'Höchstparkdauer',
-  vehicle_restriction: 'nur bestimmte Fahrzeuge',
-  access_restriction: 'nur bestimmte Nutzer',
-  ...RESTRICTIONS,
-}
 // Listen kommen in Kacheln als Text an: {charging,time_limited}
 const listOf = (text) => (text ?? '').replace(/[{}"]/g, '').split(',').filter(Boolean)
 const limits = (text) => [...new Set(listOf(text).map((name) => LIMITS[name] ?? name))].join(', ')
@@ -1297,14 +1304,41 @@ map.on('mousemove', ({ point, lngLat, originalEvent }) => {
 map.on('mouseout', () => highlight())
 map.on('zoomend', () => map.getZoom() >= MIN_ZOOM && highlight())
 
+/** Öffnet das Fenster neben dem Objekt und markiert es. Freigehaltene Flächen überlappen sich, dort gilt die Stelle. */
+function showBeside(lngLat, content, { source, layer: { id }, properties, geometry }) {
+  const isSpot = source === 'cutout'
+  const isPoint = isSpot || geometry.type.endsWith('Point')
+  const keys = source === 'tag_issue' ? ['osm_type', 'osm_id'] : ['id']
+  const filter = ['all', ...keys.map((key) => ['==', ['get', key], properties[key]])]
+  const sourceLayer = `api.${source}`
+  // Ein Objekt kann in mehreren Kacheln liegen, jede enthält nur ihr Stück.
+  const pieces = isSpot ? [] : map.querySourceFeatures(source, { sourceLayer, filter })
+  const opened = showPopup(lngLat, content)
+  if (isSpot) map.getSource('spot').setData({ type: 'Point', coordinates: lngLat.toArray() })
+  // Bänder liegen unter ihrer Ebene, Ringe über allen.
+  const before = isPoint ? 'place' : Object.values(LAYERS).find(({ ids }) => ids.includes(id)).ids[0]
+  markObject(map, isSpot ? { source: 'spot' } : { source, 'source-layer': sourceLayer, filter }, isPoint, width, before)
+  opened.on('close', () => unmarkObject(map))
+  const arrange = () => placeBeside(map, opened, pieces.map((piece) => piece.geometry))
+  arrange()
+  return { opened, arrange }
+}
+
 map.on('click', (event) => press(event, 4))
 
 /** Klick auf die Karte oder Enter am Fadenkreuz */
 function press(event, reach) {
   if (pen.click(event)) return
+  streets.drop()
   const box = boxAround(event.point, reach)
   const feature = featureIn(box)
   if (!feature) {
+    const section = streets.at(box)
+    if (section) {
+      popup?.remove()
+      streets.open(section, event.lngLat).catch(console.error)
+      return
+    }
     const district = districtAt(event.point)
     if (district) pickPlace(district.properties.id, event.lngLat).catch(console.error)
     return
@@ -1323,7 +1357,7 @@ function press(event, reach) {
       ['Grund', reason],
       ['gilt für', streets],
     ]))
-    showPopup(event.lngLat, content)
+    showBeside(event.lngLat, content, feature)
     return
   }
   if (feature.source === 'tag_issue') {
@@ -1336,7 +1370,7 @@ function press(event, reach) {
       return
     }
     const content = element('div', { className: 'issues' }, ...unique.map(issue))
-    showPopup(event.lngLat, content)
+    showBeside(event.lngLat, content, feature)
     return
   }
   const p = feature.properties
@@ -1348,9 +1382,13 @@ function press(event, reach) {
     ...DETAILS[feature.source](p, lot),
     links(object, `${items(feature.source)}?id=${p.id}`),
   )
-  const opened = showPopup(event.lngLat, content())
+  const { opened, arrange } = showBeside(event.lngLat, content(), feature)
   if (feature.source === 'parking_entrance') {
-    lotOf(feature).then((lot) => lot && opened.isOpen() && opened.setDOMContent(asDialog(content(lot)))).catch(console.error)
+    lotOf(feature).then((lot) => {
+      if (!lot || !opened.isOpen()) return
+      opened.setDOMContent(asDialog(content(lot)))
+      arrange() // Das Fenster ist jetzt höher.
+    }).catch(console.error)
   }
 }
 
@@ -1374,12 +1412,14 @@ function describeAim() {
   let text = pen.aim(event)
   if (!text) {
     const feature = featureIn(boxAround(event.point, REACH))
+    const section = !feature && streets.at(boxAround(event.point, REACH))
     const district = !feature && districtAt(event.point)
     if (feature) {
       const [key, { label }] = Object.entries(LAYERS).find(([, { ids }]) => ids.includes(feature.layer.id))
       const kind = key === 'segment' ? `, ${named(theme, feature.properties[theme])}` : ''
       text = `${label}${kind}. Enter zeigt mehr.`
-    } else if (district) text = `${district.properties.name}. Enter wählt das Gebiet aus.`
+    } else if (section) text = `${streets.title(section)}. Enter zeigt mehr.`
+    else if (district) text = `${district.properties.name}. Enter wählt das Gebiet aus.`
     else text = 'Hier ist nichts eingetragen. Pfeiltasten verschieben die Karte, gedrückt halten geht schneller. Plus und Minus zoomen.'
   }
   if (aimText.textContent !== text) aimText.textContent = text

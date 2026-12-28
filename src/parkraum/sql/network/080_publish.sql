@@ -1,20 +1,28 @@
--- Tauscht das Netz dieser Region aus und entfernt das von Regionen, die es nicht mehr gibt.
-create view outdated_region as
-select name from target_region
-union all
-select s.region from (select distinct region from core.network_edge) as s
-where s.region not in (select r.name from meta.region as r);
+-- Tauscht das Netz dieser Region aus.
+-- `network_row` sind die Zeilen, die die Karte zeigt. Der Zeitpunkt der Berechnung zählt nicht mit.
+create view network_row as
+select
+    hash_record(jsonb_populate_record(s, '{"calculated_at": null}')) as hash,
+    s.geom
+from core.street_section as s
+inner join target_region as t on s.region = t.name;
+
+create table old_network_row as
+select
+    r.hash,
+    r.geom
+from network_row as r;
 
 delete from core.street_section
-where region in (select o.name from outdated_region as o);
+where region in (select t.name from target_region as t);
 delete from core.street_section_side
-where region in (select o.name from outdated_region as o);
+where region in (select t.name from target_region as t);
 delete from core.network_node
-where region in (select o.name from outdated_region as o);
+where region in (select t.name from target_region as t);
 delete from core.network_strip
-where region in (select o.name from outdated_region as o);
+where region in (select t.name from target_region as t);
 delete from core.network_edge
-where region in (select o.name from outdated_region as o);
+where region in (select t.name from target_region as t);
 
 insert into
     core.street_section (

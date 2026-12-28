@@ -9,6 +9,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 ### Hinzugefügt
 - **Straßennetz mit Parkdaten** in den Downloads: `street_network_<Region>.gpkg` enthält Stellplätze je Straße von
   Kreuzung zu Kreuzung und je Straßenseite, mit Stilen für QGIS ([ADR 0037](docs/adr/0037-strassennetz.md)).
+- **Stellplätze je Straße:** Die Karte zeigt sie auf Wunsch von Kreuzung zu Kreuzung. API und Kacheln haben dafür
+  `api.street_section`. Namen und Spalten sind vorläufig.
 
 ### Geändert
 - **Schräge Parkflächen:** Streifen und berechnete Stellplätze richten sich nach der Kante an der Straße. Benachbarte

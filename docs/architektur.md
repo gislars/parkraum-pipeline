@@ -102,7 +102,10 @@ zu Kreuzung mit ihren Stellplätzen, dazu Straßenseiten, Kanten, Knoten und Par
 veröffentlichte Ergebnis und `osm.road`. `070_check.sql` prüft die Summen und Kennungen, erst danach tauscht
 `080_publish.sql` die Tabellen `core.street_section`, `core.street_section_side` und `core.network_*` aus. Vor jedem
 Downloads-Lauf und jedem Export einer Region läuft das von selbst. `tools.py` schreibt daraus eine Datei mit allen Ebenen
-([ADR 0037](adr/0037-strassennetz.md)).
+([ADR 0037](adr/0037-strassennetz.md)). `090_changed_shape.sql` vergleicht alte und neue Zeilen für die Kartenkacheln.
+
+Die Karte liest `api.street_section` als Kacheln und beim Klick die Funktion `api.street_section_details`
+(`web/site/streets.mjs`). Beide sind vorläufig.
 
 ## Verlauf der Erfassung
 
@@ -125,12 +128,12 @@ Downloads-Lauf kommt der heutige Stand aus `sql/history_present.sql` dazu. Die W
 
 Die beiden letzten baut das Projekt selbst ([ADR 0031](adr/0031-dienste-selbst-bauen.md)).
 
-Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen
-vergleicht `changed_tiles.sql` alte und neue Zeilen. Kartenkacheln mit Unterschieden bekommen in
-`output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder Anfrage liest.
-Alle anderen bleiben gültig, auch wenn sie neu berechnet wurden. Neue Statistik betrifft nur die Kacheln mit
-Kennzahlen, neue Spalten oder eine entfernte Region betreffen alle. Browser fragen mit der Kennung nach (`ETag`) und
-laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welche nachlädt
+Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen vergleicht
+`changed_tiles.sql` alte und neue Zeilen, `map_tiles.sql` macht daraus Kacheln. Kartenkacheln mit Unterschieden
+bekommen in `output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder
+Anfrage liest. Alle anderen bleiben gültig, auch wenn sie neu berechnet wurden. Neue Statistik betrifft nur die Kacheln
+mit Kennzahlen, neue Spalten oder eine entfernte Region betreffen alle. Browser fragen mit der Kennung nach (`ETag`)
+und laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welche nachlädt
 ([ADR 0023](adr/0023-kachelspeicher.md)).
 Fällt der Kacheldienst aus, liefert der Webserver die gespeicherten Kacheln weiter.
 

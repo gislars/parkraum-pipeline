@@ -52,8 +52,10 @@ buffers=$(for name in amenity_parking_points amenity_parking_poly driveways high
 pages=$(cd web/site && printf '/%s ' *)
 for path in / $pages /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
     "/processing.parking_segments,processing.parking_segments_label/$tile" "/processing.parking_poly/$tile" \
-    "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" /tiles/ \
+    "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" \
+    "/tiles/api.street_section/$tile" /tiles/ \
     /api/api.html "/api/functions/api.search_street/items.json?query=a" \
+    "/api/functions/api.street_section_details/items.json?section_id=a" \
     "/api/collections/api.statistics/items.json?limit=1&transform=ST_PointOnSurface" /export/exports.json \
     /export/test/parking_segments_test.gpkg /export/test/region_test.geojson /export/test/history.json \
     /export/test/files.json; do

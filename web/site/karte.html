@@ -28,6 +28,18 @@
     </p>
   </section>
 
+  <fieldset>
+    <legend>Ansicht</legend>
+    <label><input type="radio" name="view" value="strips" checked> Parkstreifen</label>
+    <label><input type="radio" name="view" value="streets"> Stellplätze je Straße</label>
+    <p id="street-note" class="muted" role="status"></p>
+    <div id="street-key" hidden>
+      <h2>Stellplätze je 100 m Straße</h2>
+      <ul id="street-legend"></ul>
+      <p class="muted">Straße anklicken für Einzelheiten.</p>
+    </div>
+  </fieldset>
+
   <section aria-labelledby="total-title">
     <h2 id="total-title">Stellplätze im Kartenausschnitt</h2>
     <p id="total" aria-live="polite">–</p>

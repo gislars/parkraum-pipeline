@@ -9,12 +9,13 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
   Kacheln in temporären Tabellen. `000_input.sql` wählt die Rohdaten aus.
 - `src/parkraum/sql/checks/`: liefert eine Abfrage Zeilen, wird nicht veröffentlicht.
 - `src/parkraum/sql/publish.sql`: tauscht das Ergebnis der Kacheln in `core` aus.
-- `src/parkraum/sql/changed_tiles.sql`: welche Kartenkacheln sich geändert haben (ADR 0023).
+- `src/parkraum/sql/changed_tiles.sql`, `map_tiles.sql`: welche Kartenkacheln sich geändert haben (ADR 0023).
 - `src/parkraum/sql/core.sql`: Ergebnistabellen, öffentliche Views `api`, alte Schnittstelle `processing`.
   Deren Namen, Spalten und Typen lesen fremde Anwendungen: nie ändern (ADR 0021).
 - `web/`: Webserver, Startseite und Einstellungen für Kacheln und API. Limits je Besucher: `limits.conf` (ADR 0030).
 - `web/site/background.mjs`: Hintergründe der Karte und Luftbild je Region. Neue Region dort bei ihrem Land ergänzen.
 - `web/site/colors.mjs`: alle Farben der Karte und Diagramme, auch für die QGIS-Stile in `src/parkraum/qgis/`.
+- `web/site/density.mjs`: Klassen der Ansicht „Stellplätze je Straße“, gleich in den QGIS-Stilen.
 - `web/tileserv/`, `web/featureserv/`: Kacheldienst und API, selbst gebaut aus fremden Quellen (ADR 0031).
 - `proxy/`: Vorlagen für nginx und fail2ban auf dem Server, davon startet nichts in Docker.
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
@@ -39,7 +40,8 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Eine Änderung in `src/parkraum/lua/` verlangt einen neuen Import.
 - Neue Ausstanzregel: ein `insert into cutout` mit eigenem `reason`, dazu ein Integrationstest.
 - Jede Regeländerung beginnt mit einem Test aus OSM-Tags in `tests/integration/`.
-- Spalten in `api` nur ergänzen. Umbenennen oder Entfernen braucht ein ADR.
+- Spalten in `api` nur ergänzen. Umbenennen oder Entfernen braucht ein ADR, außer beim vorläufigen Straßennetz
+  (`street_section`, `street_section_details`).
 - Abweichungen von der alten Pipeline in `docs/migration.md` eintragen.
 - Nur größere Änderungen für Nutzer der Daten oder Befehle in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen,
   kurz und knapp, im selben Commit. Kleines wie geänderte Texte weglassen. Ist ein neuer Import nötig, gehört das

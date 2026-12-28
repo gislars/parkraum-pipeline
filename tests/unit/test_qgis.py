@@ -1,5 +1,6 @@
 """QGIS-Stile der Downloads: gültig und mit denselben Bezeichnungen und Farben wie die Karte."""
 
+import json
 import re
 from pathlib import Path
 from xml.etree import ElementTree
@@ -47,3 +48,18 @@ def test_parking_rules_look_like_on_the_map():
         assert category.get("label") == label
         used = {option.get("value") for option in symbols[category.get("symbol")].iter("Option")}
         assert "{dark}" in used if color == "DASHED" else f"{{{color}}}" in used
+
+
+@pytest.mark.parametrize(("layer", "share"), [("street_section", 1), ("street_section_side", 0.5)])
+def test_density_classes_are_the_same_as_on_the_map(layer, share):
+    """Auf einer Straßenseite gelten die halben Grenzen."""
+    text = (SITE / "density.mjs").read_text(encoding="utf-8")
+    settings = json.loads(text.rpartition("export default")[2])
+    root = ElementTree.parse(QGIS_STYLES / f"{layer}.qml")  # noqa: S314
+    filters = [rule.get("filter") for rule in root.iter("rule")]
+    assert all(f'"coverage_percent" < {settings["min_coverage"]}' in each for each in filters)
+    limits = [float(limit) for each in filters for limit in re.findall(r" < ([\d.]+)$", each)]
+    expected = [each["below"] * share for each in settings["classes"] if each["below"]]
+    assert limits == [*expected, settings["min_coverage"]]
+    colors = {option.get("value") for option in root.iter("Option")}
+    assert {f"{{scale_{each['color']}}}" for each in settings["classes"]} <= colors

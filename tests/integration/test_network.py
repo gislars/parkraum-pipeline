@@ -202,6 +202,76 @@ def test_new_run_replaces_the_old_one(border, command):
     ]
 
 
+def test_removed_region_leaves_nothing_behind(border):
+    regions.remove(border, "west")
+    for table in regions.NETWORK_TABLES:
+        rows = border.execute(f"select count(*) from core.{table} where region = 'west'")
+        assert rows.fetchone() == (0,), table
+
+
+def test_view_shows_a_section_of_two_regions_once(border):
+    # Liegt ganz in der Region west
+    regions.add_bbox(border, "mitte", "14.95,52.4,15.02,52.6")
+    assert pipeline.process(border, load_parameters()).failures == {}
+    pipeline.refresh_network(border, load_parameters())
+    (stored, single), (shown,) = (
+        border.execute(f"select {sql}").fetchone()
+        for sql in (
+            "count(*), count(distinct id) from core.street_section",
+            "count(*) from api.street_section",
+        )
+    )
+    assert stored > single == shown
+    # Auch das Fenster zählt jeden Parkstreifen nur einmal.
+    wrong = border.execute(
+        "select s.id, s.capacity, d.capacity from api.street_section as s"
+        " cross join lateral (select coalesce(sum(capacity), 0) as capacity"
+        " from api.street_section_details(s.id)) as d where s.capacity != d.capacity"
+    )
+    assert wrong.fetchall() == []
+
+
+def test_only_changed_streets_get_new_tiles(conn, run, osm, versions):
+    osm.way((0, 0), (100, 0), name="Allee", parking__left="lane")
+    osm.way((5000, 0), (5100, 0), name="Weg", parking__left="lane")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    first = versions()
+    pipeline.refresh_network(conn, load_parameters())
+    assert versions() == first
+    conn.execute("update core.street_section set capacity = 99 where name = 'Weg'")
+    pipeline.refresh_network(conn, load_parameters())
+    after = versions()
+    changed = [key for key in after if after[key] != first.get(key)]
+    # Bis Zoom 15 je Stufe höchstens zwei Kacheln, die andere Straße liegt 5 km entfernt.
+    at_15 = [key for key in changed if key[0] == 15]
+    assert 1 <= len(at_15) <= 2
+    assert len([key for key in first if key and key[0] == 15]) > len(at_15)
+
+
+def test_window_of_a_section_finds_sides_and_strips(conn, run, osm):
+    osm.way(
+        (0, 0),
+        (100, 0),
+        name="Allee",
+        parking__right="lane",
+        parking__right__restriction__conditional="no_stopping @ (Mo-Fr 07:00-18:00)",
+        parking__left="no",
+    )
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    ((section, capacity),) = conn.execute("select id, capacity from api.street_section").fetchall()
+    rows = conn.execute(
+        "select compass, capacity, restrictions_temporary, restriction_conditional"
+        " from api.street_section_details(%s) order by compass",
+        (section,),
+    )
+    assert rows.fetchall() == [
+        ("N", None, None, None),
+        ("S", capacity, ["no_stopping"], "no_stopping @ (Mo-Fr 07:00-18:00)"),
+    ]
+
+
 def test_download_holds_every_layer_with_style_and_descriptions(border, command, tmp_path):
     code, output = command("export", tmp_path, "--region", "west")
     assert code == 0, output
@@ -220,7 +290,7 @@ def test_download_holds_every_layer_with_style_and_descriptions(border, command,
         assert dict(styled) == dict.fromkeys(NETWORK_LAYERS, 1)
 
         manual = DOCUMENT.read_text(encoding="utf-8").partition("\n## Straßennetz\n")[2]
-        manual = manual.partition("\n## ")[0]
+        manual = manual.partition("\n## api.region\n")[0]
         for layer in layers:
             columns = {row[1] for row in file.execute(f"pragma table_info({layer})")}
             described = dict(
