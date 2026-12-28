@@ -454,9 +454,9 @@ function requestUrl() {
 
 function showRequest() {
   const url = requestUrl()
-  // Lesbar anzeigen; die Verweise behalten die maskierte Fassung.
+  // Erscheint nur, wenn das Kopieren scheitert. Lesbar; der Verweis behält die maskierte Fassung.
   $('request').textContent = decodeURIComponent(url.href.replaceAll('+', ' '))
-  $('open').href = $('save').href = url
+  $('save').href = url
 }
 
 /** Kopiert und meldet das Ergebnis kurz auf dem Knopf. */
@@ -473,6 +473,7 @@ async function copy(button, text, onError) {
 }
 $('copy').addEventListener('click', () =>
   copy($('copy'), requestUrl().href, () => {
+    $('request').hidden = false
     getSelection().selectAllChildren($('request'))
     return 'Markiert, bitte selbst kopieren'
   }),
