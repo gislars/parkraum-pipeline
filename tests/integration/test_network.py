@@ -288,6 +288,11 @@ def test_download_holds_every_layer_with_style_and_descriptions(border, command,
             "select f_table_name, length(styleQML) > 0 from layer_styles where useAsDefault"
         ).fetchall()
         assert dict(styled) == dict.fromkeys(NETWORK_LAYERS, 1)
+        types = dict(
+            file.execute("select table_name, geometry_type_name from gpkg_geometry_columns")
+        )
+        assert types["street_section"] == "MULTILINESTRING"
+        assert types["network_node"] == "POINT"
 
         manual = DOCUMENT.read_text(encoding="utf-8").partition("\n## Straßennetz\n")[2]
         manual = manual.partition("\n## api.region\n")[0]

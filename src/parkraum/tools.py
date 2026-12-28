@@ -222,6 +222,7 @@ def export(
     target.mkdir(parents=True, exist_ok=True)
     source = _source(conn)
     columns = _statistics_columns(conn)
+    types = _geometry_types(conn)
     written = [_write_note(target, source, columns)]
     for layer in EXPORT_LAYERS:
         if layer == "statistics":
@@ -229,9 +230,9 @@ def export(
         else:
             where = _inside(f"api.{layer}", region) if region else ""
         query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
-        written.append(
-            _write(target / f"{layer}{suffix}.{file_format}", query, source, style=layer)
-        )
+        path = target / f"{layer}{suffix}.{file_format}"
+        geometry = types.get(f"api.{layer}")
+        written.append(_write(path, query, source, style=layer, geometry=geometry))
     if region is not None and file_format == "gpkg":
         written.append(_write_network(conn, target / f"street_network_{region}.gpkg", region))
     names = ", ".join(f"t.{name}" for name in columns)
@@ -286,10 +287,12 @@ def _write_region(target: Path, region: str) -> list[Path]:
         written = export(conn, target, "gpkg", region)
         row = conn.execute(_REGION_SUMMARY, {"region": region}).fetchone()
         source = _source(conn)
+        types = _geometry_types(conn)
     for table in OLD_TABLES:
         where = _inside(f"processing.{table}", region)
         query = f"select t.* from processing.{table} as t{where}"  # noqa: S608
-        written.append(_write(folder / f"{table}_{region}.gpkg", query, source))
+        path = folder / f"{table}_{region}.gpkg"
+        written.append(_write(path, query, source, geometry=types.get(f"processing.{table}")))
     summary = json.dumps(row[0] if row else None, ensure_ascii=False)
     # Zwei Namen für dieselbe Datei, wie auf dem alten Server.
     for name in (f"summary_{region}", f"region_{region}"):
@@ -499,12 +502,14 @@ def write_text(path: Path, content: str) -> Path:
     return path
 
 
-def _write(
+def _write(  # noqa: PLR0913 - Zusätze nur für einzelne Formate
     path: Path,
     query: str,
     source: dict[str, str],
     columns: dict[str, str] | None = None,
+    *,
     style: str | None = None,
+    geometry: str | None = None,
 ) -> Path:
     """Schreibt erst vollständig und ersetzt dann: keine halben Dateien."""
     driver = {**EXPORT_DRIVERS, **TABLE_DRIVERS}[path.suffix[1:]]
@@ -514,6 +519,8 @@ def _write(
     # Excel erlaubt für Tabellenblätter nur 31 Zeichen, mit langem Namen der Region wären es mehr.
     layer = "statistics" if driver == "XLSX" else path.stem
     options = ["-sql", query, "-nln", layer, *_source_options(driver, source)]
+    if driver == "GPKG":
+        options += _type_options(geometry)
     _run(["ogr2ogr", "-f", driver, str(partial), database, *options])
     if driver == "XLSX":
         _add_sheets(partial, source, columns or {})
@@ -523,6 +530,20 @@ def _write(
     return path
 
 
+def _geometry_types(conn: Connection) -> dict[str, str]:
+    """Geometrietyp je Tabelle, ohne Tabellen mit verschiedenen Arten."""
+    rows = conn.execute(
+        "select f_table_schema || '.' || f_table_name, type from geometry_columns"
+        " where f_table_schema in ('api', 'core', 'processing') and type <> 'GEOMETRY'"
+    )
+    return dict(rows.fetchall())
+
+
+def _type_options(geometry: str | None) -> list[str]:
+    """Bei einer Abfrage kennt ogr2ogr den Typ nicht und trägt ihn als unbekannt ein."""
+    return ["-nlt", geometry] if geometry else []
+
+
 def _write_network(conn: Connection, path: Path, region: str) -> Path:
     """Straßennetz einer Region: alle Ebenen in einer Datei, weil sie aufeinander verweisen."""
     source = _source(conn)
@@ -530,9 +551,11 @@ def _write_network(conn: Connection, path: Path, region: str) -> Path:
     partial.unlink(missing_ok=True)
     database = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
     columns = {}
+    types = _geometry_types(conn)
     for layer in NETWORK_LAYERS:
         query, columns[layer] = _network_query(conn, layer, region)
         options = ["-sql", query, "-nln", layer, *_source_options("GPKG", source)]
+        options += _type_options(types.get(f"core.{layer}"))
         update = ["-update"] if partial.exists() else []
         _run(["ogr2ogr", "-f", "GPKG", *update, str(partial), database, *options])
     styles = {layer: qgis_style(style) or "" for layer, style in NETWORK_LAYERS.items()}
