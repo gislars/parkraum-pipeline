@@ -306,6 +306,128 @@ create table core.street (
 );
 create index on core.street using gist (geom);
 
+-- Straßennetz je Region, neu berechnet auf Abruf (sql/network). An einer Grenze kann eine Kante in
+-- zwei Regionen stehen, ihre Kennung ist dann dieselbe.
+create table core.street_section (
+    region text not null,
+    id text not null,
+    name text,
+    highway text not null,
+    from_street text,
+    to_street text,
+    from_junction_id bigint not null,
+    to_junction_id bigint not null,
+    from_geom geometry (point, 4326) not null,
+    to_geom geometry (point, 4326) not null,
+    is_dual_carriageway boolean not null,
+    length_m double precision not null,
+    coverage_percent double precision,
+    parking_m double precision not null,
+    capacity_per_100_m double precision not null,
+    capacity_median integer not null,
+    capacity integer not null,
+    capacity_estimated integer not null,
+    capacity_on_kerb integer not null,
+    capacity_rule_free integer not null,
+    capacity_rule_paid integer not null,
+    capacity_rule_mixed integer not null,
+    capacity_rule_residents integer not null,
+    capacity_rule_reserved integer not null,
+    capacity_rule_unknown integer not null,
+    capacity_unrestricted integer not null,
+    capacity_restricted_temporary integer not null,
+    capacity_loading integer not null,
+    capacity_loading_temporary integer not null,
+    calculated_at timestamptz not null,
+    geom geometry (multilinestring, 4326) not null,
+    primary key (region, id)
+);
+create index on core.street_section using gist (geom);
+
+create table core.street_section_side (
+    region text not null,
+    id text not null,
+    street_section_id text not null,
+    edge_id text not null,
+    -- in Richtung der Kante
+    side text not null,
+    -- Himmelsrichtung, in der diese Seite liegt: N, NE, E und so weiter. Ein Ring hat keine.
+    compass text,
+    is_median boolean not null,
+    from_street text,
+    to_street text,
+    length_m double precision not null,
+    coverage_percent double precision,
+    parking_m double precision not null,
+    no_parking_m double precision not null,
+    capacity integer not null,
+    capacity_estimated integer not null,
+    capacity_on_kerb integer not null,
+    capacity_rule_free integer not null,
+    capacity_rule_paid integer not null,
+    capacity_rule_mixed integer not null,
+    capacity_rule_residents integer not null,
+    capacity_rule_reserved integer not null,
+    capacity_rule_unknown integer not null,
+    capacity_unrestricted integer not null,
+    capacity_restricted_temporary integer not null,
+    capacity_loading integer not null,
+    capacity_loading_temporary integer not null,
+    geom geometry (linestring, 4326) not null,
+    primary key (region, id)
+);
+create index on core.street_section_side (street_section_id);
+create index on core.street_section_side using gist (geom);
+
+create table core.network_edge (
+    region text not null,
+    id text not null,
+    street_section_id text,
+    name text,
+    highway text not null,
+    from_node_id bigint not null,
+    to_node_id bigint not null,
+    from_street text,
+    to_street text,
+    is_oneway boolean not null,
+    is_dual_carriageway boolean not null,
+    -- Stück im Inneren einer Kreuzung, ohne Stellplätze
+    is_connector boolean not null,
+    length_m double precision not null,
+    capacity integer not null,
+    capacity_left integer not null,
+    capacity_right integer not null,
+    lane_width_min_m double precision,
+    way_ids bigint[] not null,
+    geom geometry (linestring, 4326) not null,
+    primary key (region, id)
+);
+create index on core.network_edge using gist (geom);
+
+create table core.network_node (
+    region text not null,
+    id bigint not null,
+    junction_id bigint not null,
+    kind text not null,
+    arms integer not null,
+    geom geometry (point, 4326) not null,
+    primary key (region, id)
+);
+
+-- Parkstreifen mit ihrer Lage auf der Kante, alle übrigen Angaben stehen am Segment
+create table core.network_strip (
+    region text not null,
+    edge_id text not null,
+    segment_id bigint not null,
+    side text not null,
+    start_m double precision not null,
+    end_m double precision not null,
+    length_m double precision not null,
+    capacity integer,
+    geom geometry (linestring, 4326) not null
+);
+create index on core.network_strip (region, edge_id);
+
 create view api.kerb_line as
 select
     id,

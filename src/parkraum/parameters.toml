@@ -54,6 +54,12 @@ statistics_min_coverage = 0.75 # ab diesem Anteil erfasster Straßenseiten gelte
 cutout_width_m = 2        # so breit zeigt die Karte freigehaltene Stellen, ohne Einfluss auf Stellplätze
 remnant_gap_m = 0.3       # so weit reicht ein Segment ohne Stellplatz höchstens an das nächste, sonst steht es allein
 label_offset_m = 3.6      # Beschriftung in Karten so weit neben dem Parkstreifen
+network_context_m = 500   # Straßennetz: so weit um eine Region zählen Straßen mit, damit Kreuzungen an der Grenze vollständig sind
+network_connector_m = 25  # kürzere Stücke zwischen zwei Kreuzungen ohne Stellplätze liegen im Inneren einer Kreuzung
+network_junction_m = 100  # dasselbe, wenn beide Enden schon zur selben Kreuzung gehören
+network_lane_min_m = 5    # erst ab dieser Länge zählt ein Parkstreifen für die schmalste Stelle der Fahrgasse
+carriageway_gap_m = 40    # so weit liegen zwei Richtungsfahrbahnen derselben Straße höchstens auseinander
+carriageway_beside_share = 0.5 # so viel der kürzeren Fahrbahn muss dabei neben der längeren verlaufen
 context_m = 120           # so weit beeinflusst ein Objekt andere; größer als alle Reichweiten oben
 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist

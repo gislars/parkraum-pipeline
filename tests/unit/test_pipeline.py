@@ -17,6 +17,7 @@ from parkraum.config import load_parameters
         # Laufen nur mit den Kennzahlen, nach der Berechnung.
         ("statistics.sql", False),
         ("street.sql", False),
+        ("network/010_way.sql", False),
         # Rechte des Prüfdienstes
         ("monitor_role.sql", False),
     ],

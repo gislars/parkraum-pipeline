@@ -95,6 +95,14 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 Ergebnis und füllt `api.statistics`, siehe [ADR 0020](adr/0020-statistik.md). Direkt danach
 schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
 
+## Straßennetz
+
+`sql/network/` ist ebenfalls keine Stufe. `parkraum network` berechnet daraus je Region Straßenabschnitte von Kreuzung
+zu Kreuzung mit ihren Stellplätzen, dazu Straßenseiten, Kanten, Knoten und Parkstreifen. Grundlage sind das
+veröffentlichte Ergebnis und `osm.road`. `070_check.sql` prüft die Summen und Kennungen, erst danach tauscht
+`080_publish.sql` die Tabellen `core.street_section`, `core.street_section_side` und `core.network_*` aus. Noch liest sie
+niemand, Download und Karte folgen ([ADR 0037](adr/0037-strassennetz.md)).
+
 ## Verlauf der Erfassung
 
 `meta.history` hält je Gebiet und Tag fest, wie viele Kilometer Straßenseite im heutigen Schema, nur im alten oder gar

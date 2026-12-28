@@ -169,6 +169,20 @@ def downloads(
 
 
 @app.command()
+def network(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
+    """Straßennetz mit Parkdaten je Region neu berechnen."""
+    values = load_parameters(parameters)
+    with connect() as conn:
+        pipeline.refresh_network(conn, values)
+        rows = conn.execute(
+            "select region, count(*), sum(capacity) from core.street_section"
+            " group by region order by region"
+        ).fetchall()
+    for region, sections, capacity in rows:
+        typer.echo(f"{region}: {sections} Straßenabschnitte, {capacity} Stellplätze")
+
+
+@app.command()
 def statistics(parameters: ParametersOption = DEFAULT_PARAMETERS) -> None:
     """Kennzahlen je Region und Verwaltungsgebiet neu berechnen und zeigen."""
     values = load_parameters(parameters)

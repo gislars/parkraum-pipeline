@@ -33,6 +33,7 @@ BATCH_SIZE = 100
 KEEP_RUNS = "90 days"
 STATISTICS = "statistics.sql"
 STREETS = "street.sql"
+NETWORK = "network"
 STAMP = "stamp.sql"
 FOLLOW = "follow.sql"
 MONITOR = "monitor_role.sql"
@@ -152,6 +153,38 @@ def refresh_statistics(conn: Connection, parameters: Parameters) -> None:
             execute(conn, SQL_DIR / STREETS)
         tile_version.mark_statistics()
         conn.execute("discard temp")
+
+
+def refresh_network(conn: Connection, parameters: Parameters) -> None:
+    """Berechnet das Straßennetz jeder Region aus dem veröffentlichten Ergebnis neu (ADR 0037)."""
+    if conn.execute("select to_regclass('core.street_section')").fetchone() == (None,):
+        raise ParkraumError(
+            "Es gibt noch kein Ergebnis dieser Version. Zuerst `parkraum process` ausführen."
+        )
+    busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
+    with lock(conn, LOCK_RESULT, busy, shared=True):
+        require_raw_data(conn)
+        found = conn.execute(
+            "select r.name, meta.utm_srid(meta.cell_x(m.geom), meta.cell_y(m.geom))"
+            " from meta.region as r cross join lateral st_centroid(r.geom) as m (geom)"
+            " order by r.name"
+        ).fetchall()
+        for region, srid in found:
+            # Je Region eine Transaktion: Leser sehen den alten oder den neuen Stand.
+            with conn.transaction():
+                conn.execute("set local search_path to pg_temp, public")
+                conn.execute("create table target_region as select %s::text as name", (region,))
+                _load_parameters(conn, parameters, srid)
+                _compute_network(conn, region)
+            conn.execute("discard temp")
+
+
+def _compute_network(conn: Connection, region: str) -> None:
+    for path in sorted((SQL_DIR / NETWORK).glob("*.sql")):
+        cursor = execute(conn, path)
+        if path.stem.endswith("_check") and (failures := cursor.fetchall()):
+            names = ", ".join(str(row[0]) for row in failures)
+            raise ParkraumError(f"Straßennetz der Region {region} nicht veröffentlicht: {names}")
 
 
 def _run_jobs(
@@ -337,6 +370,7 @@ def _fingerprint(parameters: Parameters) -> str:
         SQL_DIR / name
         for name in ("core.sql", STATISTICS, STREETS, STAMP, FOLLOW, MONITOR, *HISTORY)
     }
+    paths -= set((SQL_DIR / NETWORK).glob("*.sql"))
     for path in sorted(paths):
         digest.update(path.read_bytes())
     return digest.hexdigest()

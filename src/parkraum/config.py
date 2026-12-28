@@ -63,6 +63,12 @@ GENERAL_KEYS = (
     "cutout_width_m",
     "remnant_gap_m",
     "label_offset_m",
+    "network_context_m",
+    "network_connector_m",
+    "network_junction_m",
+    "network_lane_min_m",
+    "carriageway_gap_m",
+    "carriageway_beside_share",
     "context_m",
 )
 ORIENTATIONS = ("parallel", "diagonal", "perpendicular")

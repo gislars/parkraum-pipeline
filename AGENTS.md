@@ -18,6 +18,7 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - `web/tileserv/`, `web/featureserv/`: Kacheldienst und API, selbst gebaut aus fremden Quellen (ADR 0031).
 - `proxy/`: Vorlagen für nginx und fail2ban auf dem Server, davon startet nichts in Docker.
 - `src/parkraum/sql/statistics.sql`: Kennzahlen je Gebiet, läuft beim Export und mit `parkraum statistics`.
+- `src/parkraum/sql/network/`: Straßennetz mit Parkdaten je Region, läuft mit `parkraum network` (ADR 0037).
 - `src/parkraum/sql/queue/`: welche Kacheln neu berechnet werden müssen.
 - `src/parkraum/parameters.toml`: alle fachlichen Zahlen.
 - `src/parkraum/history.py` und `src/parkraum/sql/history*.sql`: Verlauf der Erfassung, ohne Einfluss auf das
