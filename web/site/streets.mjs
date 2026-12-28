@@ -1,8 +1,9 @@
 // Ansicht „Stellplätze je Straße“: Stellplätze je 100 m von Kreuzung zu Kreuzung (ADR 0037)
 import SETTINGS from './density.mjs'
-import { placeBeside } from './beside.mjs'
+import { linesOf, placeBeside } from './beside.mjs'
 import COLORS from './colors.mjs'
 import { $, LIMITS, MANAGEMENT, base, element, getJson, items, number } from './common.mjs'
+import { links, osmLink } from './links.mjs'
 
 const SOURCE = 'street_section'
 const NO_NAME = 'Straße ohne Namen'
@@ -138,8 +139,38 @@ function summary(section) {
   return section.capacity ? `${count} bekannt, Parken überwiegend nicht erfasst` : 'Parken überwiegend nicht erfasst'
 }
 
+const waysOf = (rows) => [...new Set(rows.flatMap(({ way_ids: ways }) => ways))].map((id) => `way/${id}`)
+
+/** Aufklappbare Liste der Ways und eigens erfassten Parkflächen, je mit den Stellplätzen aus ihren Angaben */
+function sources(rows) {
+  const ways = waysOf(rows)
+  const counts = new Map(ways.map((object) => [object, 0]))
+  for (const { way_id: way, area_id: area, node_id: node, capacity } of rows) {
+    if (!way) continue // Seite ohne Parkstreifen
+    const object = node ? `node/${node}` : area ? `${area < 0 ? 'relation' : 'way'}/${Math.abs(area)}` : `way/${way}`
+    counts.set(object, (counts.get(object) ?? 0) + (capacity ?? 0))
+  }
+  // Bei einem einzigen Way stünde hier nur noch einmal der Verweis der Zeile darüber.
+  if (counts.size === 1) return []
+  const isWay = ([object]) => ways.includes(object)
+  const isNode = ([object]) => object.startsWith('node/')
+  const groups = [
+    ['OSM-Way', 'OSM-Ways', [...counts].filter(isWay)],
+    ['Parkfläche', 'Parkflächen', [...counts].filter((entry) => !isWay(entry) && !isNode(entry))],
+    ['Einzelpunkt', 'Einzelpunkte', [...counts].filter(isNode)],
+  ].filter(([, , found]) => found.length)
+  const nameOf = ([one, many, { length }]) => (length === 1 ? one : many)
+  return [element('details', {},
+    element('summary', { textContent: `Aus ${groups.map((group) => `${number(group[2].length)} ${nameOf(group)}`).join(', ')}` }),
+    ...groups.flatMap((group) => [
+      ...(groups.length > 1 ? [element('h4', { textContent: nameOf(group) })] : []),
+      element('ul', {}, ...group[2].map(([object, count]) =>
+        element('li', {}, osmLink(object, object.split('/')[1]), count ? `: ${places(count)}` : ''))),
+    ]))]
+}
+
 /** Inhalt des Fensters. `rows` sind Seiten und Parkstreifen, sie fehlen, wenn die API nicht antwortet. */
-function describe(section, rows) {
+function describe(section, rows, place, points) {
   const { capacity, capacity_estimated: calculated } = section
   const table = (caption, entries) => element('table', {}, element('caption', { textContent: caption }),
     element('tbody', {}, ...entries.map(([name, count]) => element('tr', {},
@@ -160,6 +191,10 @@ function describe(section, rows) {
       element('h4', { textContent: 'Zeitweise eingeschränkt' }),
       element('ul', {}, ...sumBy(limited, timesOf).sort(([, a], [, b]) => b - a)
         .map(([text, count]) => element('li', { textContent: `${places(count)}: ${text}` }))),
+    ] : []),
+    ...(rows?.length ? [
+      ...links(waysOf(rows), `${items(SOURCE)}?${new URLSearchParams({ id: section.id })}`, place, points),
+      ...sources(rows),
     ] : []),
     ...(rows ? [] : [element('p', { className: 'muted', textContent: 'Weitere Angaben lassen sich gerade nicht laden.' })]))
 }
@@ -278,11 +313,17 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
       const rows = await detailsOf(section.id).catch((error) => console.error(error))
       // Inzwischen kann etwas anderes gewählt sein.
       if (chosen !== section.id || !isOn()) return
-      const popup = showPopup(lngLat, describe(section, rows))
-      choose(section.id)
       // Eine Straße kann in mehreren Kacheln liegen, jede enthält nur ihr Stück.
       const pieces = map.querySourceFeatures(SOURCE, { sourceLayer: `api.${SOURCE}`, filter: only(section.id) })
-      placeBeside(map, popup, pieces.map(({ geometry }) => geometry))
+        .map(({ geometry }) => geometry)
+      const ends = [[section.from_lon, section.from_lat], [section.to_lon, section.to_lat]]
+      const points = [...ends, ...pieces.flatMap(linesOf).flat()]
+      const popup = showPopup(lngLat, describe(section, rows, lngLat.toArray(), points))
+      choose(section.id)
+      const arrange = () => placeBeside(map, popup, pieces)
+      arrange()
+      // Aufgeklappt ist das Fenster höher und könnte unten aus der Karte ragen.
+      popup.getElement().querySelector('details')?.addEventListener('toggle', arrange)
       popup.on('close', () => chosen === section.id && choose())
     },
     drop: () => isReady && choose(),

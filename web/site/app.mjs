@@ -6,7 +6,8 @@ import {
 import { markObject, placeBeside, unmarkObject } from './beside.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
-import { MAX_OBJECTS, TYPES, gpx, josmObjects, josmPlace, objectsOf, sendToJosm } from './josm.mjs'
+import { MAX_OBJECTS, TYPES, gpx, josmObjects, objectsOf, sendToJosm } from './josm.mjs'
+import { links } from './links.mjs'
 import { comparison } from './streets.mjs'
 
 // `other` sammelt alle Werte, die hier nicht einzeln stehen, auch fehlende.
@@ -439,8 +440,9 @@ function isVisible({ geometry }) {
 
 const bbox = () => map.getBounds().toArray().flat().map((value) => value.toFixed(5)).join(',')
 
+/** Adresse der Daten, die Karte und Zahlen gerade zeigen */
 function requestUrl() {
-  const url = new URL(items(place ? 'statistics' : 'segment'))
+  const url = new URL(items(place ? 'statistics' : streets.isShown() ? 'street_section' : 'segment'))
   if (place) {
     url.searchParams.set('id', place.id)
   } else {
@@ -1201,45 +1203,22 @@ async function lotOf({ properties: { kind }, geometry: { coordinates: [x, y] } }
     .sort((a, b) => a.id - b.id)[0]
 }
 
-const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
-/** Verweise zum Objekt in OpenStreetMap, `object` wie way/123 */
-const links = (object, json, ...editors) =>
-  element(
-    'p',
-    { className: 'links' },
-    link('OpenStreetMap', `https://www.openstreetmap.org/${object}`),
-    ...(editors.length ? editors : [link('Bearbeiten', editUrl(object))]),
-    link('JSON', json),
-  )
-const editUrl = (object) => `https://www.openstreetmap.org/edit?${object.replace('/', '=')}`
-
 const ISSUE_KEYS = ['osm_type', 'osm_id', 'side', 'code']
 /** Ein Hinweis aus api.tag_issue. Er kann falsch sein, deshalb die Bitte um Prüfung. */
 function issue({ properties, geometry }) {
   const { osm_type: type, osm_id: id, side, code, detail } = properties
   const [, title, advice] = ISSUES[code] ?? [, 'Hinweis']
   const object = `${TYPES[type]}/${id}`
-  const status = element('p', { className: 'muted', role: 'status' })
-  // Als Verweis lässt er sich auch dann öffnen, wenn der Browser die Anfrage der Seite an JOSM sperrt.
-  const josm = link('In JOSM öffnen', josmPlace(properties, geometry.coordinates))
-  josm.addEventListener('click', async (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return
-    event.preventDefault()
-    status.textContent = 'JOSM lädt …'
-    status.textContent = (await sendToJosm(josm.href)) ?? 'An JOSM übergeben.'
-  })
   return details(
     title,
     [['Befund', detail], ...pick({ side }, ...(side ? ['side'] : []))],
     ...(advice ? [element('p', { textContent: advice })] : []),
     element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort oder im Luftbild zu erkennen ist.' }),
-    links(
-      object,
+    ...links(
+      [object],
       `${items('tag_issue')}?osm_type=${type}&osm_id=${id}`,
-      link('In iD öffnen', `${editUrl(object)}&editor=id`),
-      josm,
+      geometry.coordinates,
     ),
-    status,
   )
 }
 
@@ -1305,20 +1284,23 @@ map.on('mousemove', ({ point, lngLat, originalEvent }) => {
 map.on('mouseout', () => highlight())
 map.on('zoomend', () => map.getZoom() >= MIN_ZOOM && highlight())
 
-/** Öffnet das Fenster neben dem Objekt und markiert es. Freigehaltene Flächen überlappen sich, dort gilt die Stelle. */
+/**
+ * Öffnet das Fenster neben dem Objekt und markiert es. Freigehaltene Flächen überlappen sich, dort gilt die Stelle.
+ * Auch bei Stellplätzen gilt die Stelle: Ihre Kennung kann größer als 2^53 sein, gerundet träfe sie auch Nachbarn.
+ */
 function showBeside(lngLat, content, { source, layer: { id }, properties, geometry }) {
-  const isSpot = source === 'cutout'
-  const isPoint = isSpot || geometry.type.endsWith('Point')
+  const spot = { cutout: { type: 'Point', coordinates: lngLat.toArray() }, space: geometry }[source]
+  const isPoint = spot || geometry.type.endsWith('Point')
   const keys = source === 'tag_issue' ? ['osm_type', 'osm_id'] : ['id']
   const filter = ['all', ...keys.map((key) => ['==', ['get', key], properties[key]])]
   const sourceLayer = `api.${source}`
   // Ein Objekt kann in mehreren Kacheln liegen, jede enthält nur ihr Stück.
-  const pieces = isSpot ? [] : map.querySourceFeatures(source, { sourceLayer, filter })
+  const pieces = spot ? [{ geometry: spot }] : map.querySourceFeatures(source, { sourceLayer, filter })
   const opened = showPopup(lngLat, content)
-  if (isSpot) map.getSource('spot').setData({ type: 'Point', coordinates: lngLat.toArray() })
+  if (spot) map.getSource('spot').setData(spot)
   // Bänder liegen unter ihrer Ebene, Ringe über allen.
   const before = isPoint ? 'place' : Object.values(LAYERS).find(({ ids }) => ids.includes(id)).ids[0]
-  markObject(map, isSpot ? { source: 'spot' } : { source, 'source-layer': sourceLayer, filter }, isPoint, width, before)
+  markObject(map, spot ? { source: 'spot' } : { source, 'source-layer': sourceLayer, filter }, isPoint, width, before)
   opened.on('close', () => unmarkObject(map))
   const arrange = () => placeBeside(map, opened, pieces.map((piece) => piece.geometry))
   arrange()
@@ -1378,10 +1360,12 @@ function press(event, reach) {
   const object = feature.source === 'parking_entrance'
     ? `node/${p.id}`
     : p.osm_id ? `${TYPES[p.osm_type]}/${p.osm_id}` : `way/${p.way_id}`
+  // Die Kennung eines Stellplatzes rundet JavaScript, deshalb alle Plätze des Abschnitts.
+  const query = feature.source === 'space' ? `segment_id=${p.segment_id}&limit=10000` : `id=${p.id}`
   // Namen stammen aus OpenStreetMap, deshalb nur als Text einsetzen.
   const content = (lot) => details(
     ...DETAILS[feature.source](p, lot),
-    links(object, `${items(feature.source)}?id=${p.id}`),
+    ...links([object], `${items(feature.source)}?${query}`, event.lngLat.toArray()),
   )
   const { opened, arrange } = showBeside(event.lngLat, content(), feature)
   if (feature.source === 'parking_entrance') {

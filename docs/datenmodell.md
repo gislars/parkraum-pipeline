@@ -380,7 +380,8 @@ addieren**, es sind dieselben Plätze.
 Nur im Download steht zusätzlich `calculated_at`, der Zeitpunkt der Berechnung.
 
 Seiten und Parkstreifen eines Abschnitts mit Regeln und Zeiten liefert
-`/api/functions/api.street_section_details/items.json?section_id=…`, ebenfalls vorläufig.
+`/api/functions/api.street_section_details/items.json?section_id=…`, ebenfalls vorläufig. `way_ids` nennt dort die
+OSM-Ways des Straßenstücks, `way_id`, `area_id` und `node_id` die Herkunft des Parkstreifens wie in `api.segment`.
 
 ## api.region
 Angelegte Regionen mit `name`, `source` (Herkunft der Grenze) und `geom`. Objekte einer Region findet

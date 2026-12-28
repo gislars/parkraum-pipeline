@@ -122,6 +122,8 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; }
 .maplibregl-popup-content caption { padding: .6rem 0 .1rem; font-weight: 700; text-align: left; }
 .maplibregl-popup-content :is(p, ul) { margin: .1rem 0; }
 .maplibregl-popup-content h4 { margin: .6rem 0 .1rem; font-size: inherit; }
+.maplibregl-popup-content summary { margin-top: .6rem; cursor: pointer; }
+.maplibregl-popup-content details ul { padding-left: 1.2rem; }
 /* Das Fenster ist hoch, sonst verdeckt die Auswahl des Hintergrunds seine Überschrift. */
 .maplibregl-popup { z-index: 3; }
 /* Das Fenster steht frei neben dem Objekt, zu ihm gehört es durch das Band. */

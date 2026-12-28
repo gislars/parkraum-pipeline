@@ -6,7 +6,7 @@ const [BAND, MARGIN, STEP, GRID] = [20, 8, 8, 16]
 const HIDDEN = 40 // So viele Pixel weiter weg darf das Fenster stehen, um einen Messpunkt mehr frei zu lassen.
 
 /** Linien einer Geometrie, bei Flächen der Rand, bei Punkten Linien aus einem Punkt */
-const linesOf = ({ type, coordinates }) => ({
+export const linesOf = ({ type, coordinates }) => ({
   Point: () => [[coordinates]],
   MultiPoint: () => coordinates.map((point) => [point]),
   LineString: () => [coordinates],

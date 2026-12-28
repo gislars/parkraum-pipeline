@@ -272,6 +272,24 @@ def test_window_of_a_section_finds_sides_and_strips(conn, run, osm):
     ]
 
 
+def test_window_of_a_section_names_its_osm_objects(conn, run, osm):
+    """Auch Ways ohne Parkstreifen, denn der Abschnitt besteht aus allen zusammen."""
+    first = osm.way((0, 0), (60, 0), name="Allee", parking__left="lane", parking__right="separate")
+    second = osm.way((60, 0), (100, 0), name="Allee", parking__both="no")
+    area = osm.area(20, -4, 20, 2, parking="lane", capacity="3")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    ((section,),) = conn.execute("select id from api.street_section").fetchall()
+    rows = conn.execute(
+        "select distinct (select array_agg(w order by w) from unnest(way_ids) as w),"
+        " way_id, area_id, node_id from api.street_section_details(%s)"
+        " where capacity > 0 order by area_id nulls first",
+        (section,),
+    ).fetchall()
+    ways = sorted([first, second])
+    assert rows == [(ways, first, None, None), (ways, first, area, None)]
+
+
 def test_download_holds_every_layer_with_style_and_descriptions(border, command, tmp_path):
     code, output = command("export", tmp_path, "--region", "west")
     assert code == 0, output

@@ -772,7 +772,11 @@ returns table (
     parking_rule text,
     restrictions_temporary text[],
     restriction_conditional text,
-    maxstay text
+    maxstay text,
+    way_ids bigint[],
+    way_id bigint,
+    area_id bigint,
+    node_id bigint
 )
 language sql stable security definer
 set search_path = pg_catalog, public, pg_temp
@@ -784,8 +788,13 @@ as $$
         s.parking_rule,
         s.restrictions_temporary,
         s.restriction_conditional,
-        s.maxstay
+        s.maxstay,
+        e.way_ids,
+        s.way_id,
+        s.area_id,
+        s.node_id
     from core.street_section_side as t
+    inner join core.network_edge as e on t.region = e.region and t.edge_id = e.id
     left join core.network_strip as n
         on t.region = n.region and t.edge_id = n.edge_id and t.side = n.side
     left join api.segment as s on n.segment_id = s.id
@@ -1403,7 +1412,7 @@ comment on column api.segment.is_remnant is
 comment on view api.street_section is
 'Vorläufig: Straßen von Kreuzung zu Kreuzung mit allen Stellplätzen beider Seiten. Nicht mit segment oder space addieren, es sind dieselben Plätze';
 comment on function api.street_section_details is
-'Vorläufig: Straßenseiten und Parkstreifen eines Abschnitts aus street_section';
+'Vorläufig: Straßenseiten und Parkstreifen eines Abschnitts aus street_section, mit den OSM-Objekten dahinter';
 
 -- Der View übernimmt die Beschreibung seiner Spalten aus der Tabelle.
 do $$
