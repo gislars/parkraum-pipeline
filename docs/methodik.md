@@ -234,6 +234,19 @@ Wie sich die Erfassung seit 2021 entwickelt hat, zeigt die Seite jeder Region, f
 Dort zählt auch das frühere Schema `parking:lane`, das die übrigen Zahlen nicht auswerten
 ([ADR 0027](adr/0027-verlauf.md)).
 
+### 9. Straßen von Kreuzung zu Kreuzung
+
+Für Fragen wie „Wie viele Stellplätze hat diese Straße zwischen zwei Kreuzungen?“ fasst die Datei
+`street_network_<Region>.gpkg` der Downloads die Ergebnisse je Straßenabschnitt und Straßenseite zusammen. Zwei Richtungsfahrbahnen derselben Straße zählen
+als ein Abschnitt. Ein Abschnitt endet auch, wo Name, Straßentyp oder Einbahnrichtung wechseln.
+
+- **Nicht enthalten** sind Zufahrten samt ihren Stellplätzen sowie Autobahnen und Schnellstraßen. Wie viele Stellplätze
+  fehlen, nennt die `README.txt` der Region.
+- **Kurze Abschnitte** haben schnell hohe Werte je 100 m. Zum Vergleichen besser `capacity` und `length_m` zusammenzählen
+  und dann teilen.
+- **Zweck:** eine erste Grundlage für die Planung. Für Anordnungen oder Entwürfe reichen die Daten nicht, dafür ist eine
+  Aufnahme vor Ort nötig.
+
 ## Wie genau sind die Zahlen?
 
 Am zuverlässigsten sind Summen für größere Gebiete mit hoher Erfassung. Für einen einzelnen Straßenabschnitt ist die

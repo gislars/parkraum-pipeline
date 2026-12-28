@@ -100,8 +100,9 @@ schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
 `sql/network/` ist ebenfalls keine Stufe. `parkraum network` berechnet daraus je Region Straßenabschnitte von Kreuzung
 zu Kreuzung mit ihren Stellplätzen, dazu Straßenseiten, Kanten, Knoten und Parkstreifen. Grundlage sind das
 veröffentlichte Ergebnis und `osm.road`. `070_check.sql` prüft die Summen und Kennungen, erst danach tauscht
-`080_publish.sql` die Tabellen `core.street_section`, `core.street_section_side` und `core.network_*` aus. Noch liest sie
-niemand, Download und Karte folgen ([ADR 0037](adr/0037-strassennetz.md)).
+`080_publish.sql` die Tabellen `core.street_section`, `core.street_section_side` und `core.network_*` aus. Vor jedem
+Downloads-Lauf und jedem Export einer Region läuft das von selbst. `tools.py` schreibt daraus eine Datei mit allen Ebenen
+([ADR 0037](adr/0037-strassennetz.md)).
 
 ## Verlauf der Erfassung
 

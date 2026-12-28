@@ -151,6 +151,8 @@ def export(
     values = load_parameters(parameters)
     with connect() as conn:
         pipeline.refresh_statistics(conn, values)
+        if region is not None and file_format == "gpkg":
+            pipeline.refresh_network(conn, values)
         for path in tools.export(conn, target, file_format, region):
             typer.echo(f"  {path}")
 
@@ -335,6 +337,7 @@ def _write_downloads(
     conn: Connection, parameters: Parameters, target: Path, url: str, jobs: int
 ) -> None:
     pipeline.refresh_statistics(conn, parameters)
+    pipeline.refresh_network(conn, parameters)
     past.record(conn, parameters.history)
     written = tools.write_downloads(conn, target, url, jobs)
     written += past.write(conn, target, parameters.history)

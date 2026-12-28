@@ -1,9 +1,14 @@
 """Straßennetz mit Parkdaten von Kreuzung zu Kreuzung (ADR 0037)."""
 
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 from parkraum import pipeline, regions, tools
 from parkraum.config import load_parameters
+from parkraum.tools import NETWORK_LAYERS
+from tests.integration.test_data_model import DOCUMENT
 
 SECTIONS = "select {} from core.street_section order by {}"
 
@@ -195,3 +200,44 @@ def test_new_run_replaces_the_old_one(border, command):
     assert border.execute("select distinct region from core.street_section").fetchall() == [
         ("ost",)
     ]
+
+
+def test_download_holds_every_layer_with_style_and_descriptions(border, command, tmp_path):
+    code, output = command("export", tmp_path, "--region", "west")
+    assert code == 0, output
+
+    with closing(sqlite3.connect(tmp_path / "west" / "street_network_west.gpkg")) as file:
+        layers = dict(
+            file.execute(
+                "select table_name, description from gpkg_contents where data_type = 'features'"
+            )
+        )
+        assert layers.keys() == NETWORK_LAYERS.keys()
+        assert all("© OpenStreetMap-Mitwirkende" in text for text in layers.values())
+        styled = file.execute(
+            "select f_table_name, length(styleQML) > 0 from layer_styles where useAsDefault"
+        ).fetchall()
+        assert dict(styled) == dict.fromkeys(NETWORK_LAYERS, 1)
+
+        manual = DOCUMENT.read_text(encoding="utf-8").partition("\n## Straßennetz\n")[2]
+        manual = manual.partition("\n## ")[0]
+        for layer in layers:
+            columns = {row[1] for row in file.execute(f"pragma table_info({layer})")}
+            described = dict(
+                file.execute(
+                    "select column_name, description from gpkg_data_columns where table_name = ?",
+                    (layer,),
+                )
+            )
+            assert columns - {"fid", "geom"} == described.keys(), layer
+            assert all(described.values()), layer
+            assert {name for name in described if f"`{name}`" not in manual} == set(), layer
+
+        # Abschnitt, Kante und Knoten gehören über ihre Kennungen zusammen.
+        rows = file.execute(
+            "select s.name, s.length_m between 5990 and 6010, n.kind from street_section as s"
+            " inner join network_edge as e on e.street_section_id = s.id"
+            " inner join network_node as n on n.id = e.from_node_id"
+            " where s.name = 'Landstraße'"
+        ).fetchall()
+        assert rows == [("Landstraße", 1, "junction")]

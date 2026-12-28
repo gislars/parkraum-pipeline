@@ -1135,3 +1135,194 @@ where false;
 -- Leserolle für Kartendienste (setup.sql): sieht nur die Ausgaben, kann nichts ändern.
 grant usage on schema api, processing to parkraum_reader;
 grant select on all tables in schema api, processing to parkraum_reader;
+
+-- Straßennetz, die Beschreibungen stehen auch im GeoPackage der Downloads.
+comment on table core.street_section is 'Straßen von Kreuzung zu Kreuzung, beide Fahrbahnen und Seiten zusammen';
+comment on column core.street_section.id is
+'Dauerhafte Kennung aus den OSM-Knoten beider Kreuzungen und dem Straßennamen';
+comment on column core.street_section.name is
+'Name der Straße';
+comment on column core.street_section.highway is
+'Straßentyp aus OSM';
+comment on column core.street_section.from_street is
+'Straßen an der Kreuzung am Anfang';
+comment on column core.street_section.to_street is
+'Straßen an der Kreuzung am Ende';
+comment on column core.street_section.from_junction_id is
+'Kreuzung am Anfang, siehe junction_id der Knoten';
+comment on column core.street_section.to_junction_id is
+'Kreuzung am Ende, siehe junction_id der Knoten';
+comment on column core.street_section.from_geom is
+'Lage der Kreuzung am Anfang, WGS 84';
+comment on column core.street_section.to_geom is
+'Lage der Kreuzung am Ende, WGS 84';
+comment on column core.street_section.is_dual_carriageway is
+'Straße mit zwei getrennten Richtungsfahrbahnen';
+comment on column core.street_section.length_m is
+'Länge, bei zwei Fahrbahnen deren Mittel';
+comment on column core.street_section.coverage_percent is
+'Anteil der Straßenseiten mit Angaben zum Parken in Prozent, leer wo keine zu erwarten sind';
+comment on column core.street_section.parking_m is
+'Länge der Parkstreifen auf allen Seiten';
+comment on column core.street_section.capacity_per_100_m is
+'Stellplätze je 100 m Straße, alle Seiten zusammen';
+comment on column core.street_section.capacity_median is
+'davon am Mittelstreifen, nur bei zwei Fahrbahnen';
+comment on column core.street_section.capacity is
+'Stellplätze an der Straße';
+comment on column core.street_section.capacity_estimated is
+'davon aus der Länge berechnet';
+comment on column core.street_section.capacity_on_kerb is
+'davon ganz oder halb auf dem Gehweg';
+comment on column core.street_section.capacity_rule_free is
+'davon kostenlos';
+comment on column core.street_section.capacity_rule_paid is
+'davon mit Parkschein';
+comment on column core.street_section.capacity_rule_mixed is
+'davon mit Parkschein oder Bewohnerausweis';
+comment on column core.street_section.capacity_rule_residents is
+'davon nur für Bewohner';
+comment on column core.street_section.capacity_rule_reserved is
+'davon reserviert oder im Halteverbot';
+comment on column core.street_section.capacity_rule_unknown is
+'davon ohne bekannte Regelung';
+comment on column core.street_section.capacity_unrestricted is
+'davon jederzeit ohne Einschränkung in OSM';
+comment on column core.street_section.capacity_restricted_temporary is
+'davon nur zu bestimmten Zeiten eingeschränkt';
+comment on column core.street_section.capacity_loading is
+'davon dauerhaft Ladezone';
+comment on column core.street_section.capacity_loading_temporary is
+'davon nur zu bestimmten Zeiten Ladezone';
+comment on column core.street_section.calculated_at is
+'Zeitpunkt der Berechnung, nicht der Stand der OSM-Daten';
+comment on table core.street_section_side is 'Straßenseiten der Abschnitte, bei zwei Fahrbahnen je Fahrbahn zwei';
+comment on column core.street_section_side.id is
+'Dauerhafte Kennung: Kante und L oder R, gesehen vom Knoten mit der kleineren Nummer';
+comment on column core.street_section_side.street_section_id is
+'Straßenabschnitt';
+comment on column core.street_section_side.edge_id is
+'Netzkante';
+comment on column core.street_section_side.side is
+'Seite in Richtung der Netzkante: left oder right';
+comment on column core.street_section_side.compass is
+'Himmelsrichtung, in der die Seite liegt, zum Beispiel NE; leer bei Ringen';
+comment on column core.street_section_side.is_median is
+'Seite am Mittelstreifen';
+comment on column core.street_section_side.from_street is
+'Straßen am Anfang der Linie, die Straße liegt links von ihr';
+comment on column core.street_section_side.to_street is
+'Straßen am Ende der Linie';
+comment on column core.street_section_side.length_m is
+'Länge der Netzkante';
+comment on column core.street_section_side.coverage_percent is
+'Anteil der Seite mit Angaben zum Parken in Prozent, leer wo keine zu erwarten sind';
+comment on column core.street_section_side.parking_m is
+'Länge der Parkstreifen';
+comment on column core.street_section_side.no_parking_m is
+'Länge, auf der laut OSM nicht geparkt werden darf';
+comment on column core.street_section_side.capacity is
+'Stellplätze an der Straße';
+comment on column core.street_section_side.capacity_estimated is
+'davon aus der Länge berechnet';
+comment on column core.street_section_side.capacity_on_kerb is
+'davon ganz oder halb auf dem Gehweg';
+comment on column core.street_section_side.capacity_rule_free is
+'davon kostenlos';
+comment on column core.street_section_side.capacity_rule_paid is
+'davon mit Parkschein';
+comment on column core.street_section_side.capacity_rule_mixed is
+'davon mit Parkschein oder Bewohnerausweis';
+comment on column core.street_section_side.capacity_rule_residents is
+'davon nur für Bewohner';
+comment on column core.street_section_side.capacity_rule_reserved is
+'davon reserviert oder im Halteverbot';
+comment on column core.street_section_side.capacity_rule_unknown is
+'davon ohne bekannte Regelung';
+comment on column core.street_section_side.capacity_unrestricted is
+'davon jederzeit ohne Einschränkung in OSM';
+comment on column core.street_section_side.capacity_restricted_temporary is
+'davon nur zu bestimmten Zeiten eingeschränkt';
+comment on column core.street_section_side.capacity_loading is
+'davon dauerhaft Ladezone';
+comment on column core.street_section_side.capacity_loading_temporary is
+'davon nur zu bestimmten Zeiten Ladezone';
+comment on table core.network_edge is 'Kanten des Straßennetzes, Richtungsfahrbahnen getrennt';
+comment on column core.network_edge.id is
+'Dauerhafte Kennung aus den OSM-Knoten beider Enden und dem Straßennamen';
+comment on column core.network_edge.street_section_id is
+'Straßenabschnitt, leer bei Kreuzungsstücken';
+comment on column core.network_edge.name is
+'Name der Straße';
+comment on column core.network_edge.highway is
+'Straßentyp aus OSM';
+comment on column core.network_edge.from_node_id is
+'Knoten am Anfang der Linie';
+comment on column core.network_edge.to_node_id is
+'Knoten am Ende der Linie';
+comment on column core.network_edge.from_street is
+'Straßen an der Kreuzung am Anfang';
+comment on column core.network_edge.to_street is
+'Straßen an der Kreuzung am Ende';
+comment on column core.network_edge.is_oneway is
+'Einbahnrichtung, die Linie zeigt dann in Fahrtrichtung';
+comment on column core.network_edge.is_dual_carriageway is
+'Eine von zwei getrennten Richtungsfahrbahnen';
+comment on column core.network_edge.is_connector is
+'Kurzes Stück im Inneren einer Kreuzung, ohne Stellplätze';
+comment on column core.network_edge.length_m is
+'Länge';
+comment on column core.network_edge.capacity is
+'Stellplätze an der Straße';
+comment on column core.network_edge.capacity_left is
+'davon links in Richtung der Linie';
+comment on column core.network_edge.capacity_right is
+'davon rechts in Richtung der Linie';
+comment on column core.network_edge.lane_width_min_m is
+'Schmalste freie Fahrgasse neben Parkstreifen, leer ohne Parkstreifen';
+comment on column core.network_edge.way_ids is
+'OSM-Ways der Kante in Richtung der Linie';
+comment on table core.network_node is 'Knoten des Straßennetzes';
+comment on column core.network_node.id is
+'OSM-Knoten';
+comment on column core.network_node.junction_id is
+'Kleinster OSM-Knoten der Kreuzung, gleich für alle ihre Knoten';
+comment on column core.network_node.kind is
+'junction (Kreuzung), end (Straßenende) oder change (Wechsel von Name, Straßentyp oder Einbahnrichtung)';
+comment on column core.network_node.arms is
+'Zahl der Straßen, die hier zusammentreffen';
+comment on table core.network_strip is 'Parkstreifen, an Kreuzungen geteilt, mit ihrer Lage auf der Netzkante';
+comment on column core.network_strip.edge_id is
+'Netzkante';
+comment on column core.network_strip.segment_id is
+'Parkstreifen in api.segment, dort stehen alle Angaben aus OSM';
+comment on column core.network_strip.side is
+'Seite in Richtung der Netzkante: left oder right';
+comment on column core.network_strip.start_m is
+'Beginn auf der Netzkante, gemessen ab ihrem Anfang';
+comment on column core.network_strip.end_m is
+'Ende auf der Netzkante, gemessen ab ihrem Anfang';
+comment on column core.network_strip.length_m is
+'Länge des Streifens in diesem Abschnitt';
+comment on column core.network_strip.capacity is
+'Stellplätze, leer wenn nicht berechenbar';
+comment on column api.segment.capacity_source is
+'tag (Zahl aus OSM) oder estimated (aus der Länge berechnet)';
+comment on column api.segment.position is
+'Wo geparkt wird, zum Beispiel lane (Fahrbahn) oder on_kerb (Gehweg)';
+comment on column api.segment.orientation is
+'Ausrichtung: parallel, diagonal oder perpendicular';
+comment on column api.segment.management is
+'Bewirtschaftung: free, paid, mixed, residents oder unknown';
+comment on column api.segment.restrictions is
+'Dauerhafte Einschränkungen';
+comment on column api.segment.restrictions_temporary is
+'Einschränkungen, die nur zu bestimmten Zeiten gelten';
+comment on column api.segment.access_type is
+'Für wen der Platz gedacht ist';
+comment on column api.segment.parking_rule is
+'Wie management, aber reserved für Plätze, die nicht allen offenstehen';
+comment on column api.segment.lane_width_m is
+'Freie Fahrgasse der Straße neben den Parkstreifen';
+comment on column api.segment.is_remnant is
+'Reststück, auf das kein Fahrzeug passt';

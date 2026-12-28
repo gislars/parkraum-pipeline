@@ -6,10 +6,10 @@ from xml.etree import ElementTree
 
 import pytest
 
-from parkraum.tools import EXPORT_LAYERS, QGIS_STYLES, map_colors, qgis_style
+from parkraum.tools import EXPORT_LAYERS, NETWORK_LAYERS, QGIS_STYLES, map_colors, qgis_style
 
 SITE = Path(__file__).parents[2] / "web" / "site"
-STYLED = sorted(set(EXPORT_LAYERS) - {"statistics"})
+STYLED = sorted({*EXPORT_LAYERS, *NETWORK_LAYERS.values()} - {"statistics"})
 
 
 def test_every_map_layer_has_a_style():
