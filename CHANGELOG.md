@@ -6,6 +6,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+## 0.3.0 – 2026-12-29
+
 ### Hinzugefügt
 - **Straßennetz mit Parkdaten** in den Downloads: `street_network_<Region>.gpkg` enthält Stellplätze je Straße von
   Kreuzung zu Kreuzung und je Straßenseite, mit Stilen für QGIS ([ADR 0037](docs/adr/0037-strassennetz.md)).
