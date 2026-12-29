@@ -809,7 +809,7 @@ const pen = drawing(map, {
 function showPen() {
   const focused = document.activeElement
   $('draw').hidden = pen.active
-  $('draw').textContent = area ? 'Neu zeichnen' : 'Eigene Fläche zeichnen'
+  $('draw').textContent = area ? 'Neu zeichnen' : 'Stellplätze in eigener Fläche zählen'
   $('draw-finish').hidden = $('draw-undo').hidden = !pen.active
   $('draw-hint').hidden = !pen.active && !area
   $('draw-remove').hidden = !pen.active && !area
