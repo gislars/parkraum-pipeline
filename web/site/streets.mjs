@@ -153,6 +153,24 @@ function sidesOf(all) {
   })
 }
 
+const TYPES = {
+  living_street: 'verkehrsberuhigter Bereich', residential: 'Wohnstraße', unclassified: 'Nebenstraße',
+  primary: 'Hauptstraße (primary)', secondary: 'Hauptstraße (secondary)', tertiary: 'Hauptstraße (tertiary)',
+}
+
+/** Stellplätze und Länge je Straßentyp, leer bei nur einem */
+function typesOf(rows) {
+  const types = Map.groupBy(rows, ({ highway }) => highway)
+  if (types.size < 2) return []
+  const lengthOf = (parts) =>
+    [...new Map(parts.map(({ edge_id: id, length_m: length }) => [id, length])).values()].reduce((sum, each) => sum + each, 0)
+  return [...types]
+    .map(([type, parts]) => [type, sumBy(parts, () => '')[0][1], lengthOf(parts)])
+    .sort(([, , a], [, , b]) => b - a)
+    .map(([type, count, length]) =>
+      [TYPES[type] ?? type, count, [element('div', { className: 'note', textContent: `${number(length)} m` })]])
+}
+
 /** Name der Parkregel. Bei reservierten Plätzen steht statt des Sammelbegriffs der Legende, wofür sie es sind. */
 function ruleName(row) {
   const rule = ruleOf(row)
@@ -222,6 +240,7 @@ function describe(section, rows, place, points, pending) {
       element('td', { className: 'number', textContent: typeof count === 'string' ? count : number(count) })))))
   const counted = (rows ?? []).filter((row) => row.capacity)
   const limited = counted.filter(isLimited).reduce((sum, { capacity }) => sum + capacity, 0)
+  const types = typesOf(rows ?? [])
   const reach = reachOf(section)
   const line = (textContent) => element('p', { textContent })
   return element('div', {},
@@ -232,6 +251,7 @@ function describe(section, rows, place, points, pending) {
     ...(limited ? [line(`${limited === section.capacity ? 'Alle' : `${number(limited)} davon`} zeitweise eingeschränkt.`)] : []),
     element('p', { className: 'muted', textContent: origin(section) }),
     ...(counted.length ? [table('Straßenseiten', sidesOf(rows)), table('Bewirtschaftung', rulesOf(counted))] : []),
+    ...(counted.length && types.length ? [table('Straßentyp', types)] : []),
     ...(rows?.length ? [
       ...links(waysOf(rows), `${items(SOURCE)}?${new URLSearchParams({ id: section.id })}`, place, { points }),
       ...sources(rows),

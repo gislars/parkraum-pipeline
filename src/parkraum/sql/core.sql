@@ -313,6 +313,7 @@ create table core.street_section (
     id text not null,
     name text,
     highway text not null,
+    is_highway_mixed boolean not null,
     from_street text,
     to_street text,
     from_junction_id bigint not null,
@@ -342,6 +343,7 @@ create table core.street_section (
     geom geometry (multilinestring, 4326) not null,
     primary key (id, region)
 );
+create index on core.street_section (region);
 create index on core.street_section using gist (geom);
 
 create table core.street_section_side (
@@ -756,6 +758,7 @@ select
     t.capacity_restricted_temporary,
     t.capacity_loading,
     t.capacity_loading_temporary,
+    t.is_highway_mixed,
     t.geom
 from core.street_section as t
 where not exists (
@@ -808,7 +811,10 @@ returns table (
     way_ids bigint[],
     way_id bigint,
     area_id bigint,
-    node_id bigint
+    node_id bigint,
+    edge_id text,
+    highway text,
+    length_m double precision
 )
 language sql stable security definer
 set search_path = pg_catalog, public, pg_temp
@@ -836,7 +842,11 @@ as $$
         e.way_ids,
         s.way_id,
         s.area_id,
-        s.node_id
+        s.node_id,
+        t.edge_id,
+        e.highway,
+        -- Bei zwei Fahrbahnen zählt die Straße nur einmal.
+        e.length_m / case when e.is_dual_carriageway then 2 else 1 end as length_m
     from core.street_section_side as t
     inner join core.network_edge as e on t.region = e.region and t.edge_id = e.id
     left join core.network_strip as n
@@ -862,9 +872,14 @@ as $$
             as compass,
         t.is_median
     from core.network_strip as n
-    inner join core.street_section_side as t
-        on n.region = t.region and n.edge_id = t.edge_id and n.side = t.side
     inner join core.network_edge as e on n.region = e.region and n.edge_id = e.id
+    -- Der Abschnitt ist durch die Kante schon bestimmt, erst mit ihm greift ein Index.
+    inner join core.street_section_side as t
+        on
+            e.street_section_id = t.street_section_id
+            and n.region = t.region
+            and n.edge_id = t.edge_id
+            and n.side = t.side
     where n.segment_id = case when segment ~ '^-?\d{1,18}$' then segment::bigint end
     order by n.length_m desc, t.region, t.id
     limit 1
@@ -1294,7 +1309,9 @@ comment on column core.street_section.id is
 comment on column core.street_section.name is
 'Name der Straße';
 comment on column core.street_section.highway is
-'Straßentyp aus OSM';
+'Straßentyp aus OSM, bei mehreren der mit der größten Länge';
+comment on column core.street_section.is_highway_mixed is
+'Der Straßentyp wechselt innerhalb des Abschnitts';
 comment on column core.street_section.from_street is
 'Straßen an der Kreuzung am Anfang';
 comment on column core.street_section.to_street is

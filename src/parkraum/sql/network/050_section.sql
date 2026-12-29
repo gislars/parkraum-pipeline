@@ -1,4 +1,5 @@
--- Straßenabschnitte: Beide Richtungsfahrbahnen einer Straße gehören zusammen.
+-- Straßenabschnitte: Beide Richtungsfahrbahnen einer Straße gehören zusammen, ebenso Stücke,
+-- zwischen denen nur Straßentyp oder Fahrtrichtung wechselt.
 create table carriageway as
 select
     edge_id,
@@ -55,7 +56,24 @@ where
     end >= p.carriageway_beside_share * least(a.length_m, b.length_m);
 
 create table section_edge as
-with recursive reach as (
+with recursive link as (
+    select
+        a,
+        b
+    from carriageway_pair
+    union
+    select
+        a,
+        b
+    from joint
+    union
+    select
+        b,
+        a
+    from joint
+),
+
+reach as (
     select
         edge_id as start_id,
         edge_id
@@ -64,15 +82,15 @@ with recursive reach as (
     union
     select
         r.start_id,
-        p.b
+        l.b
     from reach as r
-    inner join carriageway_pair as p on r.edge_id = p.a
+    inner join link as l on r.edge_id = l.a
 )
 
 select
     start_id as edge_id,
     min(edge_id) as section_id,
-    count(*) > 1 as is_dual_carriageway
+    start_id in (select p.a from carriageway_pair as p) as is_dual_carriageway
 from reach
 group by start_id;
 create unique index on section_edge (edge_id);
@@ -144,14 +162,17 @@ analyze edge_key;
 -- getrennten Fahrbahnen kann jede an anderen Querstraßen geteilt sein.
 create table section_key as
 with touched as (
-    select distinct
+    select
         s.section_id,
         c.junction_id,
-        j.geom
+        j.geom,
+        -- keine Kreuzung, die Straße geht dort weiter
+        bool_and(c.node_id in (select o.node_id from joint as o)) as is_inner
     from section_edge as s
     inner join edge_line as e on s.edge_id = e.edge_id
     inner join crossing as c on c.node_id in (e.from_node, e.to_node)
     inner join junction as j on c.junction_id = j.junction_id
+    group by s.section_id, c.junction_id, j.geom
 ),
 
 ends as (
@@ -164,7 +185,11 @@ ends as (
     from touched as f
     inner join touched as t on f.section_id = t.section_id and f.junction_id <= t.junction_id
     order by
-        f.section_id asc, st_distance(f.geom, t.geom) desc, f.junction_id asc, t.junction_id asc
+        f.section_id asc,
+        f.is_inner or t.is_inner asc,
+        st_distance(f.geom, t.geom) desc,
+        f.junction_id asc,
+        t.junction_id asc
 ),
 
 labelled as (
@@ -173,8 +198,9 @@ labelled as (
         concat_ws('-', n.a, n.b, coalesce(e.name, e.highway)) as key,
         st_lineinterpolatepoint(e.geom, 0.5) as middle,
         -- von und bis wie bei der längsten Kante
-        st_distance(st_startpoint(e.geom), n.a_geom)
-        <= st_distance(st_startpoint(e.geom), n.b_geom) as is_ascending
+        st_distance(st_startpoint(e.geom), n.a_geom) + st_distance(st_endpoint(e.geom), n.b_geom)
+        <= st_distance(st_startpoint(e.geom), n.b_geom)
+        + st_distance(st_endpoint(e.geom), n.a_geom) as is_ascending
     from ends as n
     inner join section_main as m on n.section_id = m.section_id
     inner join edge_line as e on m.edge_id = e.edge_id

@@ -246,7 +246,8 @@ Dort zählt auch das frühere Schema `parking:lane`, das die übrigen Zahlen nic
 Für Fragen wie „Wie viele Stellplätze hat diese Straße zwischen zwei Kreuzungen?“ gibt es die Ergebnisse auch je
 Straßenabschnitt und Straßenseite: auf der Karte als „Stellplätze je Straße“ und in den Downloads als
 `street_network_<Region>.gpkg`. Zwei Richtungsfahrbahnen derselben Straße zählen als ein Abschnitt. Ein Abschnitt endet
-auch, wo Name, Straßentyp oder Einbahnrichtung wechseln.
+auch, wo der Name wechselt oder eine Fußgängerzone beginnt. Wechselt nur der Straßentyp, etwa zum verkehrsberuhigten
+Bereich, geht er weiter, und das Fenster der Karte zeigt Länge und Stellplätze je Typ.
 
 - **Nicht enthalten** sind Zufahrten samt ihren Stellplätzen sowie Autobahnen und Schnellstraßen. Wie viele Stellplätze
   fehlen, nennt die `README.txt` der Region.

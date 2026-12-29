@@ -1,5 +1,9 @@
 -- Straßennetz einer Region (ADR 0037), auf Abruf aus dem veröffentlichten Ergebnis.
 -- `target_region` enthält ihren Namen, `param.srid` ihre UTM-Zone.
+-- Ohne Statistik erwartet der Planer hier 140 Zeilen statt einer. Über drei Verknüpfungen werden
+-- daraus Milliarden Straßen und ein sehr langsamer Plan.
+analyze param;
+
 create table region_area as
 select p.geom
 from meta.region_part as p

@@ -344,14 +344,15 @@ Parkstreifen, an Kreuzungen geteilt, mit ihrer Lage auf der Netzkante.
 | `capacity_source`, `position`, `orientation`, `management`, `restrictions`, `restrictions_temporary`, `access_type`, `parking_rule`, `lane_width_m`, `is_remnant` | wie in `api.segment` |
 
 ## api.street_section
-Straßen von Kreuzung zu Kreuzung, beide Fahrbahnen und Seiten zusammen. **Nicht zu `api.segment` oder `api.space`
+Straßen von Kreuzung zu Kreuzung, beide Fahrbahnen und Seiten zusammen. Wechselt der Name oder beginnt eine
+Fußgängerzone, endet der Abschnitt auch ohne Kreuzung. **Nicht zu `api.segment` oder `api.space`
 addieren**, es sind dieselben Plätze.
 
 | Spalte | Bedeutung |
 |---|---|
 | `id` | Dauerhafte Kennung aus den OSM-Knoten beider Kreuzungen und dem Straßennamen |
 | `name` | Name der Straße |
-| `highway` | Straßentyp aus OSM |
+| `highway` | Straßentyp aus OSM, bei mehreren der mit der größten Länge |
 | `from_street` | Straßen an der Kreuzung am Anfang |
 | `to_street` | Straßen an der Kreuzung am Ende |
 | `from_junction_id` | Kreuzung am Anfang, siehe junction_id der Knoten |
@@ -377,13 +378,15 @@ addieren**, es sind dieselben Plätze.
 | `capacity_restricted_temporary` | davon nur zu bestimmten Zeiten eingeschränkt |
 | `capacity_loading` | davon dauerhaft Ladezone |
 | `capacity_loading_temporary` | davon nur zu bestimmten Zeiten Ladezone |
+| `is_highway_mixed` | Der Straßentyp wechselt innerhalb des Abschnitts, die Aufteilung steht an den Kanten |
 
 Nur im Download steht zusätzlich `calculated_at`, der Zeitpunkt der Berechnung.
 
 Seiten und Parkstreifen eines Abschnitts mit Regeln und Zeiten liefert
 `/api/functions/api.street_section_details/items.json?section_id=…`, ebenfalls vorläufig. `way_ids` nennt dort die
 OSM-Ways des Straßenstücks, `coverage_percent` den erfassten Anteil der Straßenseite, `way_id`, `area_id` und
-`node_id` die Herkunft des Parkstreifens wie in `api.segment`.
+`node_id` die Herkunft des Parkstreifens wie in `api.segment`. `edge_id`, `highway` und `length_m` beschreiben das
+Straßenstück, an dem er liegt: `length_m` je `edge_id` nur einmal zählen, bei zwei Fahrbahnen ist es die halbe Länge.
 
 Auf welcher Seite der Straße ein Parkstreifen liegt, nennt `/api/functions/api.segment_side/items.json?segment=…` als
 Himmelsrichtung (`compass`), ebenfalls vorläufig. In Bögen, Schleifen und Ringen gilt in beiden Abfragen die Richtung

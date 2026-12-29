@@ -30,6 +30,7 @@ insert into
         id,
         name,
         highway,
+        is_highway_mixed,
         from_street,
         to_street,
         from_junction_id,
@@ -62,9 +63,11 @@ select
     t.name as region,
     k.key as id,
     m.name,
-    m.highway,
-    m.from_street,
-    m.to_street,
+    h.highway,
+    h.is_highway_mixed,
+    -- Die längste Kante reicht nicht immer bis zu beiden Kreuzungen.
+    coalesce(m.from_street, case when g.is_joined then f.names end) as from_street,
+    coalesce(m.to_street, case when g.is_joined then b.names end) as to_street,
     k.from_junction_id,
     k.to_junction_id,
     st_transform(k.from_geom, 4326) as from_geom,
@@ -93,15 +96,34 @@ select
 from target_region as t
 cross join (
     select
-        section_id,
-        bool_or(is_dual_carriageway) as is_dual_carriageway,
+        e.section_id,
+        bool_or(e.is_dual_carriageway) as is_dual_carriageway,
+        count(*) > count(distinct r.run_id) as is_joined,
         -- Bei zwei Fahrbahnen zählt die Straße nur einmal.
-        sum(length_m) / case when bool_or(is_dual_carriageway) then 2 else 1 end as length_m,
-        st_multi(st_collect(geom order by length_m desc, edge_id asc)) as geom
+        sum(e.length_m / case when e.is_dual_carriageway then 2 else 1 end) as length_m,
+        st_multi(
+            case
+                when count(*) = 1 or bool_or(e.is_dual_carriageway)
+                    then st_collect(e.geom order by e.length_m desc, e.edge_id asc)
+                else st_linemerge(st_collect(e.geom order by e.length_m desc, e.edge_id asc))
+            end
+        ) as geom
+    from edge as e
+    inner join edge_run as r on e.edge_id = r.edge_id
+    where not e.is_connector
+    group by e.section_id
+) as g
+inner join (
+    -- Es gilt der Straßentyp mit der größten Länge.
+    select distinct on (section_id)
+        section_id,
+        highway,
+        count(*) over (partition by section_id) > 1 as is_highway_mixed
     from edge
     where not is_connector
-    group by section_id
-) as g
+    group by section_id, highway
+    order by section_id asc, sum(length_m) desc, highway asc
+) as h on g.section_id = h.section_id
 inner join (
     select
         section_id,
@@ -126,7 +148,19 @@ inner join (
 ) as s on g.section_id = s.section_id
 inner join section_key as k on g.section_id = k.section_id
 inner join section_main as x on g.section_id = x.section_id
-inner join edge as m on x.edge_id = m.edge_id;
+inner join edge as m on x.edge_id = m.edge_id
+cross join
+    lateral (
+        select string_agg(j.name, ' / ' order by j.name) as names
+        from junction_street as j
+        where j.junction_id = k.from_junction_id and j.name is distinct from m.name
+    ) as f
+cross join
+    lateral (
+        select string_agg(j.name, ' / ' order by j.name) as names
+        from junction_street as j
+        where j.junction_id = k.to_junction_id and j.name is distinct from m.name
+    ) as b;
 
 insert into
     core.street_section_side (

@@ -119,6 +119,80 @@ def test_change_of_name_ends_a_section_but_driveways_do_not(osm, run):
     assert kinds == [("change", 1), ("end", 2)]
 
 
+def test_street_stays_whole_where_only_its_type_changes(osm, run):
+    osm.way((0, 0), (40, 0), name="Allee", parking__both="lane")
+    osm.way((40, 0), (130, 0), name="Allee", highway="living_street", parking__both="lane")
+    crossing(osm, 0, "West")
+    crossing(osm, 130, "Ost")
+    query = run()
+
+    a, b = sorted((osm.node((0, 0)), osm.node((130, 0))))
+    ((key, highway, is_mixed, is_dual, *streets),) = query(
+        "select id, highway, is_highway_mixed, is_dual_carriageway, from_street, to_street"
+        " from core.street_section where name = 'Allee'"
+    )
+    # Es gilt der Typ mit der größten Länge.
+    assert (key, highway, is_mixed, is_dual) == (f"{a}-{b}-Allee", "living_street", True, False)
+    assert {*streets} == {"West", "Ost"}
+    ((length, capacity, density, lines),) = query(
+        "select length_m, capacity, capacity_per_100_m, st_numgeometries(geom)"
+        " from core.street_section where name = 'Allee'"
+    )
+    # Zwei Stücke hintereinander sind keine zwei Fahrbahnen, die Länge zählt ganz.
+    assert (round(length), lines) == (130, 1)
+    assert density == pytest.approx(100 * capacity / length, abs=0.1)
+    assert query("select sum(capacity) from core.segment") == [(capacity,)]
+    # Im Netz hat jede Kante genau einen Typ.
+    edges = "select highway, round(length_m) from core.network_edge where name = 'Allee' order by 1"
+    assert query(edges) == [("living_street", 90), ("residential", 40)]
+
+
+def test_street_stays_whole_where_oneway_begins(osm, run):
+    osm.way((0, 0), (60, 0), name="Allee", parking__both="lane")
+    osm.way((60, 0), (100, 0), name="Allee", oneway="yes", parking__both="lane")
+    query = run()
+
+    rows = "select round(length_m), is_highway_mixed, is_dual_carriageway from core.street_section"
+    assert query(rows) == [(100, False, False)]
+
+
+def test_pedestrian_street_stays_apart(osm, run):
+    osm.way((0, 0), (60, 0), name="Allee", parking__both="lane")
+    osm.way((60, 0), (200, 0), name="Allee", highway="pedestrian")
+    query = run()
+
+    rows = "select highway, round(length_m) from core.street_section order by highway"
+    assert query(rows) == [("pedestrian", 140), ("residential", 60)]
+
+
+def test_short_piece_of_another_type_belongs_to_the_street(osm, run):
+    # 15 m ohne Stellplätze wären für sich ein Stück im Inneren der Kreuzung.
+    osm.way((0, 0), (15, 0), name="Allee", parking__both="no")
+    osm.way((15, 0), (100, 0), name="Allee", highway="living_street", parking__both="lane")
+    crossing(osm, 0, "West")
+    crossing(osm, 100, "Ost")
+    query = run()
+
+    rows = "select round(length_m), is_highway_mixed from core.street_section where name = 'Allee'"
+    assert query(rows) == [(100, True)]
+    assert query("select count(*) from core.network_edge where is_connector") == [(0,)]
+
+
+def test_both_carriageways_stay_one_section_where_the_type_changes(osm, run):
+    osm.way((0, 0), (70, 0), name="Allee", oneway="yes", parking__right="lane")
+    osm.way((70, 0), (200, 0), name="Allee", oneway="yes", highway="tertiary")
+    osm.way((200, 15), (70, 15), name="Allee", oneway="yes", highway="tertiary")
+    osm.way((70, 15), (0, 15), name="Allee", oneway="yes", parking__right="lane")
+    osm.way((0, -80), (0, 0), (0, 15), (0, 80), name="West")
+    osm.way((200, -80), (200, 0), (200, 15), (200, 80), name="Ost")
+    query = run()
+
+    rows = "round(length_m), highway, is_highway_mixed, is_dual_carriageway, capacity_median"
+    assert query(f"select {rows} from core.street_section where name = 'Allee'") == [
+        (200, "tertiary", True, True, 0)
+    ]
+
+
 def test_a_loop_without_crossing_is_kept(osm, run):
     osm.way((0, 0), (50, 0), (50, 50), (0, 50), (0, 0), name="Ring", parking__right="lane")
     query = run()
@@ -271,6 +345,19 @@ def test_window_of_a_section_finds_sides_and_strips(conn, run, osm):
         ("N", None, None, None),
         ("S", capacity, ["no_stopping"], "no_stopping @ (Mo-Fr 07:00-18:00)"),
     ]
+
+
+def test_window_of_a_section_splits_by_street_type(conn, run, osm):
+    osm.way((0, 0), (40, 0), name="Allee", parking__both="lane")
+    osm.way((40, 0), (130, 0), name="Allee", highway="living_street", parking__both="lane")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute(
+        "select d.highway, count(distinct d.edge_id), max(round(d.length_m)), sum(d.capacity) > 0"
+        " from api.street_section as s"
+        " cross join lateral api.street_section_details(s.id) as d group by 1 order by 1"
+    )
+    assert rows.fetchall() == [("living_street", 1, 90, True), ("residential", 1, 40, True)]
 
 
 def test_window_tells_missing_data_from_no_parking(conn, run, osm):
