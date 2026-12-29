@@ -1,7 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import COLORS from './colors.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, areaSize, attribution, background, boundsOf, coverage, coverageCell, details, element, getJson, items, loadRegions,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, asDialog, attribution, background, boundsOf, coverage, coverageCell, details, element, getJson, items, loadRegions,
   number, share, showTable, swatch,
 } from './common.mjs'
 import { showHistory } from './history.mjs'
@@ -216,7 +216,11 @@ function showAreas(levels, region) {
     return details(name, rows, ...more)
   }
   // Angetippt bleibt das Fenster offen, auf dem Handy gibt es kein Darüberfahren.
-  const chosen = new maplibregl.Popup()
+  const chosen = new maplibregl.Popup({ focusAfterOpen: false })
+  chosen.on('close', () => {
+    if (document.activeElement === document.body) map.getCanvas().focus({ preventScroll: true })
+  })
+  addEventListener('keydown', ({ key }) => key === 'Escape' && chosen.remove())
   map.on('mousemove', 'area', ({ features, lngLat }) => {
     map.getCanvas().style.cursor = 'pointer'
     if (!chosen.isOpen()) popup.setLngLat(lngLat).setDOMContent(areaDetails(features[0].properties)).addTo(map)
@@ -228,7 +232,9 @@ function showAreas(levels, region) {
   map.on('click', 'area', ({ features, lngLat }) => {
     popup.remove()
     const link = element('a', { href: mapLink(features[0].properties.id), textContent: 'Auf der Karte ansehen' })
-    chosen.setLngLat(lngLat).setDOMContent(areaDetails(features[0].properties, link)).addTo(map)
+    const content = asDialog(areaDetails(features[0].properties, link))
+    chosen.setLngLat(lngLat).setDOMContent(content).addTo(map)
+    content.focus({ preventScroll: true })
   })
 
   async function paint() {

@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from itertools import pairwise
 
 import pytest
 
@@ -270,6 +271,102 @@ def test_window_of_a_section_finds_sides_and_strips(conn, run, osm):
         ("N", None, None, None),
         ("S", capacity, ["no_stopping"], "no_stopping @ (Mo-Fr 07:00-18:00)"),
     ]
+
+
+def test_window_tells_missing_data_from_no_parking(conn, run, osm):
+    osm.way((0, 0), (100, 0), name="Allee", parking__right="lane")
+    osm.way((0, 500), (100, 500), name="Weg", parking__right="lane", parking__left="no")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute(
+        "select s.name, d.compass, d.capacity > 0, d.coverage_percent from api.street_section as s"
+        " cross join lateral api.street_section_details(s.id) as d order by s.name, d.compass"
+    )
+    assert rows.fetchall() == [
+        ("Allee", "N", None, 0),
+        ("Allee", "S", True, 100),
+        ("Weg", "N", None, 100),
+        ("Weg", "S", True, 100),
+    ]
+
+
+def test_window_knows_when_parking_costs_and_is_closed(conn, run, osm):
+    osm.way(
+        (0, 0),
+        (100, 0),
+        name="Allee",
+        parking__right="lane",
+        parking__right__fee="yes",
+        parking__right__fee__conditional="no @ (Su)",
+        parking__right__access__conditional="no @ (Mo-Fr 08:00-18:00)",
+    )
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute(
+        "select d.fee, d.fee_conditional, d.access_conditional from api.street_section as s"
+        " cross join lateral api.street_section_details(s.id) as d where d.capacity > 0"
+    )
+    assert rows.fetchall() == [("yes", "no @ (Su)", "no @ (Mo-Fr 08:00-18:00)")]
+
+
+def test_window_names_what_a_space_is_reserved_for(conn, run, osm):
+    osm.way(
+        (0, 0),
+        (100, 0),
+        name="Allee",
+        parking__right="lane",
+        parking__right__disabled="designated",
+    )
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute(
+        "select d.parking_rule, d.restrictions from api.street_section as s"
+        " cross join lateral api.street_section_details(s.id) as d where d.capacity > 0"
+    )
+    assert rows.fetchall() == [("reserved", ["disabled"])]
+
+
+@pytest.mark.parametrize(
+    ("points", "expected"),
+    [
+        # Schleife: Die Enden liegen nebeneinander, die Straße läuft hinunter und wieder hinauf.
+        ([(0, 0), (0, -150), (60, -150), (60, 0)], {"W", "S", "E"}),
+        # Ein leichter Bogen behält zwei Seiten.
+        ([(0, 0), (60, -10), (120, -40)], {"S"}),
+    ],
+)
+def test_side_of_a_strip_follows_the_bends_of_the_street(conn, run, osm, points, expected):
+    """Geparkt wird nur außen, jedes Stück ist ein eigener Way."""
+    for start, end in pairwise(points):
+        osm.way(start, end, name="Allee", parking__right="lane", parking__left="no")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute(
+        "select d.compass, d.capacity from api.street_section as s"
+        " cross join lateral api.street_section_details(s.id) as d where s.name = 'Allee'"
+    ).fetchall()
+    assert {compass for compass, capacity in rows if capacity} == expected
+    # Die Innenseite der Schleife hat keine Himmelsrichtung, die des Bogens schon.
+    empty = {compass for compass, capacity in rows if capacity is None}
+    assert empty == ({None} if len(expected) > 1 else {"N"})
+    single = conn.execute(
+        "select distinct d.compass from api.segment as s"
+        " cross join lateral api.segment_side(s.id::text) as d"
+    )
+    assert {compass for (compass,) in single} == expected
+
+
+def test_side_of_a_strip_does_not_depend_on_the_direction_of_the_way(conn, run, osm):
+    osm.way((0, 0), (100, 0), name="Allee", parking__right="lane")
+    osm.way((100, 500), (0, 500), name="Weg", parking__left="lane")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute(
+        "select s.name, s.side, d.compass, d.is_median from api.segment as s"
+        " cross join lateral api.segment_side(s.id::text) as d order by s.name"
+    )
+    assert rows.fetchall() == [("Allee", "right", "S", False), ("Weg", "left", "S", False)]
+    assert conn.execute("select * from api.segment_side('x')").fetchall() == []
 
 
 def test_window_of_a_section_names_its_osm_objects(conn, run, osm):

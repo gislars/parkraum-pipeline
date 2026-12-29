@@ -1,9 +1,11 @@
 // Ansicht „Stellplätze je Straße“: Stellplätze je 100 m von Kreuzung zu Kreuzung (ADR 0037)
 import SETTINGS from './density.mjs'
-import { linesOf, placeBeside } from './beside.mjs'
+import { keepBeside, linesOf } from './beside.mjs'
 import COLORS from './colors.mjs'
-import { $, LIMITS, MANAGEMENT, base, element, getJson, items, number } from './common.mjs'
-import { links, osmLink } from './links.mjs'
+import { $, LIMITS, MANAGEMENT, asDialog, base, coverage, element, getJson, items, number, replaceContent, swatch } from './common.mjs'
+import { links, osmLink, titleLink } from './links.mjs'
+import { sideName } from './sides.mjs'
+import { feeTimes, listOf, timesOf } from './times.mjs'
 
 const SOURCE = 'street_section'
 const NO_NAME = 'Straße ohne Namen'
@@ -88,38 +90,21 @@ function scaleLegend(map) {
 
 // ---- Fenster
 
-const SIDES = {
-  N: 'Nordseite', NE: 'Nordostseite', E: 'Ostseite', SE: 'Südostseite',
-  S: 'Südseite', SW: 'Südwestseite', W: 'Westseite', NW: 'Nordwestseite',
-}
-const sideName = (side) => (side.is_median ? 'Mittelstreifen' : SIDES[side.compass] ?? 'Straßenseite')
 const places = (count) => `${number(count)} ${count === 1 ? 'Stellplatz' : 'Stellplätze'}`
 
-/** „Karl-Marx-Straße, Uthmannstraße bis Kienitzer Straße“, von West nach Ost oder von Nord nach Süd gelesen */
-function titleOf(section) {
+/** „Uthmannstraße bis Kienitzer Straße“, von West nach Ost oder von Nord nach Süd gelesen, leer ohne Querstraße */
+function reachOf(section) {
   const dx = (section.to_lon - section.from_lon) * Math.cos((section.from_lat * Math.PI) / 180)
   const dy = section.to_lat - section.from_lat
   const isForward = Math.abs(dx) >= Math.abs(dy) ? dx >= 0 : dy <= 0
   const ends = [section.from_street, section.to_street]
   const [from, to] = isForward ? ends : ends.reverse()
-  const reach = from && from === to ? `bei ${from}`
-    : from && to ? `${from} bis ${to}`
-      : from || to ? `an ${from ?? to}` : 'ohne Querstraße'
-  return `${section.name ?? NO_NAME}, ${reach}`
+  if (from && from === to) return `bei ${from}`
+  if (from && to) return `${from} bis ${to}`
+  return from || to ? `an ${from ?? to}` : ''
 }
+const titleOf = (section) => [section.name ?? NO_NAME, reachOf(section)].filter(Boolean).join(', ')
 
-const DAYS = {
-  Mo: 'Mo', Tu: 'Di', We: 'Mi', Th: 'Do', Fr: 'Fr', Sa: 'Sa', Su: 'So', PH: 'Feiertag', SH: 'Schulferien', off: 'nicht',
-}
-const limitName = (value) => LIMITS[value.replace(/_only$/, '')] ?? value
-/** „no_stopping @ (Mo-Fr 07:00-18:00)“ wird zu „absolutes Halteverbot Mo-Fr 07:00-18:00“. */
-function timesOf({ restriction_conditional: conditional, restrictions_temporary: temporary, maxstay }) {
-  const found = [...(conditional ?? '').matchAll(/([a-z_]+)\s*@\s*\(([^)]*)\)/g)].map(([, value, times]) =>
-    `${limitName(value)} ${times.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|SH|off)\b/g, (day) => DAYS[day]).replace(/,(?=\d)/g, ' und ')}`)
-  // Zeiten stehen nicht immer im selben Tag, dann bleibt es bei der Art.
-  const missing = temporary.map(limitName).filter((name) => !found.some((text) => text.startsWith(name)))
-  return [...found, ...missing.map((name) => (name === LIMITS.time_limited && maxstay ? `${name} ${maxstay}` : name))].join('; ')
-}
 const sumBy = (rows, key) => {
   const sums = new Map()
   for (const row of rows) sums.set(key(row), (sums.get(key(row)) ?? 0) + (row.capacity ?? 0))
@@ -129,14 +114,73 @@ const sumBy = (rows, key) => {
 const isLimited = (row) => row.capacity && row.parking_rule !== 'reserved' && row.restrictions_temporary?.length
 const RULES = Object.keys(MANAGEMENT.values)
 const ruleOf = ({ parking_rule: rule }) => (RULES.includes(rule) ? rule : 'other')
-// „Kostenlos“ allein wäre falsch, wenn dort tagsüber Ladezone oder Halteverbot ist.
-const ruleName = (row) =>
-  `${MANAGEMENT.values[ruleOf(row)][0]}${isLimited(row) ? ', aber zeitweise eingeschränkt' : ''}`
+const isPartial = ({ coverage_percent: percent }) => (percent ?? 100) < 100
 
-function summary(section) {
-  const count = places(section.capacity)
-  if (kindOf(section) !== 'unknown') return `${count} auf ${number(section.length_m)} m Straße`
-  return section.capacity ? `${count} bekannt, Parken überwiegend nicht erfasst` : 'Parken überwiegend nicht erfasst'
+/** Die beiden wichtigsten Zahlen. Das Farbfeld ist das der Legende. */
+function figures(section) {
+  const kind = kindOf(section)
+  const { capacity, capacity_per_100_m: density } = section
+  if (!capacity) return element('p', { className: 'figures', textContent: kind === 'unknown' ? 'Parken nicht erfasst' : 'Keine Stellplätze' })
+  const least = isPartial(section) ? ['mindestens '] : [] // Auf der übrigen Strecke kann es weitere geben.
+  const figure = (count, text, ...mark) => element('span', {}, ...mark, ...least, element('b', { textContent: number(count) }), ` ${text}`)
+  return element('p', { className: 'figures' },
+    figure(capacity, capacity === 1 ? 'Stellplatz' : 'Stellplätze'),
+    // Fehlt für die meisten Seiten eine Angabe, sagt die Dichte nichts aus.
+    ...(kind === 'some'
+      ? [figure(density, 'je 100 m', swatch(CLASSES.find(({ below }) => !below || density < below).color))] : []))
+}
+
+/** Woher die Zahlen kommen */
+function origin({ length_m: length, capacity, capacity_estimated: calculated }) {
+  const tagged = capacity - calculated
+  const parts = [calculated && `${number(calculated)} aus der Länge berechnet`, tagged && `${number(tagged)} aus OpenStreetMap`]
+  return [
+    `${number(length)} m Straße.`,
+    ...(capacity ? [`${parts.filter(Boolean).join(', ')}.`] : []),
+  ].join(' ')
+}
+
+/** Stellplätze je Straßenseite. Ohne Angaben in OSM steht dort keine Null, die hieße „kein Parken“. */
+function sidesOf(all) {
+  // In Schleifen und Ringen hat eine Seite ohne Parkstreifen keine Himmelsrichtung. Zu zählen gibt es dort nichts.
+  const rows = all.filter((row) => row.compass || row.is_median || row.capacity)
+  const isUnknown = ({ coverage_percent: percent }) => (percent ?? 100) < SETTINGS.min_coverage
+  return sumBy(rows, sideName).map(([name, count]) => {
+    const same = rows.filter((row) => sideName(row) === name)
+    if (count || !same.some(isUnknown)) return [name, count]
+    return [name, same.every(isUnknown) ? 'nicht erfasst' : 'teils nicht erfasst']
+  })
+}
+
+/** Name der Parkregel. Bei reservierten Plätzen steht statt des Sammelbegriffs der Legende, wofür sie es sind. */
+function ruleName(row) {
+  const rule = ruleOf(row)
+  // Diese beiden allein machen einen Platz nicht zu einem reservierten, siehe core.parking_rule().
+  const reasons = rule !== 'reserved' ? []
+    : listOf(row.restrictions).filter((name) => name !== 'time_limited' && name !== 'vehicle_restriction')
+  return [...new Set(reasons.map((name) => LIMITS[name] ?? name))].join(', ') || MANAGEMENT.values[rule][0]
+}
+
+/** Parkregeln mit ihren Stellplätzen. Was nur zu bestimmten Zeiten gilt, steht direkt darunter. */
+function rulesOf(counted) {
+  const order = ([, [row]]) => RULES.indexOf(ruleOf(row))
+  return [...Map.groupBy(counted, ruleName)]
+    .sort((a, b) => order(a) - order(b))
+    .map(([name, rows]) => {
+      const fees = sumBy(rows, (row) => feeTimes(row).join('; '))
+      const limits = sumBy(rows.filter(isLimited), (row) =>
+        [sideName(row), ...timesOf(row).map(({ name: limit, times }) => `${limit} ${times.join('; ')}`)].join('\n'))
+      const notes = [
+        ...fees.filter(([text]) => text).map(([text, count]) =>
+          [`${fees.length > 1 ? `${places(count)}: ` : ''}Gebühren ${text}`]),
+        ...limits.sort(([, a], [, b]) => b - a).map(([text, count]) => {
+          const [side, ...times] = text.split('\n')
+          return [`${places(count)} zeitweise eingeschränkt, ${side}:`, ...times]
+        }),
+      ]
+      return [name, sumBy(rows, () => '')[0][1], notes.map((lines) =>
+        element('div', { className: 'note' }, ...lines.map((textContent) => element('div', { textContent }))))]
+    })
 }
 
 const waysOf = (rows) => [...new Set(rows.flatMap(({ way_ids: ways }) => ways))].map((id) => `way/${id}`)
@@ -169,38 +213,36 @@ function sources(rows) {
     ]))]
 }
 
-/** Inhalt des Fensters. `rows` sind Seiten und Parkstreifen, sie fehlen, wenn die API nicht antwortet. */
-function describe(section, rows, place, points) {
-  const { capacity, capacity_estimated: calculated } = section
+/** Inhalt des Fensters. `rows` sind Seiten und Parkstreifen, ohne sie steht `pending` am Ende. */
+function describe(section, rows, place, points, pending) {
   const table = (caption, entries) => element('table', {}, element('caption', { textContent: caption }),
-    element('tbody', {}, ...entries.map(([name, count]) => element('tr', {},
-      element('th', { scope: 'row', textContent: name }), element('td', { className: 'number', textContent: number(count) })))))
-  const origin = calculated
-    ? `${calculated === capacity ? 'Alle' : number(calculated)} aus der Länge berechnet.` : 'Anzahl aus OpenStreetMap.'
-  const density = kindOf(section) === 'some' ? `${number(section.capacity_per_100_m)} je 100 m Straße. ` : ''
+    element('tbody', {}, ...entries.map(([name, count, notes = []]) => element('tr', {},
+      element('th', { scope: 'row' }, name, ...notes),
+      element('td', { className: 'number', textContent: typeof count === 'string' ? count : number(count) })))))
   const counted = (rows ?? []).filter((row) => row.capacity)
-    .sort((a, b) => RULES.indexOf(ruleOf(a)) - RULES.indexOf(ruleOf(b)) || !!isLimited(a) - !!isLimited(b))
-  const limited = counted.filter(isLimited)
+  const limited = counted.filter(isLimited).reduce((sum, { capacity }) => sum + capacity, 0)
+  const reach = reachOf(section)
+  const line = (textContent) => element('p', { textContent })
   return element('div', {},
-    element('h3', { textContent: titleOf(section) }),
-    element('p', { textContent: summary(section) }),
-    ...(capacity ? [element('p', { className: 'muted', textContent:
-      `${density}${origin}` })] : []),
-    ...(counted.length ? [table('Straßenseiten', sumBy(rows, sideName)), table('Bewirtschaftung', sumBy(counted, ruleName))] : []),
-    ...(limited.length ? [
-      element('h4', { textContent: 'Zeitweise eingeschränkt' }),
-      element('ul', {}, ...sumBy(limited, timesOf).sort(([, a], [, b]) => b - a)
-        .map(([text, count]) => element('li', { textContent: `${places(count)}: ${text}` }))),
-    ] : []),
+    element('h3', {}, titleLink(waysOf(rows ?? []), section.name ?? NO_NAME)),
+    ...(reach ? [line(reach)] : []),
+    figures(section),
+    ...(isPartial(section) && section.capacity ? [line(`Parken nur zu ${coverage(section.coverage_percent)} erfasst.`)] : []),
+    ...(limited ? [line(`${limited === section.capacity ? 'Alle' : `${number(limited)} davon`} zeitweise eingeschränkt.`)] : []),
+    element('p', { className: 'muted', textContent: origin(section) }),
+    ...(counted.length ? [table('Straßenseiten', sidesOf(rows)), table('Bewirtschaftung', rulesOf(counted))] : []),
     ...(rows?.length ? [
-      ...links(waysOf(rows), `${items(SOURCE)}?${new URLSearchParams({ id: section.id })}`, place, points),
+      ...links(waysOf(rows), `${items(SOURCE)}?${new URLSearchParams({ id: section.id })}`, place, { points }),
       ...sources(rows),
     ] : []),
-    ...(rows ? [] : [element('p', { className: 'muted', textContent: 'Weitere Angaben lassen sich gerade nicht laden.' })]))
+    ...(rows ? [] : pending))
 }
 
+const PATIENCE = 400 // Millisekunden, danach öffnet das Fenster mit dem, was die Karte schon weiß.
+const TIMEOUT = 10_000
 const detailsOf = (id) =>
-  getJson(`${base}api/functions/api.street_section_details/items.json?${new URLSearchParams({ section_id: id, limit: 10000 })}`)
+  getJson(`${base}api/functions/api.street_section_details/items.json?${new URLSearchParams({ section_id: id, limit: 10000 })}`,
+    { signal: AbortSignal.timeout(TIMEOUT) })
 
 // ---- Ansicht
 
@@ -219,6 +261,7 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
   let isDark = false // Luftbild im Hintergrund
   let searchedWidth // Breite der gesuchten Straße bei den Parkstreifen
   let chosen // Kennung des ausgewählten Abschnitts
+  let request // zuletzt geöffnetes Fenster, ältere Antworten verfallen
 
   async function load() {
     const url = new URL(items(SOURCE))
@@ -308,23 +351,50 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
     /** Abschnitt an dieser Stelle */
     at: (box) => (isShown() ? map.queryRenderedFeatures(box, { layers: CLICKABLE })[0]?.properties : undefined),
     title: titleOf,
-    async open(section, lngLat) {
+    open(section, lngLat) {
       choose(section.id)
-      const rows = await detailsOf(section.id).catch((error) => console.error(error))
-      // Inzwischen kann etwas anderes gewählt sein.
-      if (chosen !== section.id || !isOn()) return
+      const own = (request = {})
       // Eine Straße kann in mehreren Kacheln liegen, jede enthält nur ihr Stück.
       const pieces = map.querySourceFeatures(SOURCE, { sourceLayer: `api.${SOURCE}`, filter: only(section.id) })
         .map(({ geometry }) => geometry)
       const ends = [[section.from_lon, section.from_lat], [section.to_lon, section.to_lat]]
       const points = [...ends, ...pieces.flatMap(linesOf).flat()]
-      const popup = showPopup(lngLat, describe(section, rows, lngLat.toArray(), points))
-      choose(section.id)
-      const arrange = () => placeBeside(map, popup, pieces)
-      arrange()
-      // Aufgeklappt ist das Fenster höher und könnte unten aus der Karte ragen.
-      popup.getElement().querySelector('details')?.addEventListener('toggle', arrange)
-      popup.on('close', () => chosen === section.id && choose())
+      let popup
+      let changed
+      function show(rows, ...pending) {
+        // Inzwischen kann etwas anderes gewählt oder das Fenster geschlossen sein.
+        if (request !== own || chosen !== section.id || !isOn()) return
+        const content = asDialog(describe(section, rows, lngLat.toArray(), points, pending), titleOf(section))
+        if (popup) {
+          replaceContent(popup, content)
+          changed()
+          return
+        }
+        popup = showPopup(lngLat, content)
+        choose(section.id)
+        changed = keepBeside(map, popup, pieces)
+        popup.on('close', () => chosen === section.id && choose())
+      }
+      const wait = () => show(undefined, element('p', { className: 'muted', role: 'status', textContent: 'Weitere Angaben werden geladen …' }))
+      async function load() {
+        const timer = setTimeout(wait, PATIENCE)
+        try {
+          show(await detailsOf(section.id))
+        } catch (error) {
+          console.error(error)
+          const again = element('button', { type: 'button', textContent: 'Erneut versuchen' })
+          again.addEventListener('click', () => {
+            wait()
+            load()
+          })
+          show(undefined,
+            element('p', { role: 'status', textContent: 'Weitere Angaben lassen sich gerade nicht laden.' }),
+            element('p', { className: 'links' }, again))
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+      return load()
     },
     drop: () => isReady && choose(),
   }

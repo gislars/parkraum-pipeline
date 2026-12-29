@@ -56,6 +56,7 @@ for path in / $pages /maplibre/maplibre-gl.mjs /index.json /processing.parking_s
     "/tiles/api.street_section/$tile" /tiles/ \
     /api/api.html "/api/functions/api.search_street/items.json?query=a" \
     "/api/functions/api.street_section_details/items.json?section_id=a" \
+    "/api/functions/api.segment_side/items.json?segment=1" \
     "/api/collections/api.statistics/items.json?limit=1&transform=ST_PointOnSurface" /export/exports.json \
     /export/test/parking_segments_test.gpkg /export/test/region_test.geojson /export/test/history.json \
     /export/test/files.json; do

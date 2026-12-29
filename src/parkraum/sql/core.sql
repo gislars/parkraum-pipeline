@@ -427,6 +427,7 @@ create table core.network_strip (
     geom geometry (linestring, 4326) not null
 );
 create index on core.network_strip (region, edge_id);
+create index on core.network_strip (segment_id);
 
 create view api.kerb_line as
 select
@@ -762,17 +763,48 @@ where not exists (
     where o.id = t.id and o.region < t.region
 );
 
+-- Himmelsrichtung, in der ein Parkstreifen neben der Straße liegt. Die Richtung vom Anfang zum Ende der Netzkante
+-- passt in Bögen, Schleifen und Ringen nicht überall: Läuft die Straße am Streifen um mehr als eine
+-- Achteldrehung anders, zählt ihre Richtung dort.
+create function core.strip_compass(
+    edge geometry, side text, compass text, from_share double precision, to_share double precision
+) returns text
+language sql immutable parallel safe
+set search_path = pg_catalog, public, pg_temp
+as $$
+    select case
+        when d.here is null or cos(d.here - d.whole) >= cos(pi() / 4) then compass
+        else (array['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])[
+            round(degrees(d.here) / 45 + case side when 'right' then 2 else 6 end)::integer % 8 + 1
+        ]
+    end
+    from (
+        select
+            st_azimuth(st_startpoint(edge)::geography, st_endpoint(edge)::geography) as whole,
+            st_azimuth(
+                st_lineinterpolatepoint(edge, greatest(0, least(1, from_share)))::geography,
+                st_lineinterpolatepoint(edge, greatest(0, least(1, to_share)))::geography
+            ) as here
+    ) as d
+$$;
+
 -- Angaben zu einem Abschnitt für das Fenster der Karte: ein Eintrag je Parkstreifen, dazu je einer für
 -- Seiten ohne. Eine Funktion statt weiterer Views, denn dieselben Stellplätze stehen schon in api.segment.
 create function api.street_section_details(section_id text default '')
 returns table (
     compass text,
     is_median boolean,
+    coverage_percent double precision,
     capacity integer,
     parking_rule text,
+    fee text,
+    fee_conditional text,
+    restrictions text[],
     restrictions_temporary text[],
     restriction_conditional text,
+    access_conditional text,
     maxstay text,
+    maxstay_conditional text,
     way_ids bigint[],
     way_id bigint,
     area_id bigint,
@@ -782,13 +814,25 @@ language sql stable security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
     select
-        t.compass,
+        -- Ändert sich die Richtung unterwegs, gibt es für eine Seite ohne Parkstreifen keine passende.
+        case
+            when
+                n.segment_id is not null
+                or not bool_or(c.compass is distinct from t.compass) over (partition by t.edge_id)
+                then c.compass
+        end as compass,
         t.is_median,
+        t.coverage_percent,
         n.capacity,
         s.parking_rule,
+        s.fee,
+        s.fee_conditional,
+        s.restrictions,
         s.restrictions_temporary,
         s.restriction_conditional,
+        s.access_conditional,
         s.maxstay,
+        s.maxstay_conditional,
         e.way_ids,
         s.way_id,
         s.area_id,
@@ -798,10 +842,32 @@ as $$
     left join core.network_strip as n
         on t.region = n.region and t.edge_id = n.edge_id and t.side = n.side
     left join api.segment as s on n.segment_id = s.id
+    cross join lateral
+        core.strip_compass(e.geom, t.side, t.compass, n.start_m / e.length_m, n.end_m / e.length_m)
+            as c (compass)
     where
         t.street_section_id = section_id
         and t.region = (select min(o.region) from core.street_section as o where o.id = section_id)
     order by t.id, n.start_m, n.segment_id
+$$;
+
+-- Straßenseite eines Parkstreifens als Himmelsrichtung. Reicht er über eine Kreuzung, gilt das längste Stück.
+create function api.segment_side(segment text default '')
+returns table (compass text, is_median boolean)
+language sql stable security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+    select
+        core.strip_compass(e.geom, t.side, t.compass, n.start_m / e.length_m, n.end_m / e.length_m)
+            as compass,
+        t.is_median
+    from core.network_strip as n
+    inner join core.street_section_side as t
+        on n.region = t.region and n.edge_id = t.edge_id and n.side = t.side
+    inner join core.network_edge as e on n.region = e.region and n.edge_id = e.id
+    where n.segment_id = case when segment ~ '^-?\d{1,18}$' then segment::bigint end
+    order by n.length_m desc, t.region, t.id
+    limit 1
 $$;
 
 -- Erscheinen als Beschreibung in der API und der Vorschau der Kacheln.
@@ -1413,6 +1479,8 @@ comment on view api.street_section is
 'Vorläufig: Straßen von Kreuzung zu Kreuzung mit allen Stellplätzen beider Seiten. Nicht mit segment oder space addieren, es sind dieselben Plätze';
 comment on function api.street_section_details is
 'Vorläufig: Straßenseiten und Parkstreifen eines Abschnitts aus street_section, mit den OSM-Objekten dahinter';
+comment on function api.segment_side is
+'Straßenseite eines Parkstreifens als Himmelsrichtung, vorläufig';
 
 -- Der View übernimmt die Beschreibung seiner Spalten aus der Tabelle.
 do $$

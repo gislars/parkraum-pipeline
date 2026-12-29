@@ -106,7 +106,7 @@ Downloads-Lauf und jedem Export einer Region läuft das von selbst. `tools.py` s
 ([ADR 0037](adr/0037-strassennetz.md)). `090_changed_shape.sql` vergleicht alte und neue Zeilen für die Kartenkacheln.
 
 Die Karte liest `api.street_section` als Kacheln und beim Klick die Funktion `api.street_section_details`
-(`web/site/streets.mjs`). Beide sind vorläufig.
+(`web/site/streets.mjs`). Die Straßenseite eines Parkstreifens nennt `api.segment_side`. Alle drei sind vorläufig.
 
 ## Verlauf der Erfassung
 

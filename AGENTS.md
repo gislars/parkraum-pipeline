@@ -41,7 +41,7 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Neue Ausstanzregel: ein `insert into cutout` mit eigenem `reason`, dazu ein Integrationstest.
 - Jede Regeländerung beginnt mit einem Test aus OSM-Tags in `tests/integration/`.
 - Spalten in `api` nur ergänzen. Umbenennen oder Entfernen braucht ein ADR, außer beim vorläufigen Straßennetz
-  (`street_section`, `street_section_details`).
+  (`street_section`, `street_section_details`, `segment_side`).
 - Abweichungen von der alten Pipeline in `docs/migration.md` eintragen.
 - Nur größere Änderungen für Nutzer der Daten oder Befehle in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen,
   kurz und knapp, im selben Commit. Kleines wie geänderte Texte weglassen. Ist ein neuer Import nötig, gehört das

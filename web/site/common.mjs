@@ -45,19 +45,38 @@ export const swatch = (color, form = '') => {
   return node
 }
 
-/** Inhalt eines Popups: Überschrift und Tabelle, Zeilen ohne Wert entfallen. */
+/**
+ * Inhalt eines Fensters als Dialog. Er bekommt beim Öffnen selbst den Fokus: Beim ersten Verweis würde der Browser
+ * dorthin scrollen, und die Überschrift wäre nicht zu sehen.
+ */
+export const asDialog = (content, name) =>
+  Object.assign(content, { role: 'dialog', tabIndex: -1, ariaLabel: name ?? content.querySelector('h3')?.textContent })
+
+/** Tauscht den Inhalt eines offenen Fensters aus. Lag der Fokus darin, bleibt er dort. */
+export function replaceContent(popup, content) {
+  const isInside = popup.getElement().contains(document.activeElement)
+  popup.setDOMContent(content)
+  if (isInside) content.focus({ preventScroll: true })
+}
+
+/** Inhalt eines Popups: Überschrift und Tabelle, Zeilen ohne Wert entfallen. Eine Liste steht in eigenen Zeilen, ein Element bleibt, wie es ist. */
 export const details = (title, rows, ...more) =>
   element(
     'div',
     {},
-    element('h3', { textContent: title }),
+    element('h3', {}, title),
     element(
       'table',
       {},
       ...rows
-        .filter(([, value]) => value !== undefined && value !== null && value !== '')
+        .filter(([, value]) => value !== undefined && value !== null && value !== '' && value.length !== 0)
         .map(([name, value]) =>
-          element('tr', {}, element('th', { scope: 'row', textContent: name }), element('td', { textContent: value })),
+          element(
+            'tr',
+            {},
+            element('th', { scope: 'row', textContent: name }),
+            element('td', {}, ...[value].flat().map((part) => (part instanceof Node ? part : element('div', { textContent: part })))),
+          ),
         ),
     ),
     ...more,
