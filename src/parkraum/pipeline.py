@@ -338,8 +338,8 @@ def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> Non
             "insert into param_road_width values (%s, %s)", parameters.road_widths.items()
         )
         cursor.executemany(
-            "insert into param_vehicle (orientation, spacing_m, footprint_m, angle_deg)"
-            " values (%s, %s, %s, %s)",
+            "insert into param_vehicle (orientation, spacing_m, footprint_m, angle_deg, depth_m)"
+            " values (%s, %s, %s, %s, %s)",
             [(name, *values) for name, values in parameters.vehicles.items()],
         )
         cursor.executemany(

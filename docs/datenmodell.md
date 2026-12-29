@@ -175,7 +175,7 @@ dieselbe Stelle, liegen ihre Flächen übereinander.
 | Spalte | Bedeutung |
 |---|---|
 | `reason` | Grund, siehe unten |
-| `kind` | genauere Art bei `obstacle`, `stop` und `turning`, zum Beispiel `tree` oder `bus`, sonst leer |
+| `kind` | genauere Art bei `obstacle`, `stop`, `turning` und `area_shape`, zum Beispiel `tree` oder `bus`, sonst leer |
 | `streets` | Straße, deren Parkstreifen hier gesperrt ist, auch mehrere; leer, wenn sie keinen Namen hat |
 
 | Grund | Bedeutung |
@@ -187,6 +187,7 @@ dieselbe Stelle, liegen ihre Flächen übereinander.
 | `turning` | Wendekreis oder Wendeschleife |
 | `obstacle` | Hindernis am Bordstein |
 | `parking_area` | separat erfasste Parkfläche, dort gilt sie statt des Streifens |
+| `area_shape` | Form der Parkfläche: Einschnitt (`notch`) oder spitzes Ende (`pointed_end`), dort hat kein Fahrzeug Platz ([Parkflächen](parkflaechen.md)) |
 
 ## api.statistics
 Kennzahlen je Region und je Verwaltungsgebiet, das ganz in einer Region liegt
@@ -406,6 +407,8 @@ gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 | `lane_too_narrow` | Beidseitiges Parken, ob längs, schräg oder quer, lässt laut `width` weniger als 2 m Fahrgasse frei. Breite und Parktags widersprechen sich, welche Angabe falsch ist, bleibt offen |
 | `parking_beyond_width` | Beidseitiges Parken braucht mehr Platz, als die Fahrbahn laut `width` breit ist. Entweder stimmt die Breite nicht, oder eine Reihe steht nicht auf der Fahrbahn |
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
+| `capacity_differs` | Die erfasste Anzahl einer Parkfläche weicht um mindestens 2 von der berechneten ab. Anzahl, Ausrichtung oder Umriss stimmt nicht, oder es wird enger oder weiter geparkt als üblich. Gerechnet wird mit der erfassten Anzahl. Nur gemeldet, wo allein die Form der Fläche die Anzahl bestimmt: nicht mit Zufahrten oder Hindernissen, auf Mittelstreifen, bei mehreren Reihen, Behindertenparkplätzen und Plätzen nur für bestimmte Fahrzeuge |
+| `area_too_shallow` | Die Parkfläche ist für ihre Ausrichtung viel zu schmal, weniger als 80 % der nötigen Tiefe. Umriss oder Ausrichtung stimmt nicht. Unter 1,4 m wird kein Stellplatz berechnet, darüber ändert sich die Anzahl nicht. Nicht gemeldet bei Plätzen nur für bestimmte Fahrzeuge wie Motorräder |
 | `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche auf dieser Seite. Sie fehlt, oder dort kann man nicht parken, etwa wenn `parking:both` nur für eine Seite stimmt. Liegt auf dieser Seite ein Parkplatz, ist wohl er gemeint, dann gibt es keinen Hinweis. Ebenso bei Stücken unter 20 m, dort ist oft kein Platz zum Parken |
 | `parking_on_lot` | `parking:*` an einem Weg auf einem Parkplatz, dessen Stellplätze schon als `capacity` oder einzeln erfasst sind. Sie zählen dadurch meist doppelt, `parking:*` gehört dort entfernt |
 | `area_beyond_width` | Parkfläche mit `parking=lane`, die laut `width` fast ganz neben der Fahrbahn liegt. Entweder stimmt die Breite nicht, Way und Fläche sind ungenau zueinander gezeichnet, der Way ist an der falschen Stelle geteilt oder die Fläche ist eine Parkbucht (`street_side`). Nicht gemeldet an Wendeplätzen, schräg über einer Kreuzungsecke und wenn ein anderer Weg näher daneben verläuft, denn dort sagt `width` nichts aus |

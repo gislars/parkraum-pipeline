@@ -51,7 +51,13 @@ def by_turning_circle(osm):
     osm.node((100, 0), highway="turning_circle")
 
 
+def by_area_shape(osm):
+    corners = (30, 5), (70, 5), (70, 9.5), (52, 9.5), (52, 7), (48, 7), (48, 9.5), (30, 9.5)
+    osm.polygon(*corners, orientation="perpendicular")
+
+
 CAUSE = {
+    "area_shape": by_area_shape,
     "crossing": by_crossing,
     "driveway": by_driveway,
     "junction": by_side_street,
@@ -89,7 +95,7 @@ def test_checks_prevent_publishing(conn, osm, run, monkeypatch):
         assert query("select * from core.segment order by id") == before
 
 
-@pytest.mark.parametrize("reason", CAUSE)
+@pytest.mark.parametrize("reason", sorted(CAUSE.keys() - {"area_shape"}))
 def test_shown_cutouts_fill_exactly_the_gaps(osm, run, reason):
     """Karte und API zeigen nur, was wirklich vom Parkstreifen abgeht."""
     osm.way((0, 0), (50, 0), (100, 0), parking__both="lane", width="10")
@@ -101,6 +107,15 @@ def test_shown_cutouts_fill_exactly_the_gaps(osm, run, reason):
     [(left_m,)] = query("select sum(length_m) from core.segment where area_id is null")
     assert left_m < 199
     assert left_m + shown_m / width_m == pytest.approx(200, abs=0.5)
+
+
+def test_shape_of_an_area_is_shown_on_its_own_strip(osm, run):
+    osm.way((0, 0), (100, 0), parking__left="separate", width="10")
+    by_area_shape(osm)
+    query = run()
+    shown = "select reason, round(st_area(st_transform(geom, 25833))::numeric, 1) from api.cutout"
+    assert query(shown) == [("area_shape", 8)]
+    assert query("select round(sum(length_m)) from core.segment") == [(36,)]
 
 
 def test_shown_cutouts_leave_other_streets_alone(osm, run):

@@ -77,8 +77,10 @@ def test_issue_codes_are_described():
     lua = (ROOT / "src/parkraum/lua/parking.lua").read_text(encoding="utf-8")
     from_sql = {
         "area_beyond_width",
+        "area_too_shallow",
         "area_without_road",
         "capacity_beyond_length",
+        "capacity_differs",
         "car_sharing_without_space",
         "lane_too_narrow",
         "parking_beyond_width",

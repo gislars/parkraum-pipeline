@@ -44,5 +44,5 @@ gezeichnete Flächen mit 0,5 bis 2,5 m Überstand kommen 8 % zu niedrig heraus (
 stehen die Fahrzeuge dichter als alle 3,1 m. Lange Flächen ab 64 m und solche mit Aussparungen sind nicht genauer
 geworden.
 
-Unterbrechen Baumscheiben eine Reihe, ohne dass sie mit `obstacle:parking=yes` erfasst sind, bleibt die berechnete Zahl zu
-hoch.
+Unterbrechen Baumscheiben eine Reihe, ohne dass sie mit `obstacle:parking=yes` erfasst oder im Umriss ausgespart sind, bleibt
+die berechnete Zahl zu hoch. Aussparungen im Umriss zählen seit [ADR 0038](0038-form-der-parkflaechen.md).

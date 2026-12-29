@@ -76,6 +76,7 @@ const REASONS = {
   parking_area: ['separate Parkfläche', COLORS.dark],
 }
 // Hinweise aus api.tag_issue, eingefärbt nach Kategorie
+  area_shape: ['Form der Parkfläche', COLORS.pale],
 const CATEGORIES = {
   missing: ['Vielleicht fehlen Stellplätze', COLORS.red],
   contradictory: ['Angaben passen nicht zusammen', COLORS.yellow],
@@ -94,6 +95,8 @@ const ISSUES = {
   capacity_beyond_length: ['contradictory', 'Anzahl passt nicht zur Länge', 'So viele Autos passen hier nicht hin. Stimmt die Anzahl? Oder wird anders geparkt als eingetragen, etwa quer statt längs?'],
   street_name_mismatch: ['contradictory', 'Straßenname passt nicht', 'Name und Lage der Parkfläche widersprechen sich. Ist der Name verwechselt, veraltet oder anders geschrieben als an der Straße? Oder stimmt der Name an der Straße nicht, etwa auf einer Brücke? Oder gehört die Fläche wirklich zur genannten Straße?'],
   side_and_both: ['contradictory', 'Widersprüchliche Parktags', 'Für diese Straßenseite gelten zwei verschiedene Angaben. Gerechnet wird mit der für die einzelne Seite.'],
+  capacity_differs: ['contradictory', 'Anzahl weicht von der Berechnung ab', 'Gezählt wird die eingetragene Anzahl. Stimmt sie noch? Oder passen Umriss oder Ausrichtung der Fläche nicht?'],
+  area_too_shallow: ['contradictory', 'Parkfläche sehr schmal', 'So wie die Fläche eingezeichnet ist, passt kaum ein Auto hinein. Reicht sie in Wirklichkeit weiter? Oder wird anders geparkt als eingetragen, etwa längs statt quer?'],
   capacity_unusable: ['incomplete', 'Kapazität unplausibel', 'Die eingetragene Anzahl ist nicht verwendbar, die Plätze sind geschätzt. Wie viele sind es?'],
   stop_without_side: ['incomplete', 'Haltestelle ohne Straßenseite', 'Ohne Bahnsteig direkt daneben ist nicht erkennbar, auf welcher Seite die Haltestelle liegt. Dort bleibt deshalb nichts frei. Liegen Haltestelle und Bahnsteig an der richtigen Stelle? Oder fehlt hier ein Bahnsteig?'],
   orientation_assumed: ['incomplete', 'Ausrichtung fehlt', 'Ohne Angabe wird mit Längsparken gerechnet. Wird hier längs, schräg oder quer geparkt?'],
@@ -1112,6 +1115,8 @@ const limits = (text) => [...new Set(listOf(text).map((name) => LIMITS[name] ?? 
 const KINDS = {
   bus: 'Bus',
   tram: 'Straßenbahn',
+  notch: 'Einschnitt',
+  pointed_end: 'spitzes Ende',
   sign: 'Haltestellenschild',
   turning_circle: 'Wendekreis',
   turning_loop: 'Wendeschleife',

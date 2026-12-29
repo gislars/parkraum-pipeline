@@ -40,3 +40,4 @@ alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, 
 35. [Schräge Parkflächen folgen ihrer Kante an der Straße](0035-schraege-parkflaechen.md)
 36. [Parkflächen abseits des Bordsteins behalten ihre Länge](0036-laenge-der-parkflaechen.md)
 37. [Straßennetz mit Parkdaten je Region](0037-strassennetz.md)
+38. [Einschnitte und spitze Enden von Parkflächen abziehen](0038-form-der-parkflaechen.md)

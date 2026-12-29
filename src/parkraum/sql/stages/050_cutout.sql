@@ -4,9 +4,10 @@ create table cutout (
     strip_id bigint not null,
     reason text not null
     check (reason in (
-        'crossing', 'driveway', 'junction', 'obstacle', 'parking_area', 'stop', 'turning'
+        'area_shape', 'crossing', 'driveway', 'junction', 'obstacle', 'parking_area', 'stop',
+        'turning'
     )),
-    -- genauere Art, nur bei Hindernissen, Haltestellen und Wendeplätzen
+    -- genauere Art, nur bei Hindernissen, Haltestellen, Wendeplätzen und Umrissen
     kind text,
     geom geometry not null
 );
@@ -392,6 +393,15 @@ select
     geom
 from obstacle_place
 where strip_id is not null;
+
+-- Einschnitte und spitze Enden eingezeichneter Parkflächen, dort passt kein Fahrzeug hin.
+insert into cutout (strip_id, reason, kind, geom)
+select
+    strip_id,
+    'area_shape',
+    kind,
+    geom
+from area_gap;
 
 create index on cutout (strip_id);
 analyze cutout (strip_id);

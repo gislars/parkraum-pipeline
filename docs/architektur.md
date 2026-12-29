@@ -81,13 +81,14 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 7. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
 8. `043_area_direction`: gerade Parkflächen geben ihrem Streifen die Richtung und, wenn sie kaum am Bordstein liegen, die
    Länge vor
-9. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
-10. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
-11. `050_cutout`: gesperrte Flächen mit Grund
-12. `060_segment`: verbleibende Parkstreifen mit Kapazität
-13. `070_space`: ein Punkt je Stellplatz
-14. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
-15. `090_tag_issue`: Hinweise auf auffällige Tags mit ihrer Lage
+9. `044_area_shape`: Tiefe der Parkflächen, dazu Einschnitte und spitze Enden, an denen kein Fahrzeug Platz hat
+10. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
+11. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
+12. `050_cutout`: gesperrte Flächen mit Grund
+13. `060_segment`: verbleibende Parkstreifen mit Kapazität
+14. `070_space`: ein Punkt je Stellplatz
+15. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+16. `090_tag_issue`: Hinweise auf auffällige Tags mit ihrer Lage
 
 ## Statistik
 

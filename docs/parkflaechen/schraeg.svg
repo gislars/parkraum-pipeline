@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="574" height="244" viewBox="0 0 574 244" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="14">
+<title id="t">Prinzregentenstraße: 10 Plätze auf 34,6 m</title>
+<desc id="d">Umriss von Way 382365135, schräg geparkt. 31,7 m mit 10 Plätzen. Daten: OpenStreetMap-Mitwirkende, ODbL.</desc>
+<clipPath id="f"><polygon points="446.7,63.2 34.0,62.0 71.5,126.3 483.6,125.2"/></clipPath><rect width="574" height="244" fill="#fff"/>
+<rect x="0" y="130.3" width="574" height="44" fill="#d9dce0"/>
+<text x="14" y="167.3" fill="#444">Prinzregentenstraße</text><path d="M514 161.3h-60m9 -6l-9 6l9 6" stroke="#444" stroke-width="2" fill="none"/>
+<polygon points="446.7,63.2 34.0,62.0 71.5,126.3 483.6,125.2" fill="#cfe3f7" stroke="#174f80" stroke-width="1.5"/>
+<g clip-path="url(#f)"><rect x="71.5" y="62.0" width="9.1" height="64.3" fill="#f4d58d" transform="translate(-91.8 0) skewX(36)"/></g>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(443.2 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(402.9 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(362.6 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(322.3 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(282.0 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(241.7 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(201.4 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(161.1 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(120.8 98.4) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(80.5 98.4) rotate(-126)"/>
+<path d="M34.0 25.0v10M483.6 25.0v10M34.0 30.0H483.6" stroke="#333" fill="none"/><text x="258.8" y="23.0" text-anchor="middle" fill="#333">34,6 m</text>
+<path d="M500.6 63.1h10M500.6 126.3h10M505.6 63.1V126.3" stroke="#333" fill="none"/><text x="514.6" y="99.7" fill="#333">4,9 m</text>
+<path d="M71.5 187.3v10M483.6 187.3v10M71.5 192.3H483.6" stroke="#174f80" fill="none"/><text x="277.6" y="210.3" text-anchor="middle" fill="#174f80" font-weight="bold">31,7 m: 10 Plätze</text>
+<text x="277.6" y="229.3" text-anchor="middle" fill="#7a5a00">Rest 0,7 m</text>
+</svg>

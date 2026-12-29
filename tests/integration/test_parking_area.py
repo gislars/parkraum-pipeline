@@ -779,10 +779,11 @@ def test_diagonal_area_shapes(osm, run, corners, length, capacity):
     assert run()(SEGMENTS) == [("left", near(length), capacity, "estimated")]
 
 
-def test_other_areas_keep_their_whole_extent(osm, run):
+def test_other_areas_keep_their_extent_without_the_corners(osm, run):
+    """Beim Querparken zählt die ganze Ausdehnung, nur ohne die spitzen Ecken (ADR 0038)."""
     osm.way((0, 0), (100, 0), **SEPARATE)
     osm.polygon(*slanted(20, 20), orientation="perpendicular")
-    assert run()(SEGMENTS) == [("left", near(23.3), 9, "estimated")]
+    assert run()(SEGMENTS) == [("left", near(20.4), 8, "estimated")]
 
 
 def test_driveway_divides_a_diagonal_area(osm, run):
