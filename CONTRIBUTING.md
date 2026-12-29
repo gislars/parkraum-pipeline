@@ -32,9 +32,9 @@ der CI; die beiden anderen brechen ab.
 
 ## Tests bleiben schnell
 
-Keine Prüfung soll länger als 20 Sekunden dauern, `make unit`, `make lint` und `make test` mit `ARGS` brechen dann
-ab. Alle Tests zusammen brauchen länger und laufen in der CI. Teuer sind nicht die Tests, sondern jeder Import samt Berechnung.
-Darum teilen sich alle Tests, die nur `osm` und `run` benutzen, einen einzigen: Ihre Straßennetze liegen 2 km
+Lokal soll keine Prüfung länger als 20 Sekunden dauern, `make unit`, `make lint` und `make test` mit `ARGS` brechen dann
+ab. Alle Tests zusammen brauchen länger und laufen in der CI, dort gilt die Grenze nicht. Teuer
+sind nicht die Tests, sondern jeder Import samt Berechnung. Darum teilen sich alle Tests, die nur `osm` und `run` benutzen, einen einzigen: Ihre Straßennetze liegen 2 km
 auseinander in derselben Datei, und jeder Test sieht nur sein eigenes. Dafür gilt:
 
 - Das Netz bleibt innerhalb von 1 km um den Nullpunkt, und `run()` wird genau einmal aufgerufen.

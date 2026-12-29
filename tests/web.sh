@@ -16,8 +16,9 @@ if test "${1:-}" != run; then
     docker compose pull --quiet db
     docker compose --profile web build --quiet pipeline tiles features web
     docker compose up -d --wait db > /dev/null 2>&1
-    # Harte Grenze für die Prüfung selbst, siehe AGENTS.md
-    timeout 20 "$0" run || fail "Webtest gescheitert (nach 20 Sekunden bricht er ab)"
+    # Harte Grenze für die Prüfung selbst, nur lokal, siehe AGENTS.md. 0 heißt ohne Grenze.
+    timeout "$(test -n "${CI:-}" && echo 0 || echo 20)" "$0" run ||
+        fail "Webtest gescheitert (lokal bricht er nach 20 Sekunden ab)"
     exit
 fi
 

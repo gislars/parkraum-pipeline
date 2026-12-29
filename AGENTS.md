@@ -50,10 +50,10 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Keine OSM-Daten, Exporte oder Zugangsdaten einchecken.
 
 ## Prüfen
-- **Harte Grenze: Kein Test und keine Prüfung läuft länger als 20 Sekunden.** Was länger braucht, wird vorher
-  geteilt, parallel gestartet oder auf das Betroffene beschränkt. Eigene Aufrufe immer mit `timeout 20` starten,
-  nach einem Abbruch nicht mit mehr Zeit wiederholen.
-- **Alle Prüfungen einer Aufgabe zusammen dauern höchstens 30 Sekunden**, Fehlversuche zählen mit. Mehr nur, wenn
+- **Harte Grenze: Lokal läuft kein Test und keine Prüfung länger als 20 Sekunden**, in der CI gilt sie nicht. Was
+  länger braucht, wird vorher geteilt, parallel gestartet oder auf das Betroffene beschränkt. Eigene
+  Aufrufe immer mit `timeout 20` starten, nach einem Abbruch nicht mit mehr Zeit wiederholen.
+- **Alle lokalen Prüfungen einer Aufgabe zusammen dauern höchstens 30 Sekunden**, Fehlversuche zählen mit. Mehr nur, wenn
   vor dem Start mit Messwerten belegt ist, warum der lange Lauf dem Projekt nützt und welcher Schaden ohne ihn
   droht. „Sicherheitshalber“ ist keine Begründung.
 - Vor dem Start prüfen, was den Lauf scheitern ließe: belegte Ports, eigene Testserver, fehlende Dateien.
