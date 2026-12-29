@@ -4,6 +4,7 @@ import { keepBeside, linesOf } from './beside.mjs'
 import COLORS from './colors.mjs'
 import { $, LIMITS, MANAGEMENT, asDialog, base, coverage, element, getJson, items, number, replaceContent, swatch } from './common.mjs'
 import { links, osmLink, titleLink } from './links.mjs'
+import { streetNumbers } from './numbers.mjs'
 import { sideName } from './sides.mjs'
 import { feeTimes, listOf, timesOf } from './times.mjs'
 
@@ -248,13 +249,14 @@ const detailsOf = (id) =>
 
 /**
  * `source` ist die Quelle der Kacheln, `strips` sind die Ebenen der Parkstreifen. Sie weichen den Straßen.
- * `chosen` läuft nach der Wahl einer Ansicht, `shown`, sobald die Karte sie zeigt.
+ * `chosen` läuft nach der Wahl einer Ansicht, `shown`, sobald die Karte sie zeigt, `save` nach dem Schalter der Zahlen.
  */
-export function comparison({ map, loaded, source, strips, isStripsOn, showPopup, chosen: viewChosen, shown: viewShown }) {
+export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, chosen: viewChosen, shown: viewShown, save }) {
   const input = (value) => document.querySelector(`[name="view"][value="${value}"]`)
   const isOn = () => input('streets').checked
   // Ohne Straßen bleiben die Parkstreifen stehen, sonst wäre die Karte leer.
   const isShown = () => isOn() && isReady
+  const numbers = streetNumbers({ map, isOn: isShown, isLayerOn, changed: save })
   let loading
   let isReady = false
   let problem = ''
@@ -272,6 +274,7 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
     map.addSource(SOURCE, source)
     // Unter den Parkstreifen, damit Hinweise und andere Ebenen obenauf liegen
     for (const each of LINES) map.addLayer(each, strips[0])
+    numbers.add('place') // über allen Ebenen, unter der eigenen Auswahl
     for (const id of CLICKABLE) {
       map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'))
       map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''))
@@ -289,6 +292,7 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
   function showKey() {
     const isFar = isShown() && map.getZoom() < source.minzoom
     $('street-key').hidden = !isShown() || isFar
+    $('numbers-choice').hidden = !isShown()
     const text = !isOn() ? '' : isFar ? 'Näher heranzoomen, dann erscheinen die Straßen.' : problem
     if ($('street-note').textContent !== text) $('street-note').textContent = text
   }
@@ -316,11 +320,12 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
     await loaded
     document.body.classList.toggle('streets', isShown())
     const visibility = (on) => (on ? 'visible' : 'none')
-    for (const id of strips) map.setLayoutProperty(id, 'visibility', visibility(isStripsOn() && !isShown()))
+    for (const id of strips) map.setLayoutProperty(id, 'visibility', visibility(isLayerOn('segment') && !isShown()))
     // Die gesuchte Straße muss hinter den breiten Linien hervorschauen.
     searchedWidth ??= map.getPaintProperty('street', 'line-width')
     map.setPaintProperty('street', 'line-width', isShown() ? zoomed(34) : searchedWidth)
     if (isReady) for (const { id } of LINES) map.setLayoutProperty(id, 'visibility', visibility(isShown()))
+    numbers.show()
     viewShown()
   }
 
@@ -344,6 +349,8 @@ export function comparison({ map, loaded, source, strips, isStripsOn, showPopup,
   return {
     isOn,
     isShown,
+    hasNumbers: numbers.isChecked,
+    layersChanged: numbers.show,
     onDark(value) {
       isDark = value
       if (isReady) showDark()

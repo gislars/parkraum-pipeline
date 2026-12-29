@@ -32,10 +32,17 @@
     <legend>Ansicht</legend>
     <label><input type="radio" name="view" value="strips" checked> Parkstreifen</label>
     <label><input type="radio" name="view" value="streets"> Stellplätze je Straße</label>
+    <label id="numbers-choice" hidden><input type="checkbox" id="numbers"> Beschriftung</label>
     <p id="street-note" class="muted" role="status"></p>
     <div id="street-key" hidden>
-      <h2>Stellplätze je 100 m Straße</h2>
+      <h2>Linien: Stellplätze je 100 m Straße</h2>
       <ul id="street-legend"></ul>
+      <div id="numbers-legend" hidden>
+        <h2>Zahlen: Anzahl der Stellplätze</h2>
+        <ul id="numbers-rows"></ul>
+        <p class="muted">Berechnet, wenn in OpenStreetMap keine Anzahl eingetragen ist.</p>
+      </div>
+      <p id="numbers-note" class="muted" role="status"></p>
       <p class="muted">Straße anklicken für Einzelheiten.</p>
     </div>
   </fieldset>

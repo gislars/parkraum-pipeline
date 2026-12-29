@@ -127,6 +127,13 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; }
 #street-legend li { display: grid; grid-template-columns: 2.6rem 1fr; gap: .7rem; align-items: center; }
 #street-legend i { display: block; }
 #street-legend .note { display: block; margin-top: .3rem; }
+#numbers-choice input { width: 1.1rem; height: 1.1rem; margin: 0; }
+#numbers-choice[hidden] { display: none; }
+#numbers-legend { margin-top: .8rem; }
+#numbers-rows li { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: .7rem; align-items: baseline; margin-top: .2rem; }
+#numbers-rows b { text-align: center; }
+#numbers-rows small { white-space: nowrap; color: var(--muted); }
+#numbers-note:empty { display: none; }
 #street-note { flex-basis: 100%; margin: .3rem 0 0; }
 #street-note:empty { display: none; }
 #street-key p { margin: .5rem 0 0; }

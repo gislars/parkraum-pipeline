@@ -332,7 +332,8 @@ const streets = comparison({
   loaded,
   source: source('street_section'),
   strips: LAYERS.segment.ids,
-  isStripsOn: () => LAYERS.segment.on,
+  isLayerOn: (name) => Boolean(LAYERS[name].on),
+  save: () => writeAddress(),
   showPopup: (...values) => showPopup(...values),
   chosen() {
     popup?.remove()
@@ -376,6 +377,7 @@ function writeAddress() {
     strasse: street?.id ?? wanted.street,
     flaeche: area ? toAddress(area) : wanted.area && toAddress(wanted.area),
     ansicht: streets.isOn() ? 'strassen' : undefined,
+    zahlen: streets.isOn() && streets.hasNumbers() ? 'an' : undefined,
     thema: theme === 'parking_rule' ? undefined : theme,
     ohne: without.length ? without.join(',') : undefined,
     ebenen: layers.join() === 'segment' ? undefined : layers.join(','),
@@ -910,6 +912,7 @@ $('layers').append(
       LAYERS[key].on = box.checked
       writeAddress()
       if (key === 'tag_issue') countIssues()
+      streets.layersChanged()
       await loaded
       for (const id of ids) map.setLayoutProperty(id, 'visibility', box.checked ? 'visible' : 'none')
       if (box.checked && from && map.getZoom() < from) map.easeTo({ zoom: from + 0.5 })

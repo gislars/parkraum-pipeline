@@ -108,6 +108,11 @@ Downloads-Lauf und jedem Export einer Region läuft das von selbst. `tools.py` s
 Die Karte liest `api.street_section` als Kacheln und beim Klick die Funktion `api.street_section_details`
 (`web/site/streets.mjs`). Die Straßenseite eines Parkstreifens nennt `api.segment_side`. Alle drei sind vorläufig.
 
+Die Zahlen der „Beschriftung“ (`web/site/numbers.mjs`, in der Adresse `zahlen=an`) kommen aus der API statt aus den
+Kacheln: Dort sind Objekte am Kachelrand zerteilt und bekämen zwei Zahlen. Lückenhaft erfasste Abschnitte und Objekte
+ohne bekannte Anzahl bleiben ohne Zahl. Parkflächen sind in der Zahl der Straße schon enthalten. Die Zahl einer
+eingezeichneten Garage steht nur einmal da, an ihr selbst oder, wenn ihre Ebene aus ist, an der Einfahrt.
+
 ## Verlauf der Erfassung
 
 `meta.history` hält je Gebiet und Tag fest, wie viele Kilometer Straßenseite im heutigen Schema, nur im alten oder gar
