@@ -512,6 +512,16 @@ $('share').addEventListener('click', () => {
 
 // ---- Zahlen
 
+/** Geladene Parkstreifen, deren Klassen alle angekreuzt sind. `except` bleibt dabei außer Acht. */
+const chosenRows = (except) =>
+  visible.filter((row) => Object.keys(THEMES).every((key) => key === except || !off(key).has(classOf(key, row[key]))))
+
+/** Zeitweise eingeschränkte Stellplätze nach derselben Regel wie in api.statistics, null solange nichts gezählt ist. */
+function countTemporary() {
+  if (place) return place.capacity_restricted_temporary
+  return visible && chosenRows().filter(isTemporary).reduce((sum, row) => sum + (row.capacity ?? 0), 0)
+}
+
 /** Stellplätze je Klasse, null solange nichts gezählt ist. */
 function counts() {
   const { values, columns } = THEMES[theme]
@@ -520,11 +530,7 @@ function counts() {
   }
   if (!visible) return null
   const sums = Object.fromEntries(Object.keys(values).map((key) => [key, 0]))
-  for (const row of visible) {
-    const others = Object.keys(THEMES).filter((key) => key !== theme)
-    if (others.some((key) => off(key).has(classOf(key, row[key])))) continue
-    sums[classOf(theme, row[theme])] += row.capacity ?? 0
-  }
+  for (const row of chosenRows(theme)) sums[classOf(theme, row[theme])] += row.capacity ?? 0
   return sums
 }
 
@@ -571,14 +577,16 @@ function showNumbers() {
       return element('li', {}, row)
     }),
   )
-  const facts = place
-    ? [
-        ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
-        ['Platzbedarf, berechnet', areaSize(place.capacity_area_m2)],
-      ]
-    : area
-      ? [['Größe der Fläche', areaSize(squareMetres(area))]]
-      : []
+  const temporary = countTemporary()
+  const facts = temporary === null ? [] : [['davon zeitweise eingeschränkt', number(temporary)]]
+  if (place) {
+    facts.push(
+      ['ganz oder halb auf dem Gehweg', number(place.capacity_on_kerb)],
+      ['Platzbedarf, berechnet', areaSize(place.capacity_area_m2)],
+    )
+  } else if (area) {
+    facts.push(['Größe der Fläche', areaSize(squareMetres(area))])
+  }
   $('facts').replaceChildren(
     ...facts.flatMap(([name, value]) => [element('dt', { textContent: name }), element('dd', { textContent: value })]),
   )
@@ -587,7 +595,7 @@ function showNumbers() {
   if (region) $('region-link').firstElementChild.href = regionPage(region)
 }
 
-const COUNTED = ['id', 'capacity', ...Object.keys(THEMES)].join(',')
+const COUNTED = ['id', 'capacity', 'restrictions', 'restrictions_temporary', ...Object.keys(THEMES)].join(',')
 
 /** Zählt in der gezeichneten Fläche. Von Parkstreifen am Rand zählen nur die Stellplätze innerhalb. */
 async function countArea() {
@@ -648,7 +656,7 @@ async function countVisible() {
   url.search = new URLSearchParams({
     bbox: bbox(),
     limit: LIMIT,
-    properties: ['capacity', ...Object.keys(THEMES)].join(','),
+    properties: COUNTED,
     transform: 'ST_Centroid',
   })
   try {
@@ -1109,6 +1117,7 @@ const LOTS = {
   space: 'Einzelner Stellplatz',
 }
 const POSITIONS = { yes: 'nicht genauer erfasst' }
+const isTemporary = (p) => !listOf(p.restrictions).length && listOf(p.restrictions_temporary).length > 0
 const limits = (names) => [...new Set(names.map((name) => LIMITS[name] ?? name))]
 const KINDS = {
   bus: 'Bus',
