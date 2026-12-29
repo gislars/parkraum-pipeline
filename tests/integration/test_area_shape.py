@@ -3,7 +3,7 @@
 Die Straße ist 10 m breit, der Bordstein liegt bei y = 5.
 """
 
-from math import cos, radians, sin
+from math import cos, radians, sin, tan
 
 import pytest
 
@@ -115,9 +115,9 @@ def test_shallow_area_keeps_its_spaces(street, run):
 @pytest.mark.parametrize(
     ("depth", "tags", "expected"),
     [
-        (1.0, {}, (0, "nur 1,0 m tief, längs geparkt braucht ein Auto 1,8 m")),
-        (1.0, {"capacity": "5"}, (5, "nur 1,0 m tief, längs geparkt braucht ein Auto 1,8 m")),
-        (2.3, CROSSWISE, (12, "nur 2,3 m tief, quer geparkt braucht ein Auto mindestens 3,9 m")),
+        (1.0, {}, (0, "1,0 m tief, ein längs geparktes Auto braucht dort 1,8 m")),
+        (1.0, {"capacity": "5"}, (5, "1,0 m tief, ein längs geparktes Auto braucht dort 1,8 m")),
+        (2.3, CROSSWISE, (12, "2,3 m tief, ein quer geparktes Auto braucht dort mindestens 3,9 m")),
         (1.6, {}, (5, None)),
         # Motorräder brauchen weniger Platz.
         (1.0, {"access": "no", "motorcycle": "designated"}, (5, None)),
@@ -129,7 +129,45 @@ def test_narrow_area_is_reported(street, run, depth, tags, expected):
     street.area(20, 5, 30, depth, **tags)
     query = run()
     assert query("select sum(capacity) from api.segment") == [(capacity,)]
-    assert query(ISSUES) == ([("area_too_shallow", detail)] if detail else [])
+    issue = ("area_too_shallow", f"quer zur Straße nur {detail}")
+    assert query(ISSUES) == ([issue] if detail else [])
+
+
+def slanted(x, length, depth, angle):
+    """Parallelogramm, Kante `length` an der Straße, Seiten im Winkel `angle` dazu."""
+    offset = depth / tan(radians(angle))
+    return (x, 5), (x + length, 5), (x + length + offset, 5 + depth), (x + offset, 5 + depth)
+
+
+def test_short_slanted_areas_are_deep_enough(osm, run):
+    """Eine Fläche für ein Auto besteht fast nur aus schrägen Enden, tief genug ist sie trotzdem."""
+    osm.way((0, 0), (600, 0), **SEPARATE)
+    # Way 1413345835 in Berlin: Seiten von 3,4 und 5,5 m, 4,5 m tief, gemeldet mit 2,8 m
+    osm.polygon(*slanted(20, 3.44, 4.48, 55), orientation="diagonal", capacity="1")
+    x = 40
+    for angle in (40, 54, 70, 110, 126, 140):
+        for spaces in (1, 2, 3, 8):
+            osm.polygon(*slanted(x, spaces * 3.1, 4.4, angle), orientation="diagonal")
+            x += spaces * 3.1 + 12
+    query = run()
+    assert query("select count(distinct area_id) from api.segment") == [(25,)]
+    assert query(ISSUES) == []
+
+
+def test_depth_of_a_slanted_area_does_not_depend_on_its_drawing(osm, run):
+    """Wirklich zu schmale Flächen werden weiter gemeldet, egal wie der Umriss gezeichnet ist."""
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    a, b, c, d = slanted(20, 3.1, 2.3, 54)
+    osm.polygon(a, b, c, d, orientation="diagonal")
+    osm.polygon(*((x + 30, y) for x, y in (c, d, a, b)), orientation="diagonal")
+    osm.polygon(*((x + 60, y) for x, y in (d, c, b, a)), orientation="diagonal")
+    osm.polygon(*((120 - x, y) for x, y in (a, b, c, d)), orientation="diagonal")
+    between = [((x1 + x2) / 2, (y1 + y2) / 2) for (x1, y1), (x2, y2) in ((a, b), (b, c), (d, a))]
+    corners = a, between[0], b, between[1], c, d, between[2]
+    osm.polygon(*((x + 120, y) for x, y in corners), orientation="diagonal")
+    needed = "ein schräg geparktes Auto braucht dort mindestens 3,6 m"
+    detail = f"quer zur Straße nur 2,3 m tief, {needed}"
+    assert run()(ISSUES) == [("area_too_shallow", detail)] * 5
 
 
 def test_shape_never_takes_the_last_space(street, run):

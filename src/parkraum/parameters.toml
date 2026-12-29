@@ -21,6 +21,8 @@ area_end_share = 0.5      # spitzes Ende: dasselbe am Anfang und Ende der Fläch
 area_gap_min_m = 0.5      # kürzere Einschnitte und spitze Enden zählen nicht, so ungenau ist der Umriss
 area_gap_max_m = 10       # längere auch nicht: Dann hat die Fläche zwei Tiefen oder reicht um eine Ecke
 area_min_depth_m = 1.4    # flachere Parkflächen haben keinen Platz: 1,8 m Fahrzeugbreite minus 0,4 m Ungenauigkeit des Luftbilds
+area_slant_max = 2        # Tiefe schräger Flächen: Um höchstens so viel Meter je Meter Tiefe wird der Umriss gerade geschoben
+area_slant_min_gain = 0.05 # und nur, wenn er dadurch um mindestens diesen Anteil kürzer wird
 area_shallow_share = 0.8  # Parkflächen unter diesem Anteil der nötigen Tiefe eines Fahrzeugs werden gemeldet
 area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz

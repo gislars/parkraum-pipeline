@@ -12,7 +12,7 @@ Wie das Ergebnis insgesamt entsteht, steht in der [Methodik](methodik.md).
    Hindernisse, Einschnitte und spitze Enden.
 3. **Auf jedes Stück, das bleibt, kommen so viele Autos, wie der Länge nach passen.** Halbe Stellplätze gibt es nicht.
 4. **Die Tiefe,** also das Maß quer zur Straße, entscheidet nur, ob überhaupt ein Auto passt. Unter 1,4 m wird kein
-   Stellplatz berechnet.
+   Stellplatz berechnet. Bei schräg gezeichneten Flächen ist sie kürzer als die schräge Seite.
 
 Ein Auto ist immer 4,4 m lang und 1,8 m breit. Diese Maße gelten je Aufstellung:
 
@@ -137,10 +137,10 @@ Abzüge wären es 12. Beim Längsparken gilt dieselbe Regel.
 In OSM steht `orientation=perpendicular`, also quer. Dafür braucht ein Auto 3,9 m Tiefe, die Fläche hat nur 2,1 m. Im
 Luftbild ist zu sehen, dass die Autos längs stehen: Die Ausrichtung ist falsch erfasst.
 
-Die Pipeline kann das nicht wissen, denn auch ein zu schmal gezeichneter Umriss sähe so aus. Sie rechnet mit den Angaben
-aus OSM und kommt auf **6 Stellplätze**. In den Hinweisen zu OSM-Daten steht dazu: „nur 2,1 m tief, quer geparkt braucht
-ein Auto mindestens 3,9 m“. Den Hinweis gibt es unter 80 % der nötigen Tiefe. Mit `orientation=parallel` wären es
-(16,6 − 4,4) ÷ 5,2 = 2,3, also 3 Stellplätze.
+Die Pipeline kann das nicht wissen, denn auch ein zu schmal gezeichneter Umriss sähe so aus. Sie rechnet mit den
+Angaben aus OSM und kommt auf **6 Stellplätze**. In den Hinweisen zu OSM-Daten steht dazu: „quer zur Straße nur 2,1 m
+tief, ein quer geparktes Auto braucht dort mindestens 3,9 m“. Den Hinweis gibt es unter 80 % der nötigen Tiefe. Mit
+`orientation=parallel` wären es (16,6 − 4,4) ÷ 5,2 = 2,3, also 3 Stellplätze.
 [Way 1435947923](https://www.openstreetmap.org/way/1435947923)
 
 ### Kein Platz für ein Auto: Kapellenweg

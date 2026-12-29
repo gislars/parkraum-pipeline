@@ -30,6 +30,8 @@ GENERAL_KEYS = (
     "area_gap_min_m",
     "area_gap_max_m",
     "area_min_depth_m",
+    "area_slant_max",
+    "area_slant_min_gain",
     "area_shallow_share",
     "area_beyond_share",
     "separate_gap_m",

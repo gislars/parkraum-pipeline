@@ -33,7 +33,6 @@
     "turning": [14]
   },
   "Auffällige Tags je Code": {
-    "area_too_shallow": [4],
     "capacity_differs": [8],
     "orientation_assumed": [4],
     "street_name_mismatch": [2]

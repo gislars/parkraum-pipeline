@@ -18,6 +18,8 @@ create table param (
     area_gap_min_m double precision not null,
     area_gap_max_m double precision not null,
     area_min_depth_m double precision not null,
+    area_slant_max double precision not null,
+    area_slant_min_gain double precision not null,
     area_shallow_share double precision not null,
     area_beyond_share double precision not null,
     separate_gap_m double precision not null,

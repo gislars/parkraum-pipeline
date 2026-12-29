@@ -92,6 +92,42 @@ cross join
             (f.to_m - f.from_m) * (f.high_m - f.low_m) - st_area(f.geom)
             < p.area_gap_min_m * (1 - p.area_notch_share) * (f.high_m - f.low_m) as is_even
     ) as whole
+-- Schräge der Fläche: um so viel rückt sie je Meter Tiefe zur Seite. Zurückgeschoben ist ein
+-- Parallelogramm ein Rechteck, sonst träfen bei kurzen Flächen fast alle Messstellen nur die
+-- schrägen Enden. Am kürzesten wird die Fläche mit der Schräge einer Kante ihrer Hülle, außer sie
+-- ist schräger als area_slant_max. Beweis in ADR 0038.
+left join
+    lateral (
+        select
+            side.slant,
+            moved.from_m,
+            moved.to_m
+        from (
+            select 0 as slant
+            union all
+            select
+                (st_x(st_endpoint(d.geom)) - st_x(st_startpoint(d.geom)))
+                / nullif(st_y(st_endpoint(d.geom)) - st_y(st_startpoint(d.geom)), 0)
+            from st_dumpsegments(st_exteriorring(st_convexhull(f.geom))) as d
+        ) as side
+        cross join
+            lateral (
+                select
+                    min(st_x(v.geom) - side.slant * st_y(v.geom)) as from_m,
+                    max(st_x(v.geom) - side.slant * st_y(v.geom)) as to_m
+                from st_dumppoints(st_convexhull(f.geom)) as v
+            ) as moved
+        where
+            side.slant = 0
+            or (
+                abs(side.slant) <= p.area_slant_max
+                and moved.to_m - moved.from_m
+                < (1 - p.area_slant_min_gain) * (f.to_m - f.from_m)
+            )
+        order by moved.to_m - moved.from_m, abs(side.slant), side.slant
+        limit 1
+    ) as upright
+    on not whole.is_even
 -- An 20 Stellen gemessen: Obere Kanten zählen dort plus, untere minus. Der 60-%-Wert hängt nicht an
 -- Einschnitten und spitzen Enden.
 left join
@@ -104,8 +140,11 @@ left join
             select
                 place.is_end,
                 sum(
-                    sign(edge.x1 - edge.x2)
-                    * (edge.y1 + (edge.y2 - edge.y1) * (place.x - edge.x1) / (edge.x2 - edge.x1))
+                    sign(moved.x1 - moved.x2)
+                    * (
+                        edge.y1
+                        + (edge.y2 - edge.y1) * (place.x - moved.x1) / (moved.x2 - moved.x1)
+                    )
                 ) as length_m
             from (
                 select
@@ -115,14 +154,25 @@ left join
                     lead(st_y(v.geom)) over (order by v.path) as y2
                 from st_dumppoints(st_exteriorring(f.geom)) as v
             ) as edge
-            inner join (
+            cross join (
                 select
                     false as is_end,
-                    f.from_m + (f.to_m - f.from_m) * (n.i - 0.5) / 20 as x
+                    upright.slant,
+                    upright.from_m + (upright.to_m - upright.from_m) * (n.i - 0.5) / 20 as x
                 from generate_series(1, 20) as n (i)
                 union all
-                values (true, f.from_m + p.area_gap_min_m), (true, f.to_m - p.area_gap_min_m)
-            ) as place on (edge.x1 > place.x) != (edge.x2 > place.x)
+                -- Spitze Enden liegen am Bordstein, dort bleibt die Schräge.
+                values
+                    (true, 0, f.from_m + p.area_gap_min_m),
+                    (true, 0, f.to_m - p.area_gap_min_m)
+            ) as place
+            cross join
+                lateral (
+                    select
+                        edge.x1 - place.slant * edge.y1 as x1,
+                        edge.x2 - place.slant * edge.y2 as x2
+                ) as moved
+            where (moved.x1 > place.x) != (moved.x2 > place.x)
             group by place.is_end, place.x
         ) as chord
     ) as usual
@@ -259,11 +309,11 @@ where c.from_m < c.to_m;
 create table shallow_area as
 select
     s.area_key,
-    'nur ' || replace(round(m.depth_m::numeric, 1)::text, '.', ',') || ' m tief, '
+    'quer zur Straße nur ' || replace(round(m.depth_m::numeric, 1)::text, '.', ',') || ' m tief, '
     || case s.orientation
-        when 'parallel' then 'längs geparkt braucht ein Auto '
-        when 'diagonal' then 'schräg geparkt braucht ein Auto mindestens '
-        else 'quer geparkt braucht ein Auto mindestens '
+        when 'parallel' then 'ein längs geparktes Auto braucht dort '
+        when 'diagonal' then 'ein schräg geparktes Auto braucht dort mindestens '
+        else 'ein quer geparktes Auto braucht dort mindestens '
     end || replace(round(v.depth_m::numeric, 1)::text, '.', ',') || ' m' as detail
 from area_shape as m
 inner join strip as s on m.strip_id = s.id and s.row_no = 1
