@@ -13,6 +13,14 @@ create table param (
     area_kerb_share double precision not null,
     area_row_min_depth double precision not null,
     area_row_max_depth double precision not null,
+    area_notch_share double precision not null,
+    area_end_share double precision not null,
+    area_gap_min_m double precision not null,
+    area_gap_max_m double precision not null,
+    area_min_depth_m double precision not null,
+    area_slant_max double precision not null,
+    area_slant_min_gain double precision not null,
+    area_shallow_share double precision not null,
     area_beyond_share double precision not null,
     separate_gap_m double precision not null,
     separate_min_m double precision not null,
@@ -37,6 +45,7 @@ create table param (
     -- Vier Stellen hat die Nummer eines Stellplatzes je Segment (070_space.sql).
     street_max_capacity double precision not null check (street_max_capacity < 10000),
     capacity_max_crowding double precision not null,
+    capacity_min_difference double precision not null,
     min_lane_m double precision not null,
     car_sharing_reach_m double precision not null,
     charging_reach_m double precision not null,
@@ -52,6 +61,12 @@ create table param (
     cutout_width_m double precision not null,
     remnant_gap_m double precision not null,
     label_offset_m double precision not null,
+    network_context_m double precision not null,
+    network_connector_m double precision not null,
+    network_junction_m double precision not null,
+    network_lane_min_m double precision not null,
+    carriageway_gap_m double precision not null,
+    carriageway_beside_share double precision not null,
     context_m double precision not null,
     -- metrisches Koordinatensystem dieser Berechnung, je nach Lage der Kacheln
     srid integer not null
@@ -66,7 +81,8 @@ create table param_vehicle (
     orientation text primary key,
     spacing_m double precision not null check (spacing_m > 0),
     footprint_m double precision not null check (footprint_m > 0),
-    angle_deg double precision not null
+    angle_deg double precision not null,
+    depth_m double precision not null
 );
 
 create table param_crossing (

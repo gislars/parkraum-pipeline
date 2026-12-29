@@ -33,6 +33,7 @@ BATCH_SIZE = 100
 KEEP_RUNS = "90 days"
 STATISTICS = "statistics.sql"
 STREETS = "street.sql"
+NETWORK = "network"
 STAMP = "stamp.sql"
 FOLLOW = "follow.sql"
 MONITOR = "monitor_role.sql"
@@ -154,6 +155,40 @@ def refresh_statistics(conn: Connection, parameters: Parameters) -> None:
         conn.execute("discard temp")
 
 
+def refresh_network(conn: Connection, parameters: Parameters) -> None:
+    """Berechnet das Straßennetz jeder Region aus dem veröffentlichten Ergebnis neu (ADR 0037)."""
+    if conn.execute("select to_regclass('core.street_section')").fetchone() == (None,):
+        raise ParkraumError(
+            "Es gibt noch kein Ergebnis dieser Version. Zuerst `parkraum process` ausführen."
+        )
+    busy = "Gerade läuft ein Import. Bitte danach erneut versuchen."
+    with lock(conn, LOCK_RESULT, busy, shared=True):
+        require_raw_data(conn)
+        found = conn.execute(
+            "select r.name, meta.utm_srid(meta.cell_x(m.geom), meta.cell_y(m.geom))"
+            " from meta.region as r cross join lateral st_centroid(r.geom) as m (geom)"
+            " order by r.name"
+        ).fetchall()
+        for region, srid in found:
+            # Je Region eine Transaktion: Leser sehen den alten oder den neuen Stand.
+            with conn.transaction():
+                conn.execute("set local search_path to pg_temp, public")
+                conn.execute("create table target_region as select %s::text as name", (region,))
+                _load_parameters(conn, parameters, srid)
+                _compute_network(conn, region)
+                tiles = execute(conn, SQL_DIR / "map_tiles.sql").fetchall()
+            tile_version.mark(tiles)
+            conn.execute("discard temp")
+
+
+def _compute_network(conn: Connection, region: str) -> None:
+    for path in sorted((SQL_DIR / NETWORK).glob("*.sql")):
+        cursor = execute(conn, path)
+        if path.stem.endswith("_check") and (failures := cursor.fetchall()):
+            names = ", ".join(str(row[0]) for row in failures)
+            raise ParkraumError(f"Straßennetz der Region {region} nicht veröffentlicht: {names}")
+
+
 def _run_jobs(
     parameters: Parameters, jobs: int, result: Result, report: Callable[[Result], None]
 ) -> None:
@@ -260,7 +295,8 @@ def _compute(conn: Connection, parameters: Parameters, srid: int, result: Result
     execute(conn, SQL_DIR / "publish.sql")
     result.add_time("publish", perf_counter() - started)
     started = perf_counter()
-    result.tiles.update(execute(conn, SQL_DIR / "changed_tiles.sql").fetchall())
+    execute(conn, SQL_DIR / "changed_tiles.sql")
+    result.tiles.update(execute(conn, SQL_DIR / "map_tiles.sql").fetchall())
     result.add_time("changed_tiles", perf_counter() - started)
     row = conn.execute("select count(*) from cell").fetchone()
     result.cells = row[0] if row else 0
@@ -302,8 +338,8 @@ def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> Non
             "insert into param_road_width values (%s, %s)", parameters.road_widths.items()
         )
         cursor.executemany(
-            "insert into param_vehicle (orientation, spacing_m, footprint_m, angle_deg)"
-            " values (%s, %s, %s, %s)",
+            "insert into param_vehicle (orientation, spacing_m, footprint_m, angle_deg, depth_m)"
+            " values (%s, %s, %s, %s, %s)",
             [(name, *values) for name, values in parameters.vehicles.items()],
         )
         cursor.executemany(
@@ -337,6 +373,7 @@ def _fingerprint(parameters: Parameters) -> str:
         SQL_DIR / name
         for name in ("core.sql", STATISTICS, STREETS, STAMP, FOLLOW, MONITOR, *HISTORY)
     }
+    paths -= set((SQL_DIR / NETWORK).glob("*.sql"))
     for path in sorted(paths):
         digest.update(path.read_bytes())
     return digest.hexdigest()

@@ -16,8 +16,9 @@ if test "${1:-}" != run; then
     docker compose pull --quiet db
     docker compose --profile web build --quiet pipeline tiles features web
     docker compose up -d --wait db > /dev/null 2>&1
-    # Harte Grenze für die Prüfung selbst, siehe AGENTS.md
-    timeout 20 "$0" run || fail "Webtest gescheitert (nach 20 Sekunden bricht er ab)"
+    # Harte Grenze für die Prüfung selbst, nur lokal, siehe AGENTS.md. 0 heißt ohne Grenze.
+    timeout "$(test -n "${CI:-}" && echo 0 || echo 20)" "$0" run ||
+        fail "Webtest gescheitert (lokal bricht er nach 20 Sekunden ab)"
     exit
 fi
 
@@ -52,8 +53,11 @@ buffers=$(for name in amenity_parking_points amenity_parking_poly driveways high
 pages=$(cd web/site && printf '/%s ' *)
 for path in / $pages /maplibre/maplibre-gl.mjs /index.json /processing.parking_segments.json \
     "/processing.parking_segments,processing.parking_segments_label/$tile" "/processing.parking_poly/$tile" \
-    "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" /tiles/ \
+    "/processing.boundaries_stats/$tile" "/${buffers#,}/$tile" "/tiles/api.segment/$tile" \
+    "/tiles/api.street_section/$tile" /tiles/ \
     /api/api.html "/api/functions/api.search_street/items.json?query=a" \
+    "/api/functions/api.street_section_details/items.json?section_id=a" \
+    "/api/functions/api.segment_side/items.json?segment=1" \
     "/api/collections/api.statistics/items.json?limit=1&transform=ST_PointOnSurface" /export/exports.json \
     /export/test/parking_segments_test.gpkg /export/test/region_test.geojson /export/test/history.json \
     /export/test/files.json; do

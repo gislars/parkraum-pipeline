@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="242" viewBox="0 0 480 242" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="14">
+<title id="t">Kiefholzstraße: 8 Plätze auf 15,9 m</title>
+<desc id="d">Umriss von Way 887655285, quer geparkt. 15,9 m mit 8 Plätzen. Daten: OpenStreetMap-Mitwirkende, ODbL.</desc>
+<clipPath id="f"><polygon points="240.2,62.0 34.0,63.5 34.4,124.2 240.5,123.9"/></clipPath><rect width="480" height="242" fill="#fff"/>
+<rect x="0" y="128.2" width="480" height="44" fill="#d9dce0"/>
+<text x="14" y="165.2" fill="#444">Kiefholzstraße</text><path d="M420 159.2h-60m9 -6l-9 6l9 6" stroke="#444" stroke-width="2" fill="none"/>
+<polygon points="240.2,62.0 34.0,63.5 34.4,124.2 240.5,123.9" fill="#cfe3f7" stroke="#174f80" stroke-width="1.5"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(228.8 93.0) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(202.7 93.1) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(176.5 93.2) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(150.3 93.3) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(124.2 93.5) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(98.0 93.6) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(71.9 93.7) rotate(-90)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(45.7 93.8) rotate(-90)"/>
+<path d="M34.0 25.0v10M240.5 25.0v10M34.0 30.0H240.5" stroke="#333" fill="none"/><text x="137.3" y="23.0" text-anchor="middle" fill="#333">15,9 m</text>
+<path d="M257.5 62.8h10M257.5 124.2h10M262.5 62.8V124.2" stroke="#333" fill="none"/><text x="271.5" y="98.5" fill="#333">4,7 m</text>
+<path d="M34.0 185.2v10M240.5 185.2v10M34.0 190.2H240.5" stroke="#174f80" fill="none"/><text x="137.3" y="208.2" text-anchor="middle" fill="#174f80" font-weight="bold">15,9 m: 8 Plätze</text>
+</svg>

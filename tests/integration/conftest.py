@@ -87,6 +87,7 @@ def shared_result(conn, item, directory):
         members = [other for other in item.session.items if NETWORK in other.stash]
         calculate(conn, write_together(map(build, members), directory / "shared.osm"))
         pipeline.refresh_statistics(conn, load_parameters())
+        pipeline.refresh_network(conn, load_parameters())
         conn.execute("comment on schema osm is 'shared'")
     own = network(item)
     here = f"st_setsrid(st_point({own.longitude}, {own.latitude}), 4326)::geography"

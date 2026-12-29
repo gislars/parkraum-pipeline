@@ -75,13 +75,17 @@ issue as (
         t.osm_type,
         t.osm_id,
         t.side,
-        'capacity_beyond_length',
-        'capacity=' || t.capacity || ' passt nicht auf ' || round(t.length_m) || ' m Länge, '
-        || case t.orientation
-            when 'parallel' then 'längs'
-            when 'diagonal' then 'schräg'
-            else 'quer'
-        end || ' geparkt braucht das etwa ' || round(needed.length_m) || ' m',
+        found.code,
+        case found.code
+            when 'capacity_beyond_length'
+                then
+                    'capacity=' || t.capacity || ' passt nicht auf ' || round(t.length_m)
+                    || ' m Länge, ' || needed.how || ' braucht das etwa '
+                    || round(needed.length_m) || ' m'
+            else
+                'capacity=' || t.capacity || ', berechnet wären es ' || t.capacity_estimated
+                || ' (' || needed.how || ')'
+        end,
         null
     from (
         select
@@ -94,7 +98,11 @@ issue as (
             a.orientation,
             a.restrictions || a.restrictions_temporary as restrictions,
             shape.length_m,
-            st_area(a.geom_local) / shape.length_m as depth_m
+            st_area(a.geom_local) / shape.length_m as depth_m,
+            (
+                select e.capacity from area_estimate as e
+                where e.area_key = a.area_key and e.comparable_m >= shape.length_m
+            ) as capacity_estimated
         from parking_area as a
         cross join lateral (select st_perimeter(a.geom_local) / 2 as half_m) as outline
         -- Länge eines Rechtecks mit gleichem Umfang und gleicher Fläche, passt auch um Kurven.
@@ -127,7 +135,8 @@ issue as (
             k.orientation,
             k.restrictions || k.restrictions_temporary,
             st_length(k.geom),
-            0
+            0,
+            null
         from kerb_line as k
         inner join road as r on k.way_id = r.way_id
         where r.is_output and k.status = 'parking'
@@ -137,18 +146,47 @@ issue as (
     inner join param_strip_width as w on t.orientation = w.orientation
     cross join
         lateral (
-            select (t.capacity - 1) * v.spacing_m + v.footprint_m as length_m
+            select
+                (t.capacity - 1) * v.spacing_m + v.footprint_m as length_m,
+                case t.orientation
+                    when 'parallel' then 'längs'
+                    when 'diagonal' then 'schräg'
+                    else 'quer'
+                end || ' geparkt' as how,
+                -- Längs wäre eine davon zugeparkt.
+                1 + (
+                    t.orientation != 'parallel' and t.depth_m >= p.double_row_depth * w.width_m
+                )::integer as row_count
         ) as needed
+    cross join
+        lateral (
+            select
+                case
+                    when
+                        t.capacity > 1
+                        and needed.length_m
+                        > p.capacity_max_crowding * t.length_m * needed.row_count
+                        then 'capacity_beyond_length'
+                    when abs(t.capacity - t.capacity_estimated) >= p.capacity_min_difference
+                        then 'capacity_differs'
+                end as code
+        ) as found
     where
-        t.capacity > 1
+        found.code is not null
         -- Motorräder brauchen weniger Platz.
         and not 'vehicle_restriction' = any(t.restrictions)
-        and needed.length_m > p.capacity_max_crowding * t.length_m
-        -- Quer oder schräg passen auf eine tiefe Fläche zwei Reihen, längs wäre eine zugeparkt.
-        * case
-            when t.orientation != 'parallel' and t.depth_m >= p.double_row_depth * w.width_m then 2
-            else 1
-        end
+    union all
+    select
+        a.cell_x,
+        a.cell_y,
+        a.osm_type,
+        a.osm_id,
+        null,
+        'area_too_shallow',
+        s.detail,
+        null
+    from shallow_area as s
+    inner join parking_area as a on s.area_key = a.area_key
     union all
     select
         a.cell_x,

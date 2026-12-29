@@ -162,6 +162,12 @@ with measured as (
         p.*,
         not c.enters_at_start as is_reversed,
         s.is_staggered,
+        -- Hier passt auch bei ungenauem Umriss kein Auto hin. Motorräder brauchen weniger Platz.
+        coalesce(
+            shape.depth_m < limits.area_min_depth_m
+            and not 'vehicle_restriction' = any(s.restrictions || s.restrictions_temporary),
+            false
+        ) as is_too_narrow,
         -- Was hinter die Kante einer schrägen Fläche ragt, gibt dem Fahrzeug dort Platz, je Ende
         -- zur Hälfte. Neben einer Aussparung fehlt dieser Platz (ADR 0035).
         least(coalesce(s.overhang_m, 0), v.footprint_m - v.spacing_m / 2)
@@ -178,7 +184,9 @@ with measured as (
     inner join strip as s on p.strip_id = s.id
     inner join part as first_part on c.chain_id = first_part.part_id
     inner join strip as first_strip on first_part.strip_id = first_strip.id
+    left join area_shape as shape on p.strip_id = shape.strip_id
     left join param_vehicle as v on p.orientation = v.orientation
+    cross join param as limits
     window
         before_part as (
             partition by c.chain_id order by c.place
@@ -219,6 +227,7 @@ usable as (
         c.is_staggered::integer + 1 as every,
         case
             when c.footprint_m is null then null
+            when c.is_too_narrow then 0
             -- Auf einer eigens eingezeichneten Fläche hat mindestens ein Fahrzeug Platz.
             when
                 c.area_key is not null
@@ -275,6 +284,8 @@ select
     strip_id,
     length_m,
     capacity,
+    -- auch bei erfasster Kapazität, zum Vergleich
+    capacity_estimated,
     case
         when capacity_tagged is not null then 'tag'
         when capacity_estimated is not null then 'estimated'
@@ -311,3 +322,28 @@ where
             o.id != s.id
             and st_dwithin(o.geom, s.geom, (select p.remnant_gap_m from param as p))
     );
+
+-- Berechnete Anzahl je Parkfläche, zum Vergleich mit der erfassten. Nur wenn die Form der Fläche
+-- allein sie bestimmt: nicht bei zwei Reihen, breiteren Behindertenparkplätzen oder einer Zufahrt.
+create table area_estimate as
+select
+    s.area_key,
+    -- Ist die ganze Fläche länger, liegt sie nur teilweise an der Straße.
+    st_length(s.geom) / p.area_straight_share as comparable_m,
+    sum(g.capacity_estimated) as capacity
+from strip as s
+inner join segment as g on s.id = g.strip_id
+inner join parking_area as a on s.area_key = a.area_key
+inner join area_shape as m on s.id = m.strip_id
+inner join param_strip_width as w on s.orientation = w.orientation
+cross join param as p
+where
+    not a.is_for_disabled
+    and m.depth_m between p.area_min_depth_m and p.double_row_depth * w.width_m
+    and not exists (
+        select 1 from cutout as c
+        where c.strip_id = s.id and c.reason != 'area_shape'
+    )
+group by s.id, s.area_key, s.geom, p.area_straight_share;
+
+create index on area_estimate (area_key);

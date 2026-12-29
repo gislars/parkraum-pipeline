@@ -175,7 +175,7 @@ dieselbe Stelle, liegen ihre Flächen übereinander.
 | Spalte | Bedeutung |
 |---|---|
 | `reason` | Grund, siehe unten |
-| `kind` | genauere Art bei `obstacle`, `stop` und `turning`, zum Beispiel `tree` oder `bus`, sonst leer |
+| `kind` | genauere Art bei `obstacle`, `stop`, `turning` und `area_shape`, zum Beispiel `tree` oder `bus`, sonst leer |
 | `streets` | Straße, deren Parkstreifen hier gesperrt ist, auch mehrere; leer, wenn sie keinen Namen hat |
 
 | Grund | Bedeutung |
@@ -187,6 +187,7 @@ dieselbe Stelle, liegen ihre Flächen übereinander.
 | `turning` | Wendekreis oder Wendeschleife |
 | `obstacle` | Hindernis am Bordstein |
 | `parking_area` | separat erfasste Parkfläche, dort gilt sie statt des Streifens |
+| `area_shape` | Form der Parkfläche: Einschnitt (`notch`) oder spitzes Ende (`pointed_end`), dort hat kein Fahrzeug Platz ([Parkflächen](parkflaechen.md)) |
 
 ## api.statistics
 Kennzahlen je Region und je Verwaltungsgebiet, das ganz in einer Region liegt
@@ -243,6 +244,151 @@ genauso alt. Die ID ist die kleinste `way_id` der Straße in diesem Gebiet.
 Kleinschreibung, Bindestriche und „Str.“ sind egal, ein Ort darf dabeistehen:
 `/api/functions/api.search_street/items.json?query=karl marx str britz`. Hausnummern gibt es nicht.
 
+## Straßennetz
+Die Datei `street_network_<Region>.gpkg` der Downloads enthält Straßen von Kreuzung zu Kreuzung mit ihren Stellplätzen
+([ADR 0037](adr/0037-strassennetz.md)). Alle Ebenen haben einen Stil für QGIS, die Beschreibung jeder Spalte steht in
+der Datei und kommt aus `core.sql`. Über API und Kacheln gibt es nur `api.street_section`, die anderen enthalten dieselben
+Stellplätze noch einmal. Stand ist der letzte Downloads-Lauf.
+
+**Vorläufig:** Namen und Spalten des Straßennetzes können sich noch ändern, in Download, API und Kacheln und ohne ADR.
+Das gilt, bis Planende sie erprobt haben. Alle anderen Views in `api` bleiben stabil.
+
+**Eine Kapazität nie ohne `coverage_percent` weitergeben.** Zufahrten (`highway=service`) gehören nicht zum Netz. Wie viele
+Stellplätze einer Region es enthält, steht in `README.txt`.
+
+- **Nur eine Ebene summieren:** Abschnitte, Seiten, Kanten und Streifen enthalten dieselben Stellplätze.
+- **Verknüpfen:** `street_section_id` führt zum Abschnitt, `edge_id` zur Kante, `from_node_id` und `to_node_id` zu den
+  Knoten, `segment_id` zu `api.segment`.
+- **Kennungen** überstehen es, wenn jemand in OSM Straßen teilt oder umdreht. Sie ändern sich mit dem Namen der Straße oder
+  dem Knoten einer Kreuzung. Wer eigene Daten daran hängt, braucht dafür zusätzlich die Koordinaten der Kreuzungen.
+- **Grenze der Region:** Ein Abschnitt steht dort, wo seine Mitte liegt. Die Summe weicht deshalb leicht von
+  `api.statistics` ab.
+
+### network_edge
+Kanten des Straßennetzes, Richtungsfahrbahnen getrennt. Autobahnen und Schnellstraßen fehlen, dort wird nicht geparkt.
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Dauerhafte Kennung aus den OSM-Knoten beider Enden und dem Straßennamen |
+| `street_section_id` | Straßenabschnitt, leer bei Kreuzungsstücken |
+| `name` | Name der Straße |
+| `highway` | Straßentyp aus OSM |
+| `from_node_id` | Knoten am Anfang der Linie |
+| `to_node_id` | Knoten am Ende der Linie |
+| `from_street` | Straßen an der Kreuzung am Anfang |
+| `to_street` | Straßen an der Kreuzung am Ende |
+| `is_oneway` | Einbahnrichtung, die Linie zeigt dann in Fahrtrichtung |
+| `is_dual_carriageway` | Eine von zwei getrennten Richtungsfahrbahnen |
+| `is_connector` | Kurzes Stück im Inneren einer Kreuzung, ohne Stellplätze |
+| `length_m` | Länge |
+| `capacity` | Stellplätze an der Straße |
+| `capacity_left` | davon links in Richtung der Linie |
+| `capacity_right` | davon rechts in Richtung der Linie |
+| `lane_width_min_m` | Schmalste freie Fahrgasse neben Parkstreifen, leer ohne Parkstreifen |
+| `way_ids` | OSM-Ways der Kante in Richtung der Linie |
+
+### network_node
+Knoten des Straßennetzes.
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | OSM-Knoten |
+| `junction_id` | Kleinster OSM-Knoten der Kreuzung, gleich für alle ihre Knoten |
+| `kind` | junction (Kreuzung), end (Straßenende) oder change (Wechsel von Name, Straßentyp oder Einbahnrichtung) |
+| `arms` | Zahl der Straßen, die hier zusammentreffen |
+
+### street_section_side
+Straßenseiten der Abschnitte, bei zwei Fahrbahnen je Fahrbahn zwei. Auf der Innenseite enger Schleifen ist die Linie
+kürzer als die Seite, es gilt `length_m`.
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Dauerhafte Kennung: Kante und L oder R, gesehen vom Knoten mit der kleineren Nummer |
+| `street_section_id` | Straßenabschnitt |
+| `edge_id` | Netzkante |
+| `side` | Seite in Richtung der Netzkante: left oder right |
+| `compass` | Himmelsrichtung, in der die Seite liegt, zum Beispiel NE; leer bei Ringen |
+| `is_median` | Seite am Mittelstreifen |
+| `from_street` | Straßen am Anfang der Linie, die Straße liegt links von ihr |
+| `to_street` | Straßen am Ende der Linie |
+| `length_m` | Länge der Netzkante |
+| `coverage_percent` | Anteil der Seite mit Angaben zum Parken in Prozent, leer wo keine zu erwarten sind |
+| `parking_m` | Länge der Parkstreifen |
+| `no_parking_m` | Länge, auf der laut OSM nicht geparkt werden darf |
+| `capacity` | Stellplätze an der Straße |
+| `capacity_estimated` | davon aus der Länge berechnet |
+| `capacity_on_kerb` | davon ganz oder halb auf dem Gehweg |
+| `capacity_rule_free` | davon kostenlos |
+| `capacity_rule_paid` | davon mit Parkschein |
+| `capacity_rule_mixed` | davon mit Parkschein oder Bewohnerausweis |
+| `capacity_rule_residents` | davon nur für Bewohner |
+| `capacity_rule_reserved` | davon reserviert oder im Halteverbot |
+| `capacity_rule_unknown` | davon ohne bekannte Regelung |
+| `capacity_unrestricted` | davon jederzeit ohne Einschränkung in OSM |
+| `capacity_restricted_temporary` | davon nur zu bestimmten Zeiten eingeschränkt |
+| `capacity_loading` | davon dauerhaft Ladezone |
+| `capacity_loading_temporary` | davon nur zu bestimmten Zeiten Ladezone |
+
+### network_strip
+Parkstreifen, an Kreuzungen geteilt, mit ihrer Lage auf der Netzkante.
+
+| Spalte | Bedeutung |
+|---|---|
+| `edge_id` | Netzkante |
+| `segment_id` | Parkstreifen in api.segment, dort stehen alle Angaben aus OSM |
+| `side` | Seite in Richtung der Netzkante: left oder right |
+| `start_m` | Beginn auf der Netzkante, gemessen ab ihrem Anfang |
+| `end_m` | Ende auf der Netzkante, gemessen ab ihrem Anfang |
+| `length_m` | Länge des Streifens in diesem Abschnitt |
+| `capacity` | Stellplätze, leer wenn nicht berechenbar |
+| `capacity_source`, `position`, `orientation`, `management`, `restrictions`, `restrictions_temporary`, `access_type`, `parking_rule`, `lane_width_m`, `is_remnant` | wie in `api.segment` |
+
+## api.street_section
+Straßen von Kreuzung zu Kreuzung, beide Fahrbahnen und Seiten zusammen. **Nicht zu `api.segment` oder `api.space`
+addieren**, es sind dieselben Plätze.
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Dauerhafte Kennung aus den OSM-Knoten beider Kreuzungen und dem Straßennamen |
+| `name` | Name der Straße |
+| `highway` | Straßentyp aus OSM |
+| `from_street` | Straßen an der Kreuzung am Anfang |
+| `to_street` | Straßen an der Kreuzung am Ende |
+| `from_junction_id` | Kreuzung am Anfang, siehe junction_id der Knoten |
+| `to_junction_id` | Kreuzung am Ende, siehe junction_id der Knoten |
+| `from_lon`, `from_lat` | Lage der Kreuzung am Anfang, WGS 84 |
+| `to_lon`, `to_lat` | Lage der Kreuzung am Ende, WGS 84 |
+| `is_dual_carriageway` | Straße mit zwei getrennten Richtungsfahrbahnen |
+| `length_m` | Länge, bei zwei Fahrbahnen deren Mittel |
+| `coverage_percent` | Anteil der Straßenseiten mit Angaben zum Parken in Prozent, leer wo keine zu erwarten sind |
+| `parking_m` | Länge der Parkstreifen auf allen Seiten |
+| `capacity_per_100_m` | Stellplätze je 100 m Straße, alle Seiten zusammen |
+| `capacity_median` | davon am Mittelstreifen, nur bei zwei Fahrbahnen |
+| `capacity` | Stellplätze an der Straße |
+| `capacity_estimated` | davon aus der Länge berechnet |
+| `capacity_on_kerb` | davon ganz oder halb auf dem Gehweg |
+| `capacity_rule_free` | davon kostenlos |
+| `capacity_rule_paid` | davon mit Parkschein |
+| `capacity_rule_mixed` | davon mit Parkschein oder Bewohnerausweis |
+| `capacity_rule_residents` | davon nur für Bewohner |
+| `capacity_rule_reserved` | davon reserviert oder im Halteverbot |
+| `capacity_rule_unknown` | davon ohne bekannte Regelung |
+| `capacity_unrestricted` | davon jederzeit ohne Einschränkung in OSM |
+| `capacity_restricted_temporary` | davon nur zu bestimmten Zeiten eingeschränkt |
+| `capacity_loading` | davon dauerhaft Ladezone |
+| `capacity_loading_temporary` | davon nur zu bestimmten Zeiten Ladezone |
+
+Nur im Download steht zusätzlich `calculated_at`, der Zeitpunkt der Berechnung.
+
+Seiten und Parkstreifen eines Abschnitts mit Regeln und Zeiten liefert
+`/api/functions/api.street_section_details/items.json?section_id=…`, ebenfalls vorläufig. `way_ids` nennt dort die
+OSM-Ways des Straßenstücks, `coverage_percent` den erfassten Anteil der Straßenseite, `way_id`, `area_id` und
+`node_id` die Herkunft des Parkstreifens wie in `api.segment`.
+
+Auf welcher Seite der Straße ein Parkstreifen liegt, nennt `/api/functions/api.segment_side/items.json?segment=…` als
+Himmelsrichtung (`compass`), ebenfalls vorläufig. In Bögen, Schleifen und Ringen gilt in beiden Abfragen die Richtung
+der Straße am Parkstreifen, eine Seite ohne Parkstreifen hat dort keine. `is_median` steht für den Mittelstreifen.
+
 ## api.region
 Angelegte Regionen mit `name`, `source` (Herkunft der Grenze) und `geom`. Objekte einer Region findet
 man über die Lage. Das Ergebnis reicht etwas über die Grenze hinaus, siehe
@@ -261,6 +407,8 @@ gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 | `orientation_unusable` | Ausrichtung fehlt oder ist unbekannt, keine Berechnung |
 | `capacity_unusable` | Kapazität ist keine Zahl oder unplausibel hoch (über 500 je Straßenseite oder Parkfläche); die Plätze sind geschätzt |
 | `capacity_beyond_length` | Die erfasste Anzahl braucht mehr als das 1,5-Fache der Länge, die Parkfläche oder Straßenseite hat. Anzahl oder Ausrichtung stimmt nicht, oft liegen die Plätze quer statt längs. Gerechnet wird trotzdem mit der erfassten Anzahl. Verglichen wird mit der ganzen Länge ohne freigehaltene Stellen. Nicht gemeldet auf Mittelstreifen, dort stehen oft mehrere Reihen, und bei Plätzen nur für bestimmte Fahrzeuge wie Motorräder |
+| `capacity_differs` | Die erfasste Anzahl einer Parkfläche weicht um mindestens 2 von der berechneten ab. Anzahl, Ausrichtung oder Umriss stimmt nicht, oder es wird enger oder weiter geparkt als üblich. Gerechnet wird mit der erfassten Anzahl. Nur gemeldet, wo allein die Form der Fläche die Anzahl bestimmt: nicht mit Zufahrten oder Hindernissen, auf Mittelstreifen, bei mehreren Reihen, Behindertenparkplätzen und Plätzen nur für bestimmte Fahrzeuge |
+| `area_too_shallow` | Die Parkfläche ist für ihre Ausrichtung viel zu schmal, weniger als 80 % der nötigen Tiefe. Umriss oder Ausrichtung stimmt nicht. Unter 1,4 m wird kein Stellplatz berechnet, darüber ändert sich die Anzahl nicht. Nicht gemeldet bei Plätzen nur für bestimmte Fahrzeuge wie Motorräder |
 | `street_name_mismatch` | `street:name` der Parkfläche nennt eine andere Straße als die daneben. Der Name ist verwechselt, veraltet oder anders geschrieben, er stimmt an der Straße nicht, oder die Fläche gehört doch zur genannten Straße. Straßen ohne Namen werden nicht gemeldet |
 | `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig bis 20 m, die Straßenseite ist unbekannt. Er fehlt, oder eines von beiden liegt an der falschen Stelle. Nur gemeldet, wo ein Parkstreifen in der Nähe ist |
 | `lane_too_narrow` | Beidseitiges Parken, ob längs, schräg oder quer, lässt laut `width` weniger als 2 m Fahrgasse frei. Breite und Parktags widersprechen sich, welche Angabe falsch ist, bleibt offen |

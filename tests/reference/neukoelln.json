@@ -1,11 +1,11 @@
 {
   "Segmente, Meter, Stellplätze je Ausrichtung und Quelle": {
-    "Fläche, diagonal, estimated": [35, 1306, 399],
-    "Fläche, diagonal, tag": [36, 777, 247],
-    "Fläche, parallel, estimated": [161, 5601, 1021],
-    "Fläche, parallel, tag": [180, 1752, 290],
-    "Fläche, perpendicular, estimated": [192, 3943, 1542],
-    "Fläche, perpendicular, tag": [235, 3702, 1405],
+    "Fläche, diagonal, estimated": [37, 1302, 395],
+    "Fläche, diagonal, tag": [44, 755, 247],
+    "Fläche, parallel, estimated": [167, 5440, 986],
+    "Fläche, parallel, tag": [180, 1707, 290],
+    "Fläche, perpendicular, estimated": [205, 3845, 1500],
+    "Fläche, perpendicular, tag": [266, 3529, 1405],
     "Punkt, parallel, estimated": [4, 31, 6],
     "Punkt, parallel, tag": [21, 134, 22],
     "Straße, diagonal, estimated": [192, 8931, 2747],
@@ -23,6 +23,7 @@
     "unknown": [55, 2548]
   },
   "Ausstanzungen je Grund": {
+    "area_shape": [448],
     "crossing": [1448],
     "driveway": [1491],
     "junction": [1176],
@@ -32,12 +33,13 @@
     "turning": [14]
   },
   "Auffällige Tags je Code": {
+    "capacity_differs": [8],
     "orientation_assumed": [4],
     "street_name_mismatch": [2]
   },
   "Stellplätze je Bewirtschaftung": {
-    "free": [21992],
-    "mixed": [3982],
+    "free": [21925],
+    "mixed": [3968],
     "paid": [4],
     "unknown": [393]
   },
@@ -45,23 +47,23 @@
     "customers": [12],
     "other": [21],
     "private": [63],
-    "public": [26275]
+    "public": [26194]
   },
   "Stellplätze je Einschränkung": {
     "dauerhaft, access_restriction": [87],
     "dauerhaft, car_sharing": [12],
-    "dauerhaft, charging": [88],
+    "dauerhaft, charging": [87],
     "dauerhaft, disabled": [36],
     "dauerhaft, disabled_private": [71],
-    "dauerhaft, loading": [140],
+    "dauerhaft, loading": [139],
     "dauerhaft, time_limited": [11],
-    "dauerhaft, vehicle_restriction": [193],
+    "dauerhaft, vehicle_restriction": [192],
     "zeitweise, disabled": [36],
     "zeitweise, disabled_private": [2],
-    "zeitweise, loading": [303],
-    "zeitweise, no_parking": [324],
-    "zeitweise, no_stopping": [535],
-    "zeitweise, time_limited": [424],
+    "zeitweise, loading": [298],
+    "zeitweise, no_parking": [323],
+    "zeitweise, no_stopping": [533],
+    "zeitweise, time_limited": [423],
     "zeitweise, vehicle_restriction": [8]
   },
   "Abseits der Straße, Objekte und Stellplätze je Art und Quelle": {
@@ -87,6 +89,6 @@
     "underground": [151]
   },
   "Summe": {
-    "Segmente, Meter, Stellplätze": [4115, 123569, 26371]
+    "Segmente, Meter, Stellplätze": [4175, 123065, 26290]
   }
 }

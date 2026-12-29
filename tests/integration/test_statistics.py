@@ -207,6 +207,14 @@ def test_waiting_cells_are_reported(conn, town, statistics, command):
     assert query("open_cells", "West")[0] > 0
 
 
+GEOMETRY_TYPES = {
+    "segment": "LINESTRING",
+    "space": "POINT",
+    "parking_entrance": "POINT",
+    "statistics": "MULTIPOLYGON",
+}
+
+
 def test_every_export_names_its_source_and_columns(town, run, command, tmp_path):
     town.way((-50, 0), (50, 0), parking__left="lane")
     run()
@@ -231,6 +239,9 @@ def test_every_export_names_its_source_and_columns(town, run, command, tmp_path)
             [(metadata,)] = file.execute(
                 "select metadata from gpkg_metadata where metadata like '%QUELLE%'"
             )
+            [(geometry,)] = file.execute("select geometry_type_name from gpkg_geometry_columns")
+        # Nur wo die Datenbank mehrere Arten erlaubt, bleibt der Typ offen.
+        assert geometry == GEOMETRY_TYPES.get(path.stem, "GEOMETRY"), path.name
         assert source in description, path.name
         assert "ODbL" in description, path.name
         assert source in metadata, path.name

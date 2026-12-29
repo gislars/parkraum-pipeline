@@ -1,21 +1,24 @@
-// Hinweise zu OSM-Daten an Editoren übergeben: Fernsteuerung von JOSM und GPX-Datei
+// OSM-Objekte und Hinweise dazu an Editoren übergeben: Fernsteuerung von JOSM und GPX-Datei
+
+import { extent } from './common.mjs'
 
 export const TYPES = { N: 'node', W: 'way', R: 'relation' }
 const JOSM = 'http://127.0.0.1:8111'
 // Mehr Objekte arbeitet niemand am Stück ab, und die Adresse würde zu lang.
 export const MAX_OBJECTS = 1000
 
-/** Lädt die Umgebung eines Hinweises und wählt sein Objekt aus. */
-export function josmPlace({ osm_type: type, osm_id: id }, [lon, lat]) {
+/** Lädt die Umgebung aller Stellen und wählt dort Objekte aus, `objects` wie way/123. */
+export function josmPlace(objects, points) {
+  const [[west, south], [east, north]] = extent(points).toArray()
   // Die OSM-API liefert nur Ways mit einem Punkt im Ausschnitt, deshalb nicht zu knapp.
   const dy = 0.0015
-  const dx = dy / Math.cos((lat * Math.PI) / 180)
+  const dx = dy / Math.cos((south * Math.PI) / 180)
   const query = new URLSearchParams({
-    left: (lon - dx).toFixed(6),
-    right: (lon + dx).toFixed(6),
-    top: (lat + dy).toFixed(6),
-    bottom: (lat - dy).toFixed(6),
-    select: `${TYPES[type]}${id}`,
+    left: (west - dx).toFixed(6),
+    right: (east + dx).toFixed(6),
+    top: (north + dy).toFixed(6),
+    bottom: (south - dy).toFixed(6),
+    select: objects.map((object) => object.replace('/', '')).join(','),
   })
   return `${JOSM}/load_and_zoom?${query}`
 }

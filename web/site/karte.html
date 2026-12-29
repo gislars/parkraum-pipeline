@@ -28,12 +28,31 @@
     </p>
   </section>
 
+  <fieldset>
+    <legend>Ansicht</legend>
+    <label><input type="radio" name="view" value="strips" checked> Parkstreifen</label>
+    <label><input type="radio" name="view" value="streets"> Stellplätze je Straße</label>
+    <label id="numbers-choice" hidden><input type="checkbox" id="numbers"> Beschriftung</label>
+    <p id="street-note" class="muted" role="status"></p>
+    <div id="street-key" hidden>
+      <h2>Linien: Stellplätze je 100 m Straße</h2>
+      <ul id="street-legend"></ul>
+      <div id="numbers-legend" hidden>
+        <h2>Zahlen: Anzahl der Stellplätze</h2>
+        <ul id="numbers-rows"></ul>
+        <p class="muted">Berechnet, wenn in OpenStreetMap keine Anzahl eingetragen ist.</p>
+      </div>
+      <p id="numbers-note" class="muted" role="status"></p>
+      <p class="muted">Straße anklicken für Einzelheiten.</p>
+    </div>
+  </fieldset>
+
   <section aria-labelledby="total-title">
     <h2 id="total-title">Stellplätze im Kartenausschnitt</h2>
     <p id="total" aria-live="polite">–</p>
     <p id="note" class="muted" role="status"></p>
     <p class="links">
-      <button id="draw" type="button">Eigene Fläche zeichnen</button>
+      <button id="draw" type="button">Stellplätze in eigener Fläche zählen</button>
       <button id="draw-finish" type="button" hidden>Fertig</button>
       <button id="draw-undo" type="button" hidden>Letzten Punkt entfernen</button>
       <button id="draw-remove" type="button" hidden>Fläche entfernen</button>
@@ -53,13 +72,12 @@
   </details>
 
   <details>
-    <summary>Auswahl laden oder per API abrufen</summary>
-    <code id="request"></code>
+    <summary>Daten dieser Auswahl herunterladen</summary>
     <p class="links">
-      <button id="copy" type="button">Adresse kopieren</button>
-      <a id="open" target="_blank" rel="noopener">Öffnen</a>
-      <a id="save" download="parkraum.geojson">Als GeoJSON laden</a>
+      <a id="save" class="button" download="parkraum.geojson">Als GeoJSON laden</a>
+      <button id="copy" type="button">API-Adresse kopieren</button>
     </p>
+    <code id="request" hidden></code>
   </details>
 
   <footer>Daten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a> · <a href="./#daten">Daten nutzen</a></footer>

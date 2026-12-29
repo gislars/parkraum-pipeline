@@ -306,6 +306,129 @@ create table core.street (
 );
 create index on core.street using gist (geom);
 
+-- Straßennetz je Region, neu berechnet auf Abruf (sql/network). An einer Grenze kann eine Kante in
+-- zwei Regionen stehen, ihre Kennung ist dann dieselbe.
+create table core.street_section (
+    region text not null,
+    id text not null,
+    name text,
+    highway text not null,
+    from_street text,
+    to_street text,
+    from_junction_id bigint not null,
+    to_junction_id bigint not null,
+    from_geom geometry (point, 4326) not null,
+    to_geom geometry (point, 4326) not null,
+    is_dual_carriageway boolean not null,
+    length_m double precision not null,
+    coverage_percent double precision,
+    parking_m double precision not null,
+    capacity_per_100_m double precision not null,
+    capacity_median integer not null,
+    capacity integer not null,
+    capacity_estimated integer not null,
+    capacity_on_kerb integer not null,
+    capacity_rule_free integer not null,
+    capacity_rule_paid integer not null,
+    capacity_rule_mixed integer not null,
+    capacity_rule_residents integer not null,
+    capacity_rule_reserved integer not null,
+    capacity_rule_unknown integer not null,
+    capacity_unrestricted integer not null,
+    capacity_restricted_temporary integer not null,
+    capacity_loading integer not null,
+    capacity_loading_temporary integer not null,
+    calculated_at timestamptz not null,
+    geom geometry (multilinestring, 4326) not null,
+    primary key (id, region)
+);
+create index on core.street_section using gist (geom);
+
+create table core.street_section_side (
+    region text not null,
+    id text not null,
+    street_section_id text not null,
+    edge_id text not null,
+    -- in Richtung der Kante
+    side text not null,
+    -- Himmelsrichtung, in der diese Seite liegt: N, NE, E und so weiter. Ein Ring hat keine.
+    compass text,
+    is_median boolean not null,
+    from_street text,
+    to_street text,
+    length_m double precision not null,
+    coverage_percent double precision,
+    parking_m double precision not null,
+    no_parking_m double precision not null,
+    capacity integer not null,
+    capacity_estimated integer not null,
+    capacity_on_kerb integer not null,
+    capacity_rule_free integer not null,
+    capacity_rule_paid integer not null,
+    capacity_rule_mixed integer not null,
+    capacity_rule_residents integer not null,
+    capacity_rule_reserved integer not null,
+    capacity_rule_unknown integer not null,
+    capacity_unrestricted integer not null,
+    capacity_restricted_temporary integer not null,
+    capacity_loading integer not null,
+    capacity_loading_temporary integer not null,
+    geom geometry (linestring, 4326) not null,
+    primary key (region, id)
+);
+create index on core.street_section_side (street_section_id);
+create index on core.street_section_side using gist (geom);
+
+create table core.network_edge (
+    region text not null,
+    id text not null,
+    street_section_id text,
+    name text,
+    highway text not null,
+    from_node_id bigint not null,
+    to_node_id bigint not null,
+    from_street text,
+    to_street text,
+    is_oneway boolean not null,
+    is_dual_carriageway boolean not null,
+    -- Stück im Inneren einer Kreuzung, ohne Stellplätze
+    is_connector boolean not null,
+    length_m double precision not null,
+    capacity integer not null,
+    capacity_left integer not null,
+    capacity_right integer not null,
+    lane_width_min_m double precision,
+    way_ids bigint[] not null,
+    geom geometry (linestring, 4326) not null,
+    primary key (region, id)
+);
+create index on core.network_edge using gist (geom);
+
+create table core.network_node (
+    region text not null,
+    id bigint not null,
+    junction_id bigint not null,
+    kind text not null,
+    arms integer not null,
+    geom geometry (point, 4326) not null,
+    primary key (region, id)
+);
+
+-- Parkstreifen mit ihrer Lage auf der Kante, alle übrigen Angaben stehen am Segment
+create table core.network_strip (
+    region text not null,
+    edge_id text not null,
+    segment_id bigint not null,
+    side text not null,
+    start_m double precision not null,
+    end_m double precision not null,
+    length_m double precision not null,
+    capacity integer,
+    geom geometry (linestring, 4326) not null
+);
+create index on core.network_strip (region, edge_id);
+create index on core.network_strip (segment_id);
+
 create view api.kerb_line as
 select
     id,
@@ -597,6 +720,154 @@ as $$
         s.kerb_m desc,
         s.id
     limit 100
+$$;
+
+-- Straßennetz (ADR 0037), Namen und Spalten sind vorläufig. Überlappen sich Regionen, steht ein
+-- Abschnitt in beiden, hier nur einmal.
+create view api.street_section as
+select
+    t.id,
+    t.name,
+    t.highway,
+    t.from_street,
+    t.to_street,
+    t.from_junction_id,
+    t.to_junction_id,
+    st_x(t.from_geom) as from_lon,
+    st_y(t.from_geom) as from_lat,
+    st_x(t.to_geom) as to_lon,
+    st_y(t.to_geom) as to_lat,
+    t.is_dual_carriageway,
+    t.length_m,
+    t.coverage_percent,
+    t.parking_m,
+    t.capacity_per_100_m,
+    t.capacity_median,
+    t.capacity,
+    t.capacity_estimated,
+    t.capacity_on_kerb,
+    t.capacity_rule_free,
+    t.capacity_rule_paid,
+    t.capacity_rule_mixed,
+    t.capacity_rule_residents,
+    t.capacity_rule_reserved,
+    t.capacity_rule_unknown,
+    t.capacity_unrestricted,
+    t.capacity_restricted_temporary,
+    t.capacity_loading,
+    t.capacity_loading_temporary,
+    t.geom
+from core.street_section as t
+where not exists (
+    select 1 from core.street_section as o
+    where o.id = t.id and o.region < t.region
+);
+
+-- Himmelsrichtung, in der ein Parkstreifen neben der Straße liegt. Die Richtung vom Anfang zum Ende der Netzkante
+-- passt in Bögen, Schleifen und Ringen nicht überall: Läuft die Straße am Streifen um mehr als eine
+-- Achteldrehung anders, zählt ihre Richtung dort.
+create function core.strip_compass(
+    edge geometry, side text, compass text, from_share double precision, to_share double precision
+) returns text
+language sql immutable parallel safe
+set search_path = pg_catalog, public, pg_temp
+as $$
+    select case
+        when d.here is null or cos(d.here - d.whole) >= cos(pi() / 4) then compass
+        else (array['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])[
+            round(degrees(d.here) / 45 + case side when 'right' then 2 else 6 end)::integer % 8 + 1
+        ]
+    end
+    from (
+        select
+            st_azimuth(st_startpoint(edge)::geography, st_endpoint(edge)::geography) as whole,
+            st_azimuth(
+                st_lineinterpolatepoint(edge, greatest(0, least(1, from_share)))::geography,
+                st_lineinterpolatepoint(edge, greatest(0, least(1, to_share)))::geography
+            ) as here
+    ) as d
+$$;
+
+-- Angaben zu einem Abschnitt für das Fenster der Karte: ein Eintrag je Parkstreifen, dazu je einer für
+-- Seiten ohne. Eine Funktion statt weiterer Views, denn dieselben Stellplätze stehen schon in api.segment.
+create function api.street_section_details(section_id text default '')
+returns table (
+    compass text,
+    is_median boolean,
+    coverage_percent double precision,
+    capacity integer,
+    parking_rule text,
+    fee text,
+    fee_conditional text,
+    restrictions text[],
+    restrictions_temporary text[],
+    restriction_conditional text,
+    access_conditional text,
+    maxstay text,
+    maxstay_conditional text,
+    way_ids bigint[],
+    way_id bigint,
+    area_id bigint,
+    node_id bigint
+)
+language sql stable security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+    select
+        -- Ändert sich die Richtung unterwegs, gibt es für eine Seite ohne Parkstreifen keine passende.
+        case
+            when
+                n.segment_id is not null
+                or not bool_or(c.compass is distinct from t.compass) over (partition by t.edge_id)
+                then c.compass
+        end as compass,
+        t.is_median,
+        t.coverage_percent,
+        n.capacity,
+        s.parking_rule,
+        s.fee,
+        s.fee_conditional,
+        s.restrictions,
+        s.restrictions_temporary,
+        s.restriction_conditional,
+        s.access_conditional,
+        s.maxstay,
+        s.maxstay_conditional,
+        e.way_ids,
+        s.way_id,
+        s.area_id,
+        s.node_id
+    from core.street_section_side as t
+    inner join core.network_edge as e on t.region = e.region and t.edge_id = e.id
+    left join core.network_strip as n
+        on t.region = n.region and t.edge_id = n.edge_id and t.side = n.side
+    left join api.segment as s on n.segment_id = s.id
+    cross join lateral
+        core.strip_compass(e.geom, t.side, t.compass, n.start_m / e.length_m, n.end_m / e.length_m)
+            as c (compass)
+    where
+        t.street_section_id = section_id
+        and t.region = (select min(o.region) from core.street_section as o where o.id = section_id)
+    order by t.id, n.start_m, n.segment_id
+$$;
+
+-- Straßenseite eines Parkstreifens als Himmelsrichtung. Reicht er über eine Kreuzung, gilt das längste Stück.
+create function api.segment_side(segment text default '')
+returns table (compass text, is_median boolean)
+language sql stable security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+    select
+        core.strip_compass(e.geom, t.side, t.compass, n.start_m / e.length_m, n.end_m / e.length_m)
+            as compass,
+        t.is_median
+    from core.network_strip as n
+    inner join core.street_section_side as t
+        on n.region = t.region and n.edge_id = t.edge_id and n.side = t.side
+    inner join core.network_edge as e on n.region = e.region and n.edge_id = e.id
+    where n.segment_id = case when segment ~ '^-?\d{1,18}$' then segment::bigint end
+    order by n.length_m desc, t.region, t.id
+    limit 1
 $$;
 
 -- Erscheinen als Beschreibung in der API und der Vorschau der Kacheln.
@@ -1013,3 +1284,224 @@ where false;
 -- Leserolle für Kartendienste (setup.sql): sieht nur die Ausgaben, kann nichts ändern.
 grant usage on schema api, processing to parkraum_reader;
 grant select on all tables in schema api, processing to parkraum_reader;
+
+-- Straßennetz, die Beschreibungen stehen auch im GeoPackage der Downloads.
+comment on table core.street_section is 'Straßen von Kreuzung zu Kreuzung, beide Fahrbahnen und Seiten zusammen';
+comment on column core.street_section.id is
+'Dauerhafte Kennung aus den OSM-Knoten beider Kreuzungen und dem Straßennamen';
+comment on column core.street_section.name is
+'Name der Straße';
+comment on column core.street_section.highway is
+'Straßentyp aus OSM';
+comment on column core.street_section.from_street is
+'Straßen an der Kreuzung am Anfang';
+comment on column core.street_section.to_street is
+'Straßen an der Kreuzung am Ende';
+comment on column core.street_section.from_junction_id is
+'Kreuzung am Anfang, siehe junction_id der Knoten';
+comment on column core.street_section.to_junction_id is
+'Kreuzung am Ende, siehe junction_id der Knoten';
+comment on column core.street_section.from_geom is
+'Lage der Kreuzung am Anfang, WGS 84';
+comment on column core.street_section.to_geom is
+'Lage der Kreuzung am Ende, WGS 84';
+comment on column core.street_section.is_dual_carriageway is
+'Straße mit zwei getrennten Richtungsfahrbahnen';
+comment on column core.street_section.length_m is
+'Länge, bei zwei Fahrbahnen deren Mittel';
+comment on column core.street_section.coverage_percent is
+'Anteil der Straßenseiten mit Angaben zum Parken in Prozent, leer wo keine zu erwarten sind';
+comment on column core.street_section.parking_m is
+'Länge der Parkstreifen auf allen Seiten';
+comment on column core.street_section.capacity_per_100_m is
+'Stellplätze je 100 m Straße, alle Seiten zusammen';
+comment on column core.street_section.capacity_median is
+'davon am Mittelstreifen, nur bei zwei Fahrbahnen';
+comment on column core.street_section.capacity is
+'Stellplätze an der Straße';
+comment on column core.street_section.capacity_estimated is
+'davon aus der Länge berechnet';
+comment on column core.street_section.capacity_on_kerb is
+'davon ganz oder halb auf dem Gehweg';
+comment on column core.street_section.capacity_rule_free is
+'davon kostenlos';
+comment on column core.street_section.capacity_rule_paid is
+'davon mit Parkschein';
+comment on column core.street_section.capacity_rule_mixed is
+'davon mit Parkschein oder Bewohnerausweis';
+comment on column core.street_section.capacity_rule_residents is
+'davon nur für Bewohner';
+comment on column core.street_section.capacity_rule_reserved is
+'davon reserviert oder im Halteverbot';
+comment on column core.street_section.capacity_rule_unknown is
+'davon ohne bekannte Regelung';
+comment on column core.street_section.capacity_unrestricted is
+'davon jederzeit ohne Einschränkung in OSM';
+comment on column core.street_section.capacity_restricted_temporary is
+'davon nur zu bestimmten Zeiten eingeschränkt';
+comment on column core.street_section.capacity_loading is
+'davon dauerhaft Ladezone';
+comment on column core.street_section.capacity_loading_temporary is
+'davon nur zu bestimmten Zeiten Ladezone';
+comment on column core.street_section.calculated_at is
+'Zeitpunkt der Berechnung, nicht der Stand der OSM-Daten';
+comment on table core.street_section_side is 'Straßenseiten der Abschnitte, bei zwei Fahrbahnen je Fahrbahn zwei';
+comment on column core.street_section_side.id is
+'Dauerhafte Kennung: Kante und L oder R, gesehen vom Knoten mit der kleineren Nummer';
+comment on column core.street_section_side.street_section_id is
+'Straßenabschnitt';
+comment on column core.street_section_side.edge_id is
+'Netzkante';
+comment on column core.street_section_side.side is
+'Seite in Richtung der Netzkante: left oder right';
+comment on column core.street_section_side.compass is
+'Himmelsrichtung, in der die Seite liegt, zum Beispiel NE; leer bei Ringen';
+comment on column core.street_section_side.is_median is
+'Seite am Mittelstreifen';
+comment on column core.street_section_side.from_street is
+'Straßen am Anfang der Linie, die Straße liegt links von ihr';
+comment on column core.street_section_side.to_street is
+'Straßen am Ende der Linie';
+comment on column core.street_section_side.length_m is
+'Länge der Netzkante';
+comment on column core.street_section_side.coverage_percent is
+'Anteil der Seite mit Angaben zum Parken in Prozent, leer wo keine zu erwarten sind';
+comment on column core.street_section_side.parking_m is
+'Länge der Parkstreifen';
+comment on column core.street_section_side.no_parking_m is
+'Länge, auf der laut OSM nicht geparkt werden darf';
+comment on column core.street_section_side.capacity is
+'Stellplätze an der Straße';
+comment on column core.street_section_side.capacity_estimated is
+'davon aus der Länge berechnet';
+comment on column core.street_section_side.capacity_on_kerb is
+'davon ganz oder halb auf dem Gehweg';
+comment on column core.street_section_side.capacity_rule_free is
+'davon kostenlos';
+comment on column core.street_section_side.capacity_rule_paid is
+'davon mit Parkschein';
+comment on column core.street_section_side.capacity_rule_mixed is
+'davon mit Parkschein oder Bewohnerausweis';
+comment on column core.street_section_side.capacity_rule_residents is
+'davon nur für Bewohner';
+comment on column core.street_section_side.capacity_rule_reserved is
+'davon reserviert oder im Halteverbot';
+comment on column core.street_section_side.capacity_rule_unknown is
+'davon ohne bekannte Regelung';
+comment on column core.street_section_side.capacity_unrestricted is
+'davon jederzeit ohne Einschränkung in OSM';
+comment on column core.street_section_side.capacity_restricted_temporary is
+'davon nur zu bestimmten Zeiten eingeschränkt';
+comment on column core.street_section_side.capacity_loading is
+'davon dauerhaft Ladezone';
+comment on column core.street_section_side.capacity_loading_temporary is
+'davon nur zu bestimmten Zeiten Ladezone';
+comment on table core.network_edge is 'Kanten des Straßennetzes, Richtungsfahrbahnen getrennt';
+comment on column core.network_edge.id is
+'Dauerhafte Kennung aus den OSM-Knoten beider Enden und dem Straßennamen';
+comment on column core.network_edge.street_section_id is
+'Straßenabschnitt, leer bei Kreuzungsstücken';
+comment on column core.network_edge.name is
+'Name der Straße';
+comment on column core.network_edge.highway is
+'Straßentyp aus OSM';
+comment on column core.network_edge.from_node_id is
+'Knoten am Anfang der Linie';
+comment on column core.network_edge.to_node_id is
+'Knoten am Ende der Linie';
+comment on column core.network_edge.from_street is
+'Straßen an der Kreuzung am Anfang';
+comment on column core.network_edge.to_street is
+'Straßen an der Kreuzung am Ende';
+comment on column core.network_edge.is_oneway is
+'Einbahnrichtung, die Linie zeigt dann in Fahrtrichtung';
+comment on column core.network_edge.is_dual_carriageway is
+'Eine von zwei getrennten Richtungsfahrbahnen';
+comment on column core.network_edge.is_connector is
+'Kurzes Stück im Inneren einer Kreuzung, ohne Stellplätze';
+comment on column core.network_edge.length_m is
+'Länge';
+comment on column core.network_edge.capacity is
+'Stellplätze an der Straße';
+comment on column core.network_edge.capacity_left is
+'davon links in Richtung der Linie';
+comment on column core.network_edge.capacity_right is
+'davon rechts in Richtung der Linie';
+comment on column core.network_edge.lane_width_min_m is
+'Schmalste freie Fahrgasse neben Parkstreifen, leer ohne Parkstreifen';
+comment on column core.network_edge.way_ids is
+'OSM-Ways der Kante in Richtung der Linie';
+comment on table core.network_node is 'Knoten des Straßennetzes';
+comment on column core.network_node.id is
+'OSM-Knoten';
+comment on column core.network_node.junction_id is
+'Kleinster OSM-Knoten der Kreuzung, gleich für alle ihre Knoten';
+comment on column core.network_node.kind is
+'junction (Kreuzung), end (Straßenende) oder change (Wechsel von Name, Straßentyp oder Einbahnrichtung)';
+comment on column core.network_node.arms is
+'Zahl der Straßen, die hier zusammentreffen';
+comment on table core.network_strip is 'Parkstreifen, an Kreuzungen geteilt, mit ihrer Lage auf der Netzkante';
+comment on column core.network_strip.edge_id is
+'Netzkante';
+comment on column core.network_strip.segment_id is
+'Parkstreifen in api.segment, dort stehen alle Angaben aus OSM';
+comment on column core.network_strip.side is
+'Seite in Richtung der Netzkante: left oder right';
+comment on column core.network_strip.start_m is
+'Beginn auf der Netzkante, gemessen ab ihrem Anfang';
+comment on column core.network_strip.end_m is
+'Ende auf der Netzkante, gemessen ab ihrem Anfang';
+comment on column core.network_strip.length_m is
+'Länge des Streifens in diesem Abschnitt';
+comment on column core.network_strip.capacity is
+'Stellplätze, leer wenn nicht berechenbar';
+comment on column api.segment.capacity_source is
+'tag (Zahl aus OSM) oder estimated (aus der Länge berechnet)';
+comment on column api.segment.position is
+'Wo geparkt wird, zum Beispiel lane (Fahrbahn) oder on_kerb (Gehweg)';
+comment on column api.segment.orientation is
+'Ausrichtung: parallel, diagonal oder perpendicular';
+comment on column api.segment.management is
+'Bewirtschaftung: free, paid, mixed, residents oder unknown';
+comment on column api.segment.restrictions is
+'Dauerhafte Einschränkungen';
+comment on column api.segment.restrictions_temporary is
+'Einschränkungen, die nur zu bestimmten Zeiten gelten';
+comment on column api.segment.access_type is
+'Für wen der Platz gedacht ist';
+comment on column api.segment.parking_rule is
+'Wie management, aber reserved für Plätze, die nicht allen offenstehen';
+comment on column api.segment.lane_width_m is
+'Freie Fahrgasse der Straße neben den Parkstreifen';
+comment on column api.segment.is_remnant is
+'Reststück, auf das kein Fahrzeug passt';
+comment on view api.street_section is
+'Vorläufig: Straßen von Kreuzung zu Kreuzung mit allen Stellplätzen beider Seiten. Nicht mit segment oder space addieren, es sind dieselben Plätze';
+comment on function api.street_section_details is
+'Vorläufig: Straßenseiten und Parkstreifen eines Abschnitts aus street_section, mit den OSM-Objekten dahinter';
+comment on function api.segment_side is
+'Straßenseite eines Parkstreifens als Himmelsrichtung, vorläufig';
+
+-- Der View übernimmt die Beschreibung seiner Spalten aus der Tabelle.
+do $$
+declare
+    found record;
+begin
+    for found in
+        select
+            v.attname as column_name,
+            col_description(t.attrelid, t.attnum) as meaning
+        from pg_attribute as v
+        inner join pg_attribute as t
+            on t.attname = regexp_replace(v.attname, '_(lon|lat)$', '_geom')
+        where
+            v.attrelid = 'api.street_section'::regclass
+            and v.attnum > 0
+            and t.attrelid = 'core.street_section'::regclass
+    loop
+        execute format(
+            'comment on column api.street_section.%I is %L', found.column_name, found.meaning
+        );
+    end loop;
+end
+$$;

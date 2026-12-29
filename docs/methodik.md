@@ -131,9 +131,10 @@ Dabei gilt:
   Zweiräder und E-Scooter, die laut OSM im Parkstreifen liegen. Bei ihnen ist auch so klar, dass sie Parkraum belegen.
 - **Poller zählen nur mit Vermerk.** Sperren sie eine Abstellfläche ab, wird die erfasste Fläche abgezogen, nicht der
   einzelne Poller.
-- **Eingezeichnete Parkflächen** gelten so, wie sie gezeichnet sind. Nur Zufahrten und Querungen, die hindurchführen,
-  und Hindernisse, die darin liegen, werden abgezogen. Liegen sie nicht an einer Straße, zählen sie an der nächsten
-  Zufahrt.
+- **Eingezeichnete Parkflächen** gelten so, wie sie gezeichnet sind. Abgezogen werden nur Zufahrten und Querungen, die
+  hindurchführen, Hindernisse, die darin liegen, und Stellen, an denen die Fläche selbst zu schmal ist: Einschnitte und
+  spitze Enden. [Beispiele mit Zeichnungen](parkflaechen.md). Liegen sie nicht an einer Straße, zählen sie an der
+  nächsten Zufahrt.
 - **Haltestellen** sperren ganztägig, auch wenn dort nur zeitweise ein Bus fährt. In Parkbuchten und auf
   eingezeichneten Parkflächen wird für sie nichts abgezogen: Dort zeigt schon die Bucht, wo geparkt werden kann.
 - **Reststücke** unter 1,7 m entfallen.
@@ -166,7 +167,10 @@ Besonderheiten:
   gemeinsam gezählt, damit an der Grenze kein Stellplatz verloren geht.
 - **Versetztes Parken:** In manchen schmalen Straßen ist Parken auf beiden Seiten erlaubt, aber nicht nebeneinander. Ist
   das in OSM eingetragen, zählt jede Seite nur zur Hälfte, auch bei einer eingetragenen Anzahl.
-- **Eingezeichnete Parkflächen** haben mindestens einen Stellplatz, auch wenn sie sehr klein sind.
+- **Eingezeichnete Parkflächen** haben mindestens einen Stellplatz, auch wenn sie sehr kurz sind. Ausnahme: Ist die
+  Fläche weniger als 1,4 m tief, passt kein Auto darauf, und es wird keiner berechnet.
+- **Weicht die eingetragene Anzahl** einer Parkfläche um mindestens zwei Plätze von der berechneten ab, gilt trotzdem die
+  eingetragene. Die Abweichung steht in den Hinweisen zu OSM-Daten.
 - **Eingezeichnete Schrägparkflächen** sind oft Parallelogramme. Die Fahrzeuge am Ende ragen dann schräg über die Kante
   an der Straße hinaus. Deshalb gilt dort: Länge der Kante ÷ 3,1 m, gerundet. Ist die Fläche rechteckig gezeichnet, gilt
   die Formel oben, bei steileren Parallelogrammen ein Wert dazwischen. Neben einer Zufahrt oder einem Hindernis fehlt
@@ -233,6 +237,20 @@ Parkstreifen in eine freizuhaltende Stelle ragt und ob eingetragene Zahlen unver
 Wie sich die Erfassung seit 2021 entwickelt hat, zeigt die Seite jeder Region, für die die OSM-Historie eingelesen ist.
 Dort zählt auch das frühere Schema `parking:lane`, das die übrigen Zahlen nicht auswerten
 ([ADR 0027](adr/0027-verlauf.md)).
+
+### 9. Straßen von Kreuzung zu Kreuzung
+
+Für Fragen wie „Wie viele Stellplätze hat diese Straße zwischen zwei Kreuzungen?“ gibt es die Ergebnisse auch je
+Straßenabschnitt und Straßenseite: auf der Karte als „Stellplätze je Straße“ und in den Downloads als
+`street_network_<Region>.gpkg`. Zwei Richtungsfahrbahnen derselben Straße zählen als ein Abschnitt. Ein Abschnitt endet
+auch, wo Name, Straßentyp oder Einbahnrichtung wechseln.
+
+- **Nicht enthalten** sind Zufahrten samt ihren Stellplätzen sowie Autobahnen und Schnellstraßen. Wie viele Stellplätze
+  fehlen, nennt die `README.txt` der Region.
+- **Kurze Abschnitte** haben schnell hohe Werte je 100 m. Zum Vergleichen besser `capacity` und `length_m` zusammenzählen
+  und dann teilen.
+- **Zweck:** eine erste Grundlage für die Planung. Für Anordnungen oder Entwürfe reichen die Daten nicht, dafür ist eine
+  Aufnahme vor Ort nötig.
 
 ## Wie genau sind die Zahlen?
 

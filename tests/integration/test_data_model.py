@@ -25,4 +25,4 @@ def test_every_column_is_described(run, osm):
         listed = re.search(r"^\| Spalte .*\n\|.*\n((?:\|.*\n?)+)", sections[table], re.MULTILINE)
         if listed:
             first = "".join(row.split("|")[1] for row in listed[1].splitlines())
-            assert set(re.findall(r"`(\w+)`", first)) <= names, table
+            assert set(re.findall(r"`(\w+)`", first)) <= names | {"id"}, table

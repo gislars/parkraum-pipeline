@@ -6,11 +6,22 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+## 0.3.0 – 2026-12-29
+
+### Hinzugefügt
+- **Straßennetz mit Parkdaten** in den Downloads: `street_network_<Region>.gpkg` enthält Stellplätze je Straße von
+  Kreuzung zu Kreuzung und je Straßenseite, mit Stilen für QGIS ([ADR 0037](docs/adr/0037-strassennetz.md)).
+- **Stellplätze je Straße:** Die Karte zeigt sie auf Wunsch von Kreuzung zu Kreuzung, auch als Zahl. API und Kacheln
+  haben dafür `api.street_section`. Namen und Spalten sind vorläufig.
+
 ### Geändert
 - **Schräge Parkflächen:** Streifen und berechnete Stellplätze richten sich nach der Kante an der Straße. Benachbarte
   Flächen überlappen sich dadurch kaum noch ([ADR 0035](docs/adr/0035-schraege-parkflaechen.md)).
 - **Parkflächen quer zur Straße** oder über deren Ende hinaus zählen mit ihrer ganzen Länge statt nur mit dem Stück am
   Bordstein ([ADR 0036](docs/adr/0036-laenge-der-parkflaechen.md)).
+- **Form der Parkflächen:** Einschnitte und spitze Enden zählen nicht mehr als Parkraum, unter 1,4 m Tiefe gibt es keinen
+  berechneten Stellplatz. Neue Hinweise zu OSM-Daten melden sehr schmale Flächen und eine erfasste Anzahl, die deutlich
+  abweicht ([Beschreibung mit Bildern](docs/parkflaechen.md)).
 
 ## 0.2.0 – 2026-12-27
 

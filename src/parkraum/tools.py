@@ -11,6 +11,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 from parkraum.database import (
     LOCK_RAW_DATA,
@@ -44,6 +45,30 @@ EXPORT_LAYERS = (
     "parking_lot",
     "parking_entrance",
     "statistics",
+)
+# Ebenen des Straßennetzes mit ihrem Stil, zusammen in einer Datei (ADR 0037)
+NETWORK_LAYERS = {
+    "street_section": "street_section",
+    "street_section_side": "street_section_side",
+    "network_edge": "network_edge",
+    "network_node": "network_node",
+    # sieht aus wie die Parkstreifen in ihrer eigenen Datei
+    "network_strip": "segment",
+}
+# GeoPackage kennt nur eine Geometrie je Ebene. Weitere Punkte stehen dort als Koordinaten.
+NETWORK_POINTS = {"from_geom": ("from_lon", "from_lat"), "to_geom": ("to_lon", "to_lat")}
+# Angaben des Parkstreifens, die das Netz nicht selbst speichert
+NETWORK_STRIP_COLUMNS = (
+    "capacity_source",
+    "position",
+    "orientation",
+    "management",
+    "restrictions",
+    "restrictions_temporary",
+    "access_type",
+    "parking_rule",
+    "lane_width_m",
+    "is_remnant",
 )
 EXPORT_DRIVERS = {"gpkg": "GPKG", "geojson": "GeoJSON"}
 # Die Statistik gibt es immer auch ohne Geometrie für die Tabellenkalkulation.
@@ -197,6 +222,7 @@ def export(
     target.mkdir(parents=True, exist_ok=True)
     source = _source(conn)
     columns = _statistics_columns(conn)
+    types = _geometry_types(conn)
     written = [_write_note(target, source, columns)]
     for layer in EXPORT_LAYERS:
         if layer == "statistics":
@@ -204,9 +230,11 @@ def export(
         else:
             where = _inside(f"api.{layer}", region) if region else ""
         query = f"select t.* from api.{layer} as t{where}"  # noqa: S608
-        written.append(
-            _write(target / f"{layer}{suffix}.{file_format}", query, source, style=layer)
-        )
+        path = target / f"{layer}{suffix}.{file_format}"
+        geometry = types.get(f"api.{layer}")
+        written.append(_write(path, query, source, style=layer, geometry=geometry))
+    if region is not None and file_format == "gpkg":
+        written.append(_write_network(conn, target / f"street_network_{region}.gpkg", region))
     names = ", ".join(f"t.{name}" for name in columns)
     query = (
         f"select {names} from api.statistics as t{statistics_condition}"  # noqa: S608
@@ -259,10 +287,12 @@ def _write_region(target: Path, region: str) -> list[Path]:
         written = export(conn, target, "gpkg", region)
         row = conn.execute(_REGION_SUMMARY, {"region": region}).fetchone()
         source = _source(conn)
+        types = _geometry_types(conn)
     for table in OLD_TABLES:
         where = _inside(f"processing.{table}", region)
         query = f"select t.* from processing.{table} as t{where}"  # noqa: S608
-        written.append(_write(folder / f"{table}_{region}.gpkg", query, source))
+        path = folder / f"{table}_{region}.gpkg"
+        written.append(_write(path, query, source, geometry=types.get(f"processing.{table}")))
     summary = json.dumps(row[0] if row else None, ensure_ascii=False)
     # Zwei Namen für dieselbe Datei, wie auf dem alten Server.
     for name in (f"summary_{region}", f"region_{region}"):
@@ -282,6 +312,7 @@ def _describe_files(conn: Connection, folder: Path, region: str, label: str) -> 
     sections = {
         "Daten": {
             **{f"{layer}_{region}.gpkg": layers[layer] for layer in EXPORT_LAYERS},
+            f"street_network_{region}.gpkg": _network_text(conn, region),
             f"statistics_{region}.xlsx": "Dieselben Kennzahlen für Excel, mit Erläuterung",
             f"statistics_{region}.csv": "Dieselben Kennzahlen als einfache Tabelle",
         },
@@ -418,7 +449,7 @@ def _add_sheets(path: Path, source: dict[str, str], columns: dict[str, str]) -> 
             _run(["ogr2ogr", "-f", "XLSX", "-update", str(path), str(table), "-nln", name])
 
 
-def map_colors() -> dict[str, str]:
+def map_colors() -> dict[str, Any]:
     """Farben der Karte, gemeinsam mit der Website."""
     text = next(path for path in COLORS if path.exists()).read_text(encoding="utf-8")
     return dict(json.loads(text.rpartition("export default")[2]))
@@ -430,6 +461,8 @@ def qgis_style(layer: str) -> str | None:
     if not path.exists():
         return None
     colors = map_colors()
+    # Die Farbreihe ist eine Liste: `{scale_0}` ist ihre hellste Farbe.
+    colors |= {f"scale_{number}": color for number, color in enumerate(colors["scale"])}
 
     def insert(match: re.Match[str]) -> str:
         red, green, blue = bytes.fromhex(colors[match[1]][1:])
@@ -438,7 +471,7 @@ def qgis_style(layer: str) -> str | None:
     return re.sub(r"\{(\w+)(?::([\d.]+))?\}", insert, path.read_text(encoding="utf-8"))
 
 
-def _add_style(path: Path, table: str, qml: str) -> None:
+def _add_styles(path: Path, styles: dict[str, str]) -> None:
     """Legt den Stil so ab, wie QGIS ihn selbst in einem GeoPackage speichert."""
     with closing(sqlite3.connect(path)) as file, file:
         file.execute(
@@ -452,11 +485,11 @@ def _add_style(path: Path, table: str, qml: str) -> None:
             "insert into gpkg_contents (table_name, data_type, identifier)"
             " values ('layer_styles', 'attributes', 'layer_styles')"
         )
-        file.execute(
+        file.executemany(
             "insert into layer_styles (f_table_catalog, f_table_schema, f_table_name,"
             " f_geometry_column, styleName, styleQML, styleSLD, useAsDefault, description, owner)"
             " values ('', '', ?, 'geom', 'Parkraum', ?, '', 1, 'Farben wie auf der Karte', '')",
-            (table, qml),
+            styles.items(),
         )
 
 
@@ -469,12 +502,14 @@ def write_text(path: Path, content: str) -> Path:
     return path
 
 
-def _write(
+def _write(  # noqa: PLR0913 - Zusätze nur für einzelne Formate
     path: Path,
     query: str,
     source: dict[str, str],
     columns: dict[str, str] | None = None,
+    *,
     style: str | None = None,
+    geometry: str | None = None,
 ) -> Path:
     """Schreibt erst vollständig und ersetzt dann: keine halben Dateien."""
     driver = {**EXPORT_DRIVERS, **TABLE_DRIVERS}[path.suffix[1:]]
@@ -484,13 +519,126 @@ def _write(
     # Excel erlaubt für Tabellenblätter nur 31 Zeichen, mit langem Namen der Region wären es mehr.
     layer = "statistics" if driver == "XLSX" else path.stem
     options = ["-sql", query, "-nln", layer, *_source_options(driver, source)]
+    if driver == "GPKG":
+        options += _type_options(geometry)
     _run(["ogr2ogr", "-f", driver, str(partial), database, *options])
     if driver == "XLSX":
         _add_sheets(partial, source, columns or {})
     if driver == "GPKG" and style and (qml := qgis_style(style)):
-        _add_style(partial, path.stem, qml)
+        _add_styles(partial, {path.stem: qml})
     partial.replace(path)
     return path
+
+
+def _geometry_types(conn: Connection) -> dict[str, str]:
+    """Geometrietyp je Tabelle, ohne Tabellen mit verschiedenen Arten."""
+    rows = conn.execute(
+        "select f_table_schema || '.' || f_table_name, type from geometry_columns"
+        " where f_table_schema in ('api', 'core', 'processing') and type <> 'GEOMETRY'"
+    )
+    return dict(rows.fetchall())
+
+
+def _type_options(geometry: str | None) -> list[str]:
+    """Bei einer Abfrage kennt ogr2ogr den Typ nicht und trägt ihn als unbekannt ein."""
+    return ["-nlt", geometry] if geometry else []
+
+
+def _write_network(conn: Connection, path: Path, region: str) -> Path:
+    """Straßennetz einer Region: alle Ebenen in einer Datei, weil sie aufeinander verweisen."""
+    source = _source(conn)
+    partial = path.with_name(f".{path.stem}.partial{path.suffix}")
+    partial.unlink(missing_ok=True)
+    database = f"PG:dbname={os.environ.get('PGDATABASE', 'postgres')}"
+    columns = {}
+    types = _geometry_types(conn)
+    for layer in NETWORK_LAYERS:
+        query, columns[layer] = _network_query(conn, layer, region)
+        options = ["-sql", query, "-nln", layer, *_source_options("GPKG", source)]
+        options += _type_options(types.get(f"core.{layer}"))
+        update = ["-update"] if partial.exists() else []
+        _run(["ogr2ogr", "-f", "GPKG", *update, str(partial), database, *options])
+    styles = {layer: qgis_style(style) or "" for layer, style in NETWORK_LAYERS.items()}
+    _add_styles(partial, styles)
+    _describe_columns(partial, columns)
+    partial.replace(path)
+    return path
+
+
+def _network_query(conn: Connection, layer: str, region: str) -> tuple[str, dict[str, str]]:
+    """Abfrage einer Ebene des Straßennetzes und die Beschreibung ihrer Spalten."""
+    found = conn.execute(
+        "select a.attrelid::regclass::text, a.attname, format_type(a.atttypid, a.atttypmod),"
+        " coalesce(col_description(a.attrelid, a.attnum), '')"
+        " from pg_attribute as a where a.attnum > 0 and not a.attisdropped"
+        " and (a.attrelid = %s::regclass or %s and a.attrelid = 'api.segment'::regclass"
+        " and a.attname = any(%s)) order by a.attrelid = 'api.segment'::regclass, a.attnum",
+        (f"core.{layer}", layer == "network_strip", list(NETWORK_STRIP_COLUMNS)),
+    ).fetchall()
+    selected, described = [], {}
+    for table, name, kind, meaning in found:
+        column = f"{'s' if table == 'api.segment' else 't'}.{name}"
+        if name in {"region", "geom"}:
+            continue
+        if name in NETWORK_POINTS:
+            for axis, key in zip("xy", NETWORK_POINTS[name], strict=True):
+                selected.append(f"round(st_{axis}({column})::numeric, 6)::float8 as {key}")
+                described[key] = meaning
+            continue
+        selected.append(
+            f"round({column}::numeric, 2)::float8 as {name}"
+            if kind == "double precision"
+            else column
+        )
+        described[name] = meaning
+    join = " left join api.segment as s on t.segment_id = s.id" if layer == "network_strip" else ""
+    # Der Name ist geprüft: Regionen bestehen nur aus a-z, 0-9, - und _.
+    query = (
+        f"select {', '.join(selected)}, t.geom from core.{layer} as t{join}"  # noqa: S608
+        f" where t.region = '{region}'"
+    )
+    return query, described
+
+
+def _network_text(conn: Connection, region: str) -> str:
+    """Beschreibung mit der Zahl der Stellplätze, damit niemand sie für die der Region hält."""
+    row = conn.execute(
+        "select (select coalesce(sum(capacity), 0) from core.street_section where region = r.name),"
+        " (select max(s.capacity) from core.statistics as s"
+        " where s.relation_id is null and s.regions = array[r.name])"
+        " from meta.region as r where r.name = %s",
+        (region,),
+    ).fetchone()
+    inside, total = row or (0, 0)
+    counts = " von ".join(f"{number or 0:,}".replace(",", ".") for number in (inside, total))
+    return (
+        f"Straßennetz von Kreuzung zu Kreuzung mit {counts} Stellplätzen an Straßen."
+        " Die übrigen liegen fast alle an Zufahrten."
+        " Vorläufig: Namen und Spalten können sich ändern"
+    )
+
+
+def _describe_columns(path: Path, tables: dict[str, dict[str, str]]) -> None:
+    """Beschreibt die Spalten in der Datei selbst, QGIS zeigt das bei den Feldern der Ebene."""
+    with closing(sqlite3.connect(path)) as file, file:
+        file.execute(
+            "create table if not exists gpkg_data_columns (table_name text not null,"
+            " column_name text not null, name text, title text, description text, mime_type text,"
+            " constraint_name text, primary key (table_name, column_name))"
+        )
+        file.executemany(
+            # Spalten mit Listen hat ogr2ogr dort schon als JSON eingetragen.
+            "insert into gpkg_data_columns (table_name, column_name, description) values (?, ?, ?)"
+            " on conflict (table_name, column_name) do update"
+            " set description = excluded.description",
+            [(table, *column) for table, columns in tables.items() for column in columns.items()],
+        )
+        file.execute(
+            "insert into gpkg_extensions (table_name, column_name, extension_name, definition,"
+            " scope) select 'gpkg_data_columns', null, 'gpkg_schema',"
+            " 'http://www.geopackage.org/spec121/#extension_schema', 'read-write'"
+            " where not exists (select 1 from gpkg_extensions where extension_name = 'gpkg_schema')"
+        )
 
 
 def _run(command: list[str]) -> None:

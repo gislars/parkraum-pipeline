@@ -81,19 +81,37 @@ Sie laufen je Stapel Kacheln in temporären Tabellen und in der passenden UTM-Zo
 7. `042_junction`: Knoten mit mindestens drei Armen und, wo ein Parkstreifen liegt, die Flächen ihrer Straßen
 8. `043_area_direction`: gerade Parkflächen geben ihrem Streifen die Richtung und, wenn sie kaum am Bordstein liegen, die
    Länge vor
-9. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
-10. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
-11. `050_cutout`: gesperrte Flächen mit Grund
-12. `060_segment`: verbleibende Parkstreifen mit Kapazität
-13. `070_space`: ein Punkt je Stellplatz
-14. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
-15. `090_tag_issue`: Hinweise auf auffällige Tags mit ihrer Lage
+9. `044_area_shape`: Tiefe der Parkflächen, dazu Einschnitte und spitze Enden, an denen kein Fahrzeug Platz hat
+10. `045_stop`: Haltestellen mit ihrem Punkt am Bordstein
+11. `046_obstacle`: Hindernisse mit der Stelle, die sie am Parkstreifen sperren
+12. `050_cutout`: gesperrte Flächen mit Grund
+13. `060_segment`: verbleibende Parkstreifen mit Kapazität
+14. `070_space`: ein Punkt je Stellplatz
+15. `080_lot`: Parkplätze, Garagen und einzelne Stellplätze abseits der Straße
+16. `090_tag_issue`: Hinweise auf auffällige Tags mit ihrer Lage
 
 ## Statistik
 
 `sql/statistics.sql` ist keine Stufe. Es läuft bei jedem Export und mit `parkraum statistics` über das ganze
 Ergebnis und füllt `api.statistics`, siehe [ADR 0020](adr/0020-statistik.md). Direkt danach
 schreibt `sql/street.sql` das Straßenverzeichnis `api.street`.
+
+## Straßennetz
+
+`sql/network/` ist ebenfalls keine Stufe. `parkraum network` berechnet daraus je Region Straßenabschnitte von Kreuzung
+zu Kreuzung mit ihren Stellplätzen, dazu Straßenseiten, Kanten, Knoten und Parkstreifen. Grundlage sind das
+veröffentlichte Ergebnis und `osm.road`. `070_check.sql` prüft die Summen und Kennungen, erst danach tauscht
+`080_publish.sql` die Tabellen `core.street_section`, `core.street_section_side` und `core.network_*` aus. Vor jedem
+Downloads-Lauf und jedem Export einer Region läuft das von selbst. `tools.py` schreibt daraus eine Datei mit allen Ebenen
+([ADR 0037](adr/0037-strassennetz.md)). `090_changed_shape.sql` vergleicht alte und neue Zeilen für die Kartenkacheln.
+
+Die Karte liest `api.street_section` als Kacheln und beim Klick die Funktion `api.street_section_details`
+(`web/site/streets.mjs`). Die Straßenseite eines Parkstreifens nennt `api.segment_side`. Alle drei sind vorläufig.
+
+Die Zahlen der „Beschriftung“ (`web/site/numbers.mjs`, in der Adresse `zahlen=an`) kommen aus der API statt aus den
+Kacheln: Dort sind Objekte am Kachelrand zerteilt und bekämen zwei Zahlen. Lückenhaft erfasste Abschnitte und Objekte
+ohne bekannte Anzahl bleiben ohne Zahl. Parkflächen sind in der Zahl der Straße schon enthalten. Die Zahl einer
+eingezeichneten Garage steht nur einmal da, an ihr selbst oder, wenn ihre Ebene aus ist, an der Einfahrt.
 
 ## Verlauf der Erfassung
 
@@ -116,12 +134,12 @@ Downloads-Lauf kommt der heutige Stand aus `sql/history_present.sql` dazu. Die W
 
 Die beiden letzten baut das Projekt selbst ([ADR 0031](adr/0031-dienste-selbst-bauen.md)).
 
-Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen
-vergleicht `changed_tiles.sql` alte und neue Zeilen. Kartenkacheln mit Unterschieden bekommen in
-`output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder Anfrage liest.
-Alle anderen bleiben gültig, auch wenn sie neu berechnet wurden. Neue Statistik betrifft nur die Kacheln mit
-Kennzahlen, neue Spalten oder eine entfernte Region betreffen alle. Browser fragen mit der Kennung nach (`ETag`) und
-laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welche nachlädt
+Kacheln bleiben im Zwischenspeicher, bis sich ihre Daten ändern, höchstens eine Stunde. Beim Veröffentlichen vergleicht
+`changed_tiles.sql` alte und neue Zeilen, `map_tiles.sql` macht daraus Kacheln. Kartenkacheln mit Unterschieden
+bekommen in `output/downloads/.tile-version` eine neue Kennung (`tile_version.py`), die `web/tiles.js` bei jeder
+Anfrage liest. Alle anderen bleiben gültig, auch wenn sie neu berechnet wurden. Neue Statistik betrifft nur die Kacheln
+mit Kennzahlen, neue Spalten oder eine entfernte Region betreffen alle. Browser fragen mit der Kennung nach (`ETag`)
+und laden nur Geändertes neu. Eine offene Karte zeigt neue Kacheln, sobald sie welche nachlädt
 ([ADR 0023](adr/0023-kachelspeicher.md)).
 Fällt der Kacheldienst aus, liefert der Webserver die gespeicherten Kacheln weiter.
 

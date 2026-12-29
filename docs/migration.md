@@ -98,6 +98,7 @@ Neue Anwendungen lesen das Schema `api`. Alle Spalten beschreibt das [Datenmodel
 | Bordstein knickt an der Teilung in Richtungsfahrbahnen mit der OSM-Linie | läuft außen gerade weiter ([ADR 0032](adr/0032-richtungsfahrbahnen.md)) |
 | Streifen an Parkflächen folgt jedem Knick der OSM-Linie | behält die Richtung der Fläche ([ADR 0033](adr/0033-richtung-der-parkflaechen.md)) |
 | Parkflächen quer zur Straße oder über deren Ende hinaus: aus der Fläche geschätzt | aus ihrer eigenen Länge berechnet ([ADR 0036](adr/0036-laenge-der-parkflaechen.md)) |
+| Form der Parkflächen ohne Einfluss auf die Stellen zum Parken | Einschnitte und spitze Enden werden abgezogen, unter 1,4 m Tiefe gibt es keinen Stellplatz ([ADR 0038](adr/0038-form-der-parkflaechen.md)) |
 
 ## Offene Wünsche aus dem alten Projekt
 

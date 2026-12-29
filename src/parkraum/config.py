@@ -25,6 +25,14 @@ GENERAL_KEYS = (
     "area_kerb_share",
     "area_row_min_depth",
     "area_row_max_depth",
+    "area_notch_share",
+    "area_end_share",
+    "area_gap_min_m",
+    "area_gap_max_m",
+    "area_min_depth_m",
+    "area_slant_max",
+    "area_slant_min_gain",
+    "area_shallow_share",
     "area_beyond_share",
     "separate_gap_m",
     "separate_min_m",
@@ -48,6 +56,7 @@ GENERAL_KEYS = (
     "max_stands",
     "street_max_capacity",
     "capacity_max_crowding",
+    "capacity_min_difference",
     "min_lane_m",
     "car_sharing_reach_m",
     "charging_reach_m",
@@ -63,6 +72,12 @@ GENERAL_KEYS = (
     "cutout_width_m",
     "remnant_gap_m",
     "label_offset_m",
+    "network_context_m",
+    "network_connector_m",
+    "network_junction_m",
+    "network_lane_min_m",
+    "carriageway_gap_m",
+    "carriageway_beside_share",
     "context_m",
 )
 ORIENTATIONS = ("parallel", "diagonal", "perpendicular")
@@ -77,7 +92,7 @@ LOT_KINDS = (
     "carport",
 )
 HISTORY_KEYS = ("start_year", "rise_points", "lead_months", "min_years", "side_offset_m")
-VEHICLE_KEYS = ("spacing_m", "footprint_m", "angle_deg")
+VEHICLE_KEYS = ("spacing_m", "footprint_m", "angle_deg", "depth_m")
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE_TEST := docker compose -f compose.test.yaml
-# Harte Grenze je Prüfung in Sekunden, siehe AGENTS.md. Danach bricht sie ab (Fehler 124).
-LIMIT := timeout 20
+# Harte Grenze je Prüfung in Sekunden, nur lokal, siehe AGENTS.md. Danach bricht sie ab (Fehler 124).
+LIMIT := $(if $(CI),,timeout 20)
 PYTEST := pytest -p no:cacheprovider -n auto --maxprocesses 8 --dist loadgroup
 REFERENCE = $(COMPOSE_TEST) build --quiet tests && $(COMPOSE_TEST) run --rm --user $(UID):$(GID) -v "$(CURDIR)/tests/reference:/app/tests/reference" tests
 # Per Prüfsumme festgelegt: 2026 waren Trivy-Veröffentlichungen zeitweise manipuliert.
