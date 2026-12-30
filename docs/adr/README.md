@@ -8,6 +8,8 @@ Ein ADR hält fest, was entschieden wurde und warum.
   aber ohne OSM-IDs: Was dort erfasst ist, ändert sich.
 - **Änderungen:** Wird anders entschieden, entsteht ein neues ADR, das alte bekommt den Status „ersetzt durch …“. Kommt nur
   ein Fall hinzu, wird er in die vorhandenen Abschnitte eingearbeitet.
+- **Messwerte** nur, wenn sie die Entscheidung begründen: mit Datum, möglichst als Größenordnung und ohne spätere Anpassung.
+  Werte aus Einstellungen nicht wiederholen, sondern Parameter oder Datei nennen.
 
 1. [Neu beginnen und schrittweise übernehmen](0001-neustart.md)
 2. [osm2pgsql, PostGIS und reines SQL](0002-technik.md)
@@ -48,3 +50,4 @@ Ein ADR hält fest, was entschieden wurde und warum.
 37. [Straßennetz mit Parkdaten je Region](0037-strassennetz.md)
 38. [Einschnitte und spitze Enden von Parkflächen abziehen](0038-form-der-parkflaechen.md)
 40. [Stellplätze eingezeichneter Parkflächen aus Fläche und Tiefe](0040-stellplaetze-der-parkflaechen.md)
+41. [Straßenabschnitte enden nicht am Straßentyp](0041-strassenabschnitte.md)

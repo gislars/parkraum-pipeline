@@ -1,6 +1,6 @@
 # 0037: Straßennetz mit Parkdaten je Region
 
-Status: angenommen, Dezember 2026
+Status: angenommen, Dezember 2026. Wo ein Straßenabschnitt endet, ist ersetzt durch [0041](0041-strassenabschnitte.md).
 
 ## Kontext
 Die Pipeline liefert Parkstreifen und Stellplätze, aber keine Antwort auf „Wie viele Stellplätze hat diese Straße
@@ -35,19 +35,10 @@ erste Grundlage geben, für Anordnungen oder Entwürfe reichen die Daten nicht.
 - **OSM-Fehler bleiben sichtbar.** Das Netz gleicht nichts aus, dafür gibt es `api.tag_issue`.
 
 ## Folgen
-- Gemessen mit Daten vom Dezember 2026:
-
-  | Region | Abschnitte | Stellplätze im Netz | Rechenzeit | Datei |
-  |---|---|---|---|---|
-  | Berlin | 36.221 | 1.111.687 | 35 bis 45 s | 132 MB |
-  | Hamburg | 25.946 | 152.940 | 23 s | 62 MB |
-  | Saarland | 41.734 | 23.363 | 25 s | 84 MB |
-
-- In der Datenbank belegt Berlin 135 MB, nach mehreren Läufen rund 255 MB, bis PostgreSQL alte Zeilen aufräumt.
-- Der Vergleich für die Kartenkacheln dauert in Berlin 1 s, ändert sich alles, rund 30 s. Die Kacheln sind etwa halb so
-  groß wie die der Parkstreifen.
-- In Berlin und Hamburg liegen rund 97 % der Stellplätze an Straßen im Netz, im Saarland 91 %. Die übrigen liegen fast
-  alle an Zufahrten, die Beschreibung der Datei nennt beide Zahlen.
+- Das Netz wird bei jedem Downloads-Lauf ganz neu berechnet. Auch für eine Region wie Berlin dauert das nur rund eine
+  Minute (Dezember 2026), Änderungen einzeln nachzuführen wäre viel aufwendiger.
+- Fast alle Stellplätze liegen an Straßen im Netz, die übrigen meist an Zufahrten. Die Beschreibung der Datei nennt beide
+  Zahlen.
 - Der Ortsteil Neukölln ergibt für sich dieselben Abschnitte, Kennungen und Summen wie als Teil von Berlin, ebenso der
   Bezirk Altona als Teil von Hamburg.
 - Autobahnen und Schnellstraßen fehlen, `osm.road` enthält sie nicht.
