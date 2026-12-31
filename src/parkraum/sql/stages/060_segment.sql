@@ -344,6 +344,7 @@ analyze segment (id, strip_id, capacity);
 
 -- Reststücke ohne Platz für ein Fahrzeug, die an kein anderes Segment grenzen. Ob nebenan ein
 -- Fahrzeug steht, zählt nicht: Das kann vom fernen Ende eines verbundenen Streifens abhängen.
+-- Nachbarn aus anderen Kacheln zählen auch nicht: Sie fehlen, wenn diese nicht im Stapel sind.
 alter table segment add column is_remnant boolean not null default false;
 update segment as s
 set is_remnant = true
@@ -351,9 +352,12 @@ where
     s.capacity = 0
     and not exists (
         select 1 from segment as o
+        inner join strip as own on own.id = s.strip_id
+        inner join strip as other on o.strip_id = other.id
         where
             o.id != s.id
             and st_dwithin(o.geom, s.geom, (select p.remnant_gap_m from param as p))
+            and (other.cell_x, other.cell_y) = (own.cell_x, own.cell_y)
     );
 
 -- Berechnete Anzahl je Parkfläche, zum Vergleich mit der erfassten. Nur wenn die Form der Fläche
