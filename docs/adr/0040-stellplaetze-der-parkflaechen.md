@@ -52,6 +52,12 @@ außerhalb dessen liegen, was beim Parken vorkommt:
 Nicht gemeldet werden quer oder schräg erfasste Flächen unter 3,5 m Tiefe, dafür gibt es `area_too_shallow`, und solche mit
 nur einem erfassten Platz.
 
+Zu tief für die Ausrichtung ist eine längs erfasste Fläche ohne Anzahl ab 4 m (`area_too_deep`). Von den 49 solchen
+Flächen in Berlin ab 3,5 m Tiefe und 6,5 m Länge (ohne Mittelstreifen, nach dem Luftbild 2026) liegen 16 unter 4 m: Auf
+10 wird längs geparkt, auf 2 quer, 4 sind nicht erkennbar. Von den 32 darüber, die nicht nur für bestimmte Fahrzeuge
+gelten, wird auf 25 quer geparkt, auf 5 längs, 2 sind nicht erkennbar. Fehlt `orientation`, nennt der Hinweis die Tiefe
+schon ab 3,5 m.
+
 ## Vergleich
 Gemessen an 3.048 Berliner Flächen mit erfasster Anzahl, an denen die Maße nicht eingestellt wurden:
 

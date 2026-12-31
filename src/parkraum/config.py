@@ -41,6 +41,8 @@ GENERAL_KEYS = (
     "area_angle_max_deg",
     "area_angle_edge_share",
     "area_overlap_share",
+    "area_assumed_max_m",
+    "area_parallel_max_m",
     "area_beyond_share",
     "separate_gap_m",
     "separate_min_m",

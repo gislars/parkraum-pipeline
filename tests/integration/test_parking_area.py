@@ -614,6 +614,39 @@ def test_only_counted_areas_are_reported(osm, run):
     ]
 
 
+@pytest.mark.parametrize(
+    ("depth", "tags", "expected"),
+    [
+        (4.6, {}, ("area_too_deep", "orientation=parallel, die Fläche ist aber 4,6 m tief")),
+        (3.8, {}, None),  # breite Längsparkplätze gibt es oft
+        (4.6, {"capacity": "4"}, None),  # gezählt wird die Anzahl, nicht die Ausrichtung
+        (4.6, {"est_capacity": "4"}, None),
+        (4.6, {"location": "median"}, None),  # zwei Reihen längs nebeneinander
+        (4.6, {"access": "no", "hgv": "designated"}, None),  # Lastwagen sind breiter
+        (
+            3.8,
+            {"orientation": None},
+            (
+                "orientation_assumed",
+                "orientation fehlt, parallel angenommen. Die Fläche ist aber 3,8 m tief, "
+                "das spricht für quer oder schräg",
+            ),
+        ),
+        (
+            2,
+            {"orientation": None},
+            ("orientation_assumed", "orientation fehlt, parallel angenommen"),
+        ),
+    ],
+)
+def test_deep_area_is_probably_not_parallel(osm, run, depth, tags, expected):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(20, 5, 20, depth, **tags)
+    issues = "select code, detail from api.tag_issue where code in "
+    issues += "('area_too_deep', 'orientation_assumed')"
+    assert run()(issues) == ([expected] if expected else [])
+
+
 def test_area_inside_another_is_reported(osm, run):
     """Ein Hinweis je Stelle, an der größeren Fläche. Er ändert nichts an der Zählung."""
     osm.way((0, 0), (200, 0), **SEPARATE)

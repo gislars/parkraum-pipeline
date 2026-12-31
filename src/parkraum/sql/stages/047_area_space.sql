@@ -154,3 +154,34 @@ where
 
 alter table area_space add primary key (strip_id);
 analyze area_space (strip_id);
+
+-- Parkflächen, die fürs Längsparken sehr tief sind, zum Melden. Mit eigener Anzahl ändert die
+-- Ausrichtung keine Stellplatzzahl. Auf dem Mittelstreifen stehen oft zwei Reihen längs
+-- nebeneinander, Lastwagen und Busse sind breiter.
+create table deep_area as
+select
+    s.area_key,
+    replace(round(e.depth_m::numeric, 1)::text, '.', ',') as depth,
+    assumed.is_assumed
+from area_space as e
+inner join strip as s on e.strip_id = s.id and s.row_no = 1
+inner join parking_area as a on s.area_key = a.area_key
+cross join param as p
+cross join
+    lateral (
+        select count(*) > 0 as is_assumed
+        from osm.tag_issue as i
+        where
+            i.osm_type = a.osm_type
+            and i.osm_id = a.osm_id
+            and i.code = 'orientation_assumed'
+    ) as assumed
+where
+    a.orientation = 'parallel'
+    and a.capacity is null
+    and a.est_capacity is null
+    and a.location is distinct from 'median'
+    and not 'vehicle_restriction' = any(a.restrictions || a.restrictions_temporary)
+    and e.length_m >= p.area_single_length_m
+    and e.depth_m
+    >= case when assumed.is_assumed then p.area_assumed_max_m else p.area_parallel_max_m end;

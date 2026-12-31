@@ -78,6 +78,7 @@ def test_issue_codes_are_described():
     from_sql = {
         "area_beyond_width",
         "area_duplicated",
+        "area_too_deep",
         "area_too_shallow",
         "area_without_road",
         "capacity_beyond_length",

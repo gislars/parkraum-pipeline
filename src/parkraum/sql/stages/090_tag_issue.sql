@@ -33,12 +33,24 @@ issue as (
         i.osm_id,
         i.side,
         i.code,
-        i.detail,
+        i.detail || coalesce(deep.hint, '') as detail,
         -- Lage in EPSG:3857, soweit sie sich nicht aus dem Objekt ergibt
         null::geometry as place
     from object as o
     inner join osm.tag_issue as i
         on o.osm_type = i.osm_type and o.osm_id = i.osm_id
+    left join
+        lateral (
+            select
+                '. Die Fläche ist aber ' || d.depth
+                || ' m tief, das spricht für quer oder schräg' as hint
+            from deep_area as d
+            inner join parking_area as a on d.area_key = a.area_key
+            where
+                i.code = 'orientation_assumed'
+                and a.osm_type = i.osm_type
+                and a.osm_id = i.osm_id
+        ) as deep on true
     union all
     select
         o.cell_x,
@@ -194,6 +206,19 @@ issue as (
         null
     from shallow_area as s
     inner join parking_area as a on s.area_key = a.area_key
+    union all
+    select
+        a.cell_x,
+        a.cell_y,
+        a.osm_type,
+        a.osm_id,
+        null,
+        'area_too_deep',
+        'orientation=parallel, die Fläche ist aber ' || d.depth || ' m tief',
+        null
+    from deep_area as d
+    inner join parking_area as a on d.area_key = a.area_key
+    where not d.is_assumed
     union all
     -- Beide Einträge zählen. Welcher weg soll, lässt sich nur in OSM entscheiden.
     select
