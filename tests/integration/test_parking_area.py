@@ -614,6 +614,33 @@ def test_only_counted_areas_are_reported(osm, run):
     ]
 
 
+def test_area_inside_another_is_reported(osm, run):
+    """Ein Hinweis je Stelle, an der größeren Fläche. Er ändert nichts an der Zählung."""
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    outer = osm.area(10, 5, 50, 2)
+    inner = [osm.area(x, 5, 11, 2) for x in (10, 22, 34, 46)]
+    same = [osm.area(80, 5, 20, 2) for _ in range(2)]
+    query = run()
+    found = "select osm_id, detail from api.tag_issue where code = 'area_duplicated' order by 1"
+    assert query(found) == [
+        (outer, f"darin liegen 4 weitere: {', '.join(f'Way {i}' for i in inner[:3])} und 1 mehr"),
+        (same[1], f"darin liegt eine weitere: Way {same[0]}"),
+    ]
+    assert query("select count(*) from api.parking_area where capacity > 0") == [(7,)]
+
+
+@pytest.mark.parametrize(
+    ("x", "tags"),
+    [(30, {}), (22, {}), (10, {"access": "private"})],
+    ids=["daneben", "nur zum Teil", "zählt nicht mit"],
+)
+def test_neighbouring_areas_are_not_reported(osm, run, x, tags):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(10, 5, 20, 2)
+    osm.area(x, 5, 18, 2, **tags)
+    assert run()("select code from api.tag_issue") == []
+
+
 @pytest.mark.parametrize("highway", ["residential", "service"])
 def test_separate_side_at_parking_lot(osm, run, highway):
     """Der Parkplatz ist gemeint, an einer Straße aber nur auf seiner Seite."""

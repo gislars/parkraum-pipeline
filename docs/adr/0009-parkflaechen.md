@@ -28,6 +28,9 @@ Grund weg ([#48](https://github.com/osmberlin/osm-parking-processing/issues/48))
 - **Kapazität:** wie in [ADR 0006](0006-kapazitaet.md) aus der Länge am Bordstein, mindestens ein
   Fahrzeug je Fläche. Das trifft die erfasste Zahl in 78 % der Fälle genau; bei der ersten Messung waren
   es 71 % gegenüber 41 % mit der alten Schätzung „Fläche / 12,2 m²“.
+- **Parkfläche in einer Parkfläche:** Beide zählen, und es gibt den Hinweis `area_duplicated`. In Berlin betrifft das 78
+  Flächen mit 219 Stellplätzen an 37 Stellen. Welcher Eintrag stimmt, ist verschieden: Mal spart der kleinere die Bäume
+  aus, mal ist er nur ein Teilstück mit eigener Regel. Behoben wird es deshalb in OSM.
 - **Mittelstreifen:** Eine Reihe zählt einmal an der nächsten Straße. Ab 1,8 Parkstreifenbreiten Tiefe
   gelten zwei Reihen, eine je Seite. Alle 54 Flächen im Ausschnitt haben nur eine Reihe.
 

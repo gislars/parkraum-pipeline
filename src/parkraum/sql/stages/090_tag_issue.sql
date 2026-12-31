@@ -195,6 +195,56 @@ issue as (
     from shallow_area as s
     inner join parking_area as a on s.area_key = a.area_key
     union all
+    -- Beide Einträge zählen. Welcher weg soll, lässt sich nur in OSM entscheiden.
+    select
+        a.cell_x,
+        a.cell_y,
+        a.osm_type,
+        a.osm_id,
+        null,
+        'area_duplicated',
+        case
+            when inside.number = 1 then 'darin liegt eine weitere: '
+            else 'darin liegen ' || inside.number || ' weitere: '
+        end
+        || array_to_string(inside.names[:3], ', ')
+        || case when inside.number > 3 then ' und ' || inside.number - 3 || ' mehr' else '' end,
+        null
+    from parking_area as a
+    cross join param as p
+    cross join
+        lateral (
+            select
+                count(*) as number,
+                array_agg(
+                    case b.osm_type when 'W' then 'Way ' else 'Relation ' end || b.osm_id
+                    order by b.osm_type desc, b.osm_id
+                ) as names
+            from parking_area as b
+            where
+                b.area_key != a.area_key
+                and st_intersects(b.geom_local, a.geom_local)
+                and b.is_counted
+                and not b.is_point
+                -- Bei zwei gleich großen Flächen gibt es nur einen Hinweis.
+                and (st_area(b.geom_local), b.area_key) < (st_area(a.geom_local), a.area_key)
+                and st_area(st_intersection(b.geom_local, a.geom_local))
+                >= p.area_overlap_share * st_area(b.geom_local)
+                and exists (
+                    select 1 from area_anchor as n
+                    where n.area_key = b.area_key
+                )
+        ) as inside
+    where
+        a.is_output
+        and a.is_counted
+        and not a.is_point
+        and inside.number > 0
+        and exists (
+            select 1 from area_anchor as n
+            where n.area_key = a.area_key
+        )
+    union all
     select
         a.cell_x,
         a.cell_y,
