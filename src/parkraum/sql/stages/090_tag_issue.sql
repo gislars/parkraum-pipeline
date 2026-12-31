@@ -117,12 +117,17 @@ issue as (
                     e.area_key = a.area_key
                     and e.comparable_m >= shape.length_m
                     -- Nur was in OSM falsch sein muss: So eng oder weit parkt niemand (ADR 0040).
-                    and e.length_m / nullif(a.capacity, 0)
-                    not between e.tightest_m and e.widest_m
+                    and (
+                        e.length_m / nullif(a.capacity, 0)
+                        not between e.tightest_m and e.widest_m
+                        or a.capacity >= p.capacity_row_min
+                        and e.length_m / a.capacity > e.widest_in_row_m
+                    )
                     and e.is_deep_enough
                     and (e.is_parallel or a.capacity > 1)
             ) as capacity_estimated
         from parking_area as a
+        cross join param as p
         cross join lateral (select st_perimeter(a.geom_local) / 2 as half_m) as outline
         -- Länge eines Rechtecks mit gleichem Umfang und gleicher Fläche, passt auch um Kurven.
         cross join

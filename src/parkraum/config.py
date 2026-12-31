@@ -70,6 +70,8 @@ GENERAL_KEYS = (
     "capacity_min_difference",
     "capacity_min_space",
     "capacity_max_space",
+    "capacity_row_min",
+    "capacity_row_max_space",
     "capacity_min_depth_m",
     "min_lane_m",
     "car_sharing_reach_m",

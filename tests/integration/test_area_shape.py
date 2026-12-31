@@ -188,6 +188,9 @@ def test_tagged_capacity_survives_a_notch(street, run):
         ("11", CROSSWISE, None),
         ("10", CROSSWISE, None),
         ("7", CROSSWISE, "capacity=7, berechnet wären es 12 (quer geparkt)"),
+        # Schräg markiert, aber quer erfasst: Viele Plätze zugleich sind selten 3,3 m breit.
+        ("9", CROSSWISE, "capacity=9, berechnet wären es 12 (quer geparkt)"),
+        ("9", {"orientation": "diagonal"}, None),
         ("15", CROSSWISE, "capacity=15, berechnet wären es 12 (quer geparkt)"),
         # Behindertenparkplätze sind breiter, auf dem Mittelstreifen stehen oft mehrere Reihen.
         ("8", {**CROSSWISE, "disabled": "designated", "access": "no"}, None),

@@ -59,6 +59,8 @@ create table param (
     capacity_min_difference double precision not null,
     capacity_min_space double precision not null,
     capacity_max_space double precision not null,
+    capacity_row_min double precision not null,
+    capacity_row_max_space double precision not null,
     capacity_min_depth_m double precision not null,
     min_lane_m double precision not null,
     car_sharing_reach_m double precision not null,

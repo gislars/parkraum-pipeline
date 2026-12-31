@@ -120,7 +120,11 @@ select
     need.width_m / need.slant as space_m,
     -- So viel Länge je Auto kommt in Wirklichkeit vor, die engste bei steilen Stellplätzen.
     p.capacity_min_space * need.width_m / need.steepest as tightest_m,
-    p.capacity_max_space * need.width_m / need.slant as widest_m
+    p.capacity_max_space * need.width_m / need.slant as widest_m,
+    -- Viele Plätze nebeneinander sind quer selten alle so breit.
+    case
+        when s.orientation = 'perpendicular' then p.capacity_row_max_space * need.width_m
+    end as widest_in_row_m
 from strip as s
 inner join parking_area as a on s.area_key = a.area_key
 inner join circle on s.area_key = circle.area_key

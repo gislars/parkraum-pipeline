@@ -370,6 +370,7 @@ select
     i.length_m,
     i.tightest_m,
     i.widest_m,
+    i.widest_in_row_m,
     -- Einzelne Plätze sind oft Reste neben längeren Reihen.
     s.orientation = 'parallel' or i.depth_m >= p.capacity_min_depth_m as is_deep_enough,
     s.orientation = 'parallel' as is_parallel,
@@ -390,6 +391,6 @@ where
     )
 group by
     s.id, s.area_key, s.geom, s.orientation, p.area_straight_share, p.capacity_min_depth_m,
-    i.length_m, i.depth_m, i.tightest_m, i.widest_m;
+    i.length_m, i.depth_m, i.tightest_m, i.widest_m, i.widest_in_row_m;
 
 create index on area_estimate (area_key);

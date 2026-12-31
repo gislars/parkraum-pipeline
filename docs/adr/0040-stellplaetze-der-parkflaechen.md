@@ -46,7 +46,7 @@ außerhalb dessen liegen, was beim Parken vorkommt:
 | Aufstellung | zu eng unter | zu weit über |
 |---|---|---|
 | längs | 4,6 m | 9,0 m |
-| quer | 2,0 m | 3,9 m |
+| quer | 2,0 m | 3,9 m, ab 6 Plätzen 3,2 m |
 | schräg | 2,1 m | 1,6-facher Platz je Auto, bei 52° 5,0 m |
 
 Nicht gemeldet werden quer oder schräg erfasste Flächen unter 3,5 m Tiefe, dafür gibt es `area_too_shallow`, und solche mit
@@ -75,10 +75,16 @@ mindestens 2 abweichen, am Luftbild 2024 gezählt, ohne die erfasste und die ber
 |---|---|---|---|---|
 | ab 2 Plätzen Unterschied | 122 | 48 | 50 | 24 |
 | mit den neuen Grenzen | 24 | 16 | 2 | 6 |
+| dazu quer ab 6 Plätzen | 35 | 25 | 4 | 6 |
 
-Die Pipeline meldet 23 der 24 Flächen: Way 1432294636, für die Prüfer unklar, erscheint nicht.
+Die Pipeline meldet 34 der 35 Flächen: Way 1432294636, für die Prüfer unklar, erscheint nicht.
 
-Von den 48 Fehlern meldet `area_too_shallow` 12 weitere, 20 bleiben ohne Hinweis. Die Grenzen wurden an denselben 122
+Die engere Grenze ab 6 Plätzen findet vor allem Flächen, die quer erfasst sind, auf denen aber schräg geparkt wird: So
+viele Querplätze sind selten alle über 3,2 m breit. Von den 11 neuen Hinweisen stimmen 9. Bei den Ways 282846581 und
+1421421473 ist OSM richtig.
+
+Von den 48 Fehlern meldet `area_too_shallow` 12 weitere, 11 bleiben ohne Hinweis: Ihre Plätze sind genauso eng oder weit
+wie auf vielen richtig erfassten Flächen. Die Grenzen wurden an denselben 122
 Flächen gewählt.
 
 ## Verworfen
