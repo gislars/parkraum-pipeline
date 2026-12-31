@@ -29,15 +29,13 @@ als Punkt erfasste Plätze rechnen wie bisher.
 
 **Schätzung aus OSM:** Fehlt `capacity`, gilt bei Parkflächen an der Straße `est_capacity`, die Schätzung eines Mappers.
 Das Tag haben in Berlin 52 Flächen: 33 weichen höchstens um 1 von der Berechnung ab, 8 um mindestens 5. Bei 7 dieser 8
-liegt die Schätzung nach Augenmaß näher am Luftbild 2024, bei Way 1153143009 verdecken Bäume die Sicht. Vor allem
+liegt die Schätzung nach Augenmaß näher am Luftbild 2024, bei der achten verdecken Bäume die Sicht. Vor allem
 Mittelinseln mit mehreren Reihen treffen wir sonst nicht. `capacity_source` ist dann `tag_estimated`, in den Tabellen der
 alten Schnittstelle wie bei `capacity` `tag` oder `OSM`. Hinweise gibt es dazu nicht: Eine grobe Schätzung ist kein Fehler.
 
 **Mehrere Reihen** lassen sich aus der Tiefe nicht ablesen. In Berlin gibt es 26 schräge Flächen mit 6,9 bis 8,8 m Tiefe
 ohne `capacity`, für die eine Reihe gerechnet wird. Am Luftbild von 2024 stehen auf 8 davon zwei versetzte Reihen
-(6,9 bis 8,1 m tief), auf 11 eine (7,0 bis 8,0 m), 7 sind unklar. Beispiel für zwei Reihen ist Way 102698091. Verworfen ist
-auch, jede tiefe Fläche zwischen zwei Fahrbahnen ohne `location=median` doppelt zu zählen: Das beträfe drei Flächen, und
-wegen nicht erfasster Grünflächen kämen etwa 30, 38 und 44 statt rund 19, 24 und 18 Plätze heraus. Hier hilft nur
+(6,9 bis 8,1 m tief), auf 11 eine (7,0 bis 8,0 m), 7 sind unklar. Hier hilft nur
 `capacity` in OSM.
 
 **Hinweis `capacity_differs`:** Zwei Plätze Unterschied genügen nicht mehr. Die Länge je erfasstem Platz muss auch
@@ -58,7 +56,14 @@ Flächen in Berlin ab 3,5 m Tiefe und 6,5 m Länge (ohne Mittelstreifen, nach de
 gelten, wird auf 25 quer geparkt, auf 5 längs, 2 sind nicht erkennbar. Fehlt `orientation`, nennt der Hinweis die Tiefe
 schon ab 3,5 m.
 
-## Vergleich
+## Folgen
+- In Berlin sind es auf 28.670 Flächen ohne erfasste Anzahl rund 1,9 % mehr Stellplätze: 4.673 Flächen bekommen mehr,
+  1.623 weniger.
+- Bei geteilten Flächen sinkt der Fehler von 1,80 auf 1,36 Plätze (133 Flächen mit bekannter Anzahl).
+- Ragt eine Fläche über das Ende der Straße hinaus, zählt sie ganz, auch wenn ihr Streifen kürzer ist.
+- Als längs erfasste Flächen, auf denen quer geparkt wird, bekommen weiter zu wenige Plätze, bis das Tag berichtigt ist.
+
+### Vergleich mit erfassten Flächen
 Gemessen an 3.048 Berliner Flächen mit erfasster Anzahl, an denen die Maße nicht eingestellt wurden:
 
 | | mittlerer Fehler bisher | jetzt | genau bisher | jetzt |
@@ -77,26 +82,22 @@ mindestens 2 abweichen, am Luftbild 2024 gezählt, ohne die erfasste und die ber
 | mit den neuen Grenzen | 24 | 16 | 2 | 6 |
 | dazu quer ab 6 Plätzen | 35 | 25 | 4 | 6 |
 
-Die Pipeline meldet 34 der 35 Flächen: Way 1432294636, für die Prüfer unklar, erscheint nicht.
+Eine der 35 Flächen meldet die Pipeline nicht, sie war für die Prüfer unklar.
 
 Die engere Grenze ab 6 Plätzen findet vor allem Flächen, die quer erfasst sind, auf denen aber schräg geparkt wird: So
-viele Querplätze sind selten alle über 3,2 m breit. Von den 11 neuen Hinweisen stimmen 9. Bei den Ways 282846581 und
-1421421473 ist OSM richtig.
+viele Querplätze sind selten alle über 3,2 m breit. Von den 11 neuen Hinweisen bestätigte das Luftbild 2024 neun, das von
+2026 auch die beiden anderen. Ein Hinweis heißt trotzdem nur, dass die Angabe zu prüfen ist: Markierungen ändern sich, und
+manche Plätze sind wirklich breiter.
 
 Von den 48 Fehlern meldet `area_too_shallow` 12 weitere, 11 bleiben ohne Hinweis: Ihre Plätze sind genauso eng oder weit
-wie auf vielen richtig erfassten Flächen. Die Grenzen wurden an denselben 122
-Flächen gewählt.
+wie auf vielen richtig erfassten Flächen. Die Grenzen wurden an denselben 122 Flächen
+gewählt.
 
 ## Verworfen
 - **Aufstellung aus der Tiefe ableiten,** wenn `orientation` nicht passt: Das träfe etwas öfter, würde Fehler in OSM aber
   verdecken.
 - **Winkel nach der Tiefe begrenzen:** kein Gewinn.
+- **Zwei Reihen ohne `location=median`,** auf jeder tiefen Fläche zwischen zwei Fahrbahnen: Das beträfe in Berlin drei
+  Flächen, und wegen nicht erfasster Grünflächen kämen etwa 30, 38 und 44 statt rund 19, 24 und 18 Plätze heraus.
 - **Gekürzte Länge auch ohne Teilung:** Endet eine Fläche an einer Kreuzung oder Querung, stimmt die ganze Länge öfter
   (87,7 statt 86,6 % von 1.357 Flächen). Der Umriss spart die Stelle meist schon aus.
-
-## Folgen
-- In Berlin sind es auf 28.670 Flächen ohne erfasste Anzahl rund 1,9 % mehr Stellplätze: 4.673 Flächen bekommen mehr,
-  1.623 weniger.
-- Bei geteilten Flächen sinkt der Fehler von 1,80 auf 1,36 Plätze (133 Flächen mit bekannter Anzahl).
-- Ragt eine Fläche über das Ende der Straße hinaus, zählt sie ganz, auch wenn ihr Streifen kürzer ist.
-- Als längs erfasste Flächen, auf denen quer geparkt wird, bekommen weiter zu wenige Plätze, bis das Tag berichtigt ist.

@@ -39,6 +39,16 @@ def test_links_lead_somewhere():
     assert broken == []
 
 
+def test_adrs_share_one_structure():
+    """Regeln in docs/adr/README.md: feste Abschnitte, keine einzelnen OSM-Objekte."""
+    allowed = r"Kontext (Messung )?Entscheidung Folgen( Verworfen)?"
+    for path in (ROOT / "docs/adr").glob("0*.md"):
+        text = path.read_text(encoding="utf-8")
+        sections = " ".join(re.findall(r"^## (.+)$", text, re.MULTILINE))
+        assert re.fullmatch(allowed, sections), name_of(path)
+        assert not re.search(r"\b\d{8,}\b", text), name_of(path)
+
+
 def test_make_targets_exist():
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     targets = set(re.findall(r"^([a-z]+):.*## ", makefile, re.MULTILINE))

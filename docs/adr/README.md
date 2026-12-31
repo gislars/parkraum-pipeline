@@ -1,7 +1,13 @@
 # Architekturentscheidungen
 
-Ein ADR hält fest, was entschieden wurde und warum. Ändert sich etwas, entsteht ein neues ADR, das
-alte bekommt den Status „ersetzt durch …“. Aufbau: Kontext, Entscheidung, Folgen.
+Ein ADR hält fest, was entschieden wurde und warum.
+
+- **Aufbau:** Kontext, Entscheidung, Folgen. Dazu bei Bedarf Messung vor der Entscheidung und Verworfen am Schluss, weiter
+  unterteilt nur mit `###`.
+- **Allgemein:** Regeln gelten für alle Fälle, nicht für einzelne Flächen oder Straßen. Ein Beispiel darf das Problem zeigen,
+  aber ohne OSM-IDs: Was dort erfasst ist, ändert sich.
+- **Änderungen:** Wird anders entschieden, entsteht ein neues ADR, das alte bekommt den Status „ersetzt durch …“. Kommt nur
+  ein Fall hinzu, wird er in die vorhandenen Abschnitte eingearbeitet.
 
 1. [Neu beginnen und schrittweise übernehmen](0001-neustart.md)
 2. [osm2pgsql, PostGIS und reines SQL](0002-technik.md)

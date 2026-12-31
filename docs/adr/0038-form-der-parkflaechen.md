@@ -7,7 +7,8 @@ Status: angenommen, Dezember 2026. Ergänzt [0006](0006-kapazitaet.md), [0009](0
 ## Kontext
 Bei eingezeichneten Parkflächen zählte bisher nur die Länge am Bordstein. In der Herrfurthstraße in Berlin kamen so 15
 Stellplätze heraus, obwohl zwei Einschnitte im Umriss die Reihe unterbrechen. Auch ein 1 m schmaler Streifen bekam
-Stellplätze.
+Stellplätze. Und auf Mittelstreifen mit zwei Reihen reichten beide Streifen bis zur äußersten Ecke, an schrägen Enden lagen
+dadurch Stellplätze außerhalb der Fläche.
 
 ## Entscheidung
 Gemessen wird die Tiefe jeder Fläche quer zu ihrem Parkstreifen. Beispiele mit Maßen stehen in
@@ -19,6 +20,8 @@ Gemessen wird die Tiefe jeder Fläche quer zu ihrem Parkstreifen. Beispiele mit 
 - **Einschnitt:** Stelle mit weniger als 70 % der üblichen Tiefe derselben Fläche. Sie wird abgezogen.
 - **Spitzes Ende:** Anfang oder Ende mit weniger als der halben üblichen Tiefe, beim Längs- und Querparken. Beim
   Schrägparken gehören schräge Enden zur Aufstellung, dort gilt ADR 0035.
+- **Enden bei zwei Reihen:** Jeder Streifen endet dort, wo seine Hälfte der Fläche endet, gemessen in deren Mitte. Schräge
+  Flächen mit vier Ecken sind ausgenommen, dort zählt schon die Kante an der Straße.
 - **Grenzen:** Abgezogen werden nur Stellen von 0,5 bis 10 m Länge. Kürzere liegen in der Ungenauigkeit des Umrisses, bei
   längeren hat die Fläche zwei Tiefen. Die Abzüge nehmen einer Fläche nie den letzten Stellplatz.
 - **Durchgehend schmal gezeichnet:** Die Anzahl bleibt. Unter 80 % der nötigen Tiefe gibt es einen Hinweis zu OSM-Daten.
@@ -29,7 +32,7 @@ Gemessen wird die Tiefe jeder Fläche quer zu ihrem Parkstreifen. Beispiele mit 
 
 Das Fahrzeug bleibt überall 4,4 × 1,8 m groß.
 
-## Warum das Geradeschieben die Tiefe erhält
+### Warum das Geradeschieben die Tiefe erhält
 Der Punkt (x, y), mit y quer zur Straße, wandert nach (x − k·y, y).
 
 1. y bleibt gleich, also auch die Tiefe. Die Determinante der Abbildung ist 1, also bleibt auch der Flächeninhalt gleich.
@@ -42,17 +45,6 @@ Der Punkt (x, y), mit y quer zur Straße, wandert nach (x − k·y, y).
 
 Exakt ist die Tiefe damit für Parallelogramme an geraden Streifen, deren Seiten mindestens 27° zur Straße stehen
 (Schräge bis 2). Für gebogene Streifen gilt der Beweis nicht.
-
-## Verworfen
-- **Feste Mindesttiefe je Aufstellung:** Viele Flächen sind etwas schmaler gezeichnet als ein Auto lang ist, weil es über
-  den Bordstein ragt oder der Umriss ungenau ist. Rund 12 % der berechneten Stellplätze auf Parkflächen fielen weg.
-- **Tiefe messen, ohne die Schräge herauszurechnen:** Schräge Flächen für ein bis zwei Autos bestehen fast nur aus
-  schrägen Enden und kamen viel zu flach heraus, Way 1413345835 mit 2,8 statt 4,5 m. In Berlin waren 53 von 57 Hinweisen
-  zu schmalen schrägen Flächen falsch. Mehr Messstellen ändern daran nichts, höhere Prozentwerte zu wenig, und sie
-  übersehen bei ungenauen Umrissen Flächen, die wirklich zu schmal sind.
-- **Rechtecke in den Umriss einpassen:** 20 cm Zeichenfehler änderten beim Längsparken jede vierte Fläche, mit der
-  Berechnung aus der Länge sind es 3 %.
-- **Erfasste Anzahl überstimmen:** Sie kann falsch sein, wer vor Ort gezählt hat, weiß es aber meist besser.
 
 ## Folgen
 - In Nord-Neukölln gibt es 81 von 26.371 Stellplätzen weniger, alle auf Parkflächen ohne erfasste Anzahl (vorher 2.962).
@@ -68,13 +60,16 @@ Exakt ist die Tiefe damit für Parallelogramme an geraden Streifen, deren Seiten
   weil immer mit 54° gerechnet wird. In Berlin steht keine ausgewertete Fläche unter 27° und acht stehen unter 40°, keine
   davon wird falsch gemeldet.
 - Wo der Umriss sich selbst schneidet, bleibt es bei der Länge.
+- Bei zwei Reihen sind in Berlin 17 von 44 Parkinseln betroffen. Auf 9 davon sind es zusammen 25 Stellplätze weniger, auf
+  den übrigen rücken nur die Plätze zusammen.
 
-## Ergänzung: Enden bei zwei Reihen
-Stehen auf einem Mittelstreifen zwei Reihen, ist ein schräges oder abgestuftes Ende für beide verschieden lang. Bisher
-reichten beide Streifen bis zur äußersten Ecke. Bei Way 35269674 in Berlin ragte die untere Reihe 1,9 m hinaus, ein
-Stellplatz lag außerhalb der Fläche. Jetzt endet jeder Streifen dort, wo seine Hälfte der Fläche endet, gemessen in deren
-Mitte. Das Reststück heißt ebenfalls `pointed_end`, Grenzen sind wieder `area_gap_min_m` und `area_gap_max_m`. Schräge Flächen
-mit vier Ecken sind ausgenommen: Dort zählt schon die Kante an der Straße ([0035](0035-schraege-parkflaechen.md)).
-
-In Berlin sind 17 der 44 zweireihigen Inseln betroffen. Auf 9 davon sind es zusammen 25 Stellplätze weniger, auf den
-übrigen rücken nur die Plätze zusammen.
+## Verworfen
+- **Feste Mindesttiefe je Aufstellung:** Viele Flächen sind etwas schmaler gezeichnet als ein Auto lang ist, weil es über
+  den Bordstein ragt oder der Umriss ungenau ist. Rund 12 % der berechneten Stellplätze auf Parkflächen fielen weg.
+- **Tiefe messen, ohne die Schräge herauszurechnen:** Schräge Flächen für ein bis zwei Autos bestehen fast nur aus
+  schrägen Enden und kamen viel zu flach heraus, zum Beispiel mit 2,8 statt 4,5 m. In Berlin waren 53 von 57 Hinweisen
+  zu schmalen schrägen Flächen falsch. Mehr Messstellen ändern daran nichts, höhere Prozentwerte zu wenig, und sie
+  übersehen bei ungenauen Umrissen Flächen, die wirklich zu schmal sind.
+- **Rechtecke in den Umriss einpassen:** 20 cm Zeichenfehler änderten beim Längsparken jede vierte Fläche, mit der
+  Berechnung aus der Länge sind es 3 %.
+- **Erfasste Anzahl überstimmen:** Sie kann falsch sein, wer vor Ort gezählt hat, weiß es aber meist besser.
