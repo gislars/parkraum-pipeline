@@ -234,6 +234,7 @@ function parking.parse_lot(tags)
         operator_type = tags["operator:type"],
         levels = units.to_count(tags["building:levels"]),
         capacity = units.to_count(tags.capacity),
+        est_capacity = units.to_count(tags.est_capacity),
     }
     for column, name in pairs(PLAIN_ATTRIBUTES) do
         result[column] = read(name)

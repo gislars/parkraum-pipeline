@@ -10,7 +10,7 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 - **Hinweis „Parkfläche doppelt erfasst“** (`area_duplicated`), wenn Parkflächen an der Straße übereinanderliegen.
 - **Hinweis „Parkfläche sehr tief fürs Längsparken“** (`area_too_deep`), wenn eine als längs erfasste Fläche mindestens
   4 m tief ist.
-- **Schätzung aus OSM:** Hat eine Parkfläche an der Straße kein `capacity`, aber `est_capacity`, zählt dieser Wert.
+- **Schätzung aus OSM:** Hat eine Parkfläche oder ein Parkplatz kein `capacity`, aber `est_capacity`, zählt dieser Wert.
   `capacity_source` ist dann `tag_estimated`. Dafür ist ein neuer Import nötig.
 
 ### Geändert

@@ -54,7 +54,7 @@ Neue Anwendungen lesen das Schema `api`. Alle Spalten beschreibt das [Datenmodel
 |---|---|
 | je Tabelle anders gerundet | in allen Tabellen gleich: an Straßenlinien abgerundet ([ADR 0006](adr/0006-kapazitaet.md)), auf Parkflächen gerundet |
 | jede erfasste Kapazität zählt | über 500 am Straßenrand gilt als Tippfehler und wird geschätzt ([ADR 0006](adr/0006-kapazitaet.md)) |
-| `est_capacity` an Parkflächen wird nicht gelesen | zählt, wenn `capacity` fehlt ([ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)) |
+| `est_capacity` wird nicht gelesen | zählt, wenn `capacity` fehlt ([ADR 0015](adr/0015-parkplaetze.md), [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)) |
 | Schrägparken mit 45° | mit 54° |
 | Parkflächen an der Straße: aus der Fläche geschätzt, mit Abstand zur Kreuzung | aus Fläche, Tiefe und Winkel berechnet; der Abstand gilt als eingezeichnet ([ADR 0009](adr/0009-parkflaechen.md), [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)) |
 | Schrägparkflächen wie alle anderen aus der Fläche geschätzt | der Streifen folgt der Kante an der Straße ([ADR 0035](adr/0035-schraege-parkflaechen.md)), die Anzahl dem Winkel des Umrisses |

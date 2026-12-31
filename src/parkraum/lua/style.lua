@@ -111,6 +111,7 @@ local parking_lot = osm2pgsql.define_table({
         { column = "operator_type", type = "text" },
         { column = "levels", type = "integer" },
         { column = "capacity", type = "integer" },
+        { column = "est_capacity", type = "integer" },
         { column = "fee", type = "text" },
         { column = "fee_conditional", type = "text" },
         { column = "access", type = "text" },

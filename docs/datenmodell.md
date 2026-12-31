@@ -137,7 +137,7 @@ deshalb vor dem Summieren nach `capacity_source` und `access_type` filtern.
 | `name`, `operator_type`, `levels` | Angaben aus OSM; Etagen des Gebäudes |
 | `area_m2` | Grundfläche, bei Punkten 0 |
 | `capacity` | Stellplätze; leer bei Punkten ohne Kapazitäts-Tag |
-| `capacity_source` | `tag` (aus OSM), `spaces` (eingezeichnete Stellplätze gezählt) oder `estimated` (aus der Fläche) |
+| `capacity_source` | `tag` (aus OSM), `spaces` (eingezeichnete Stellplätze gezählt), `tag_estimated` (Schätzung eines Mappers aus OSM, `est_capacity`) oder `estimated` (aus der Fläche) |
 | `management`, `restrictions`, `restrictions_temporary`, `access_type` | Klassen wie in `api.segment`; ohne `access` ist `access_type` hier `other`, nicht `public` |
 | `disabled`, `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | wie in `api.segment` |
 

@@ -13,7 +13,7 @@ mit 12,2 m² je Stellplatz. Auf Parkplätzen über 200 m² ergibt das mehr als d
 - **Eigene Tabellen:** `api.parking_lot` und `api.parking_entrance`. Die Zahlen an der Straße sind viel
   genauer und bleiben deshalb getrennt.
 - **Kapazität** aus dem Tag. Sonst zählen eingezeichnete Stellplätze, wenn sie mindestens 30 % der Fläche
-  bedecken. Sonst wird aus der Fläche geschätzt.
+  bedecken, dann die Schätzung eines Mappers (`est_capacity`). Sonst wird aus der Fläche geschätzt.
 - **Fläche je Stellplatz** nach Art. Garagen, Carports, Parkhäuser und Tiefgaragen nach dem
   [Methodenbericht](https://parkraum.osm-verkehrswende.org/project-prototype-neukoelln/report/) der
   Parkraumkarte Neukölln. Parkplätze nach Größe in drei Stufen, abgeleitet aus Berliner Flächen mit
@@ -33,5 +33,8 @@ Bei Objekten mit bekannter Kapazität trifft die Schätzung die Summe auf Parkpl
 liegt sie 3 % darunter. Unsicher bleiben Parkhäuser (13 % darunter, oft fehlen die Etagen oder sie gelten für
 ein ganzes Hochhaus) und Tiefgaragen (25 % darunter, nur 19 Vergleichsfälle). Tiefgaragen, von denen nur die
 Einfahrt erfasst ist, fehlen in der Summe.
+
+`est_capacity` ohne `capacity` haben in Berlin 183 Parkplätze. Auf zweien davon zählen eingezeichnete Stellplätze, auf
+den übrigen 181 steigt die Summe von 11.346 auf rund 12.660. `capacity_source` ist dort `tag_estimated`.
 
 Einzelne Stellplätze direkt an der Straße regelt [ADR 0016](0016-einzelne-stellplaetze.md).

@@ -1158,7 +1158,8 @@ select
     l.operator_type,
     null::text as parking_orientation,
     l.area_m2::real as area,
-    case l.capacity_source when 'spaces' then 'tag' else l.capacity_source end as capacity_source,
+    case when l.capacity_source in ('spaces', 'tag_estimated') then 'tag' else l.capacity_source end
+        as capacity_source,
     l.access_type as parking_access_type,
     l.geom
 from core.parking_lot as l
