@@ -101,7 +101,14 @@ issue as (
             st_area(a.geom_local) / shape.length_m as depth_m,
             (
                 select e.capacity from area_estimate as e
-                where e.area_key = a.area_key and e.comparable_m >= shape.length_m
+                where
+                    e.area_key = a.area_key
+                    and e.comparable_m >= shape.length_m
+                    -- Nur was in OSM falsch sein muss: So eng oder weit parkt niemand (ADR 0040).
+                    and e.length_m / nullif(a.capacity, 0)
+                    not between e.tightest_m and e.widest_m
+                    and e.is_deep_enough
+                    and (e.is_parallel or a.capacity > 1)
             ) as capacity_estimated
         from parking_area as a
         cross join lateral (select st_perimeter(a.geom_local) / 2 as half_m) as outline

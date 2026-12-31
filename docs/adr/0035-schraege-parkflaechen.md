@@ -1,7 +1,8 @@
 # 0035: Schräge Parkflächen folgen ihrer Kante an der Straße
 
 Status: angenommen, Dezember 2026. Ergänzt [0006](0006-kapazitaet.md), [0009](0009-parkflaechen.md) und
-[0033](0033-richtung-der-parkflaechen.md).
+[0033](0033-richtung-der-parkflaechen.md). Die Anzahl der Stellplätze regelt jetzt
+[0040](0040-stellplaetze-der-parkflaechen.md).
 
 ## Kontext
 Flächen mit Schrägparken sind meist als Parallelogramm gezeichnet. Auf den Bordstein übertragen, reichten sie von der

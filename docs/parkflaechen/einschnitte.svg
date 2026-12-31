@@ -7,20 +7,17 @@
 <polygon points="34.0,120.0 664.9,119.7 659.0,117.7 654.3,114.0 627.0,80.7 619.8,80.6 592.4,81.0 576.4,63.8 450.6,63.6 463.4,82.4 433.4,83.0 418.7,64.0 205.3,63.4 218.4,83.7 191.0,84.1 175.7,63.2 101.1,62.0 45.4,115.6 40.5,118.6" fill="#cfe3f7" stroke="#174f80" stroke-width="1.5"/>
 <rect clip-path="url(#f)" x="188.4" y="62.0" width="30.0" height="58.0" fill="#d1495b" fill-opacity=".7"/>
 <rect clip-path="url(#f)" x="431.5" y="62.0" width="31.8" height="58.0" fill="#d1495b" fill-opacity=".7"/>
-<g clip-path="url(#f)"><rect x="34.0" y="62.0" width="21.3" height="58.0" fill="#f4d58d"/></g>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(162.2 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(121.9 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(81.6 92.1) rotate(-126)"/>
-<g clip-path="url(#f)"><rect x="218.4" y="62.0" width="39.7" height="58.0" fill="#f4d58d"/></g>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(405.3 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(365.0 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(324.7 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(284.4 92.1) rotate(-126)"/>
-<g clip-path="url(#f)"><rect x="463.4" y="62.0" width="28.1" height="58.0" fill="#f4d58d"/></g>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(638.7 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(598.4 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(558.1 92.1) rotate(-126)"/>
-<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(517.8 92.1) rotate(-126)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(68.2 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(112.5 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(156.8 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(239.0 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(292.3 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(345.6 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(398.9 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(482.6 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(533.0 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(583.3 92.1) rotate(-134)"/>
+<rect x="-28.6" y="-11.7" width="57.2" height="23.4" rx="3" fill="#1f6fb2" fill-opacity=".85" stroke="#fff" transform="translate(633.7 92.1) rotate(-134)"/>
 <path d="M34.0 25.0v10M664.9 25.0v10M34.0 30.0H664.9" stroke="#333" fill="none"/><text x="349.5" y="23.0" text-anchor="middle" fill="#333">48,5 m</text>
 <path d="M681.9 64.0h10M681.9 120.0h10M686.9 64.0V120.0" stroke="#333" fill="none"/><text x="695.9" y="97.0" fill="#333">4,3 m</text>
 <path d="M34.0 181.0v10M188.4 181.0v10M34.0 186.0H188.4" stroke="#174f80" fill="none"/><text x="111.2" y="204.0" text-anchor="middle" fill="#174f80" font-weight="bold">11,9 m: 3 Plätze</text>
@@ -28,7 +25,4 @@
 <path d="M463.4 181.0v10M664.9 181.0v10M463.4 186.0H664.9" stroke="#174f80" fill="none"/><text x="564.1" y="204.0" text-anchor="middle" fill="#174f80" font-weight="bold">15,5 m: 4 Plätze</text>
 <text x="203.4" y="223.0" text-anchor="middle" fill="#a32c3e">−2,3 m</text><path d="M203.4 210.0V125.0" stroke="#a32c3e" stroke-dasharray="3 3"/>
 <text x="447.5" y="223.0" text-anchor="middle" fill="#a32c3e">−2,4 m</text><path d="M447.5 210.0V125.0" stroke="#a32c3e" stroke-dasharray="3 3"/>
-<text x="111.2" y="223.0" text-anchor="middle" fill="#7a5a00">Rest 1,6 m</text>
-<text x="325.0" y="223.0" text-anchor="middle" fill="#7a5a00">Rest 3,05 m</text>
-<text x="564.1" y="223.0" text-anchor="middle" fill="#7a5a00">Rest 2,2 m</text>
 </svg>

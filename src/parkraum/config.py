@@ -33,6 +33,13 @@ GENERAL_KEYS = (
     "area_slant_max",
     "area_slant_min_gain",
     "area_shallow_share",
+    "area_max_depth_m",
+    "area_single_depth_m",
+    "area_single_length_m",
+    "area_angle_deg",
+    "area_angle_min_deg",
+    "area_angle_max_deg",
+    "area_angle_edge_share",
     "area_beyond_share",
     "separate_gap_m",
     "separate_min_m",
@@ -57,6 +64,9 @@ GENERAL_KEYS = (
     "street_max_capacity",
     "capacity_max_crowding",
     "capacity_min_difference",
+    "capacity_min_space",
+    "capacity_max_space",
+    "capacity_min_depth_m",
     "min_lane_m",
     "car_sharing_reach_m",
     "charging_reach_m",
@@ -81,6 +91,7 @@ GENERAL_KEYS = (
     "context_m",
 )
 ORIENTATIONS = ("parallel", "diagonal", "perpendicular")
+AREA_SPACES = (*ORIENTATIONS, "disabled")
 LOT_KINDS = (
     "surface_small",
     "surface_medium",
@@ -119,6 +130,7 @@ class Parameters:
     carriageway_shares: dict[str, float]
     lot_spaces: dict[str, float]
     disabled_spaces: dict[str, float]
+    area_spaces: dict[str, float]
     history: HistoryParameters
 
 
@@ -153,6 +165,7 @@ def load_parameters(path: Path = DEFAULT_PARAMETERS) -> Parameters:
         carriageway_shares=_named_numbers(data, "carriageway_share"),
         lot_spaces=_required_numbers(data, "lot_space_m2", LOT_KINDS),
         disabled_spaces=_required_numbers(data, "disabled_space_m", ORIENTATIONS),
+        area_spaces=_required_numbers(data, "area_space_m", AREA_SPACES),
         history=HistoryParameters(
             int(start_year), rise_points, int(lead_months), int(min_years), side_offset_m
         ),

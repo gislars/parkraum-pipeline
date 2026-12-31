@@ -146,7 +146,8 @@ Welche Stellen herausgeschnitten wurden und warum, zeigen die Karte und der Date
 **Steht eine Anzahl in OSM, wird sie übernommen.** Sie gilt für die ganze Straßenseite oder Fläche und wird nach Länge
 auf die verbliebenen Abschnitte verteilt. Abzüge verringern sie nicht. In der Spalte `capacity_source` steht dann `tag`.
 
-**Sonst wird aus der Länge gerechnet** (`estimated`). Dafür gelten diese Maße entlang des Bordsteins:
+**Sonst wird aus der Länge gerechnet** (`estimated`). Für Parkstreifen an der Straßenlinie gelten diese Maße entlang des
+Bordsteins:
 
 | Aufstellung | Platz für ein Fahrzeug | Abstand von Fahrzeug zu Fahrzeug |
 |---|---|---|
@@ -167,14 +168,12 @@ Besonderheiten:
   gemeinsam gezählt, damit an der Grenze kein Stellplatz verloren geht.
 - **Versetztes Parken:** In manchen schmalen Straßen ist Parken auf beiden Seiten erlaubt, aber nicht nebeneinander. Ist
   das in OSM eingetragen, zählt jede Seite nur zur Hälfte, auch bei einer eingetragenen Anzahl.
-- **Eingezeichnete Parkflächen** haben mindestens einen Stellplatz, auch wenn sie sehr kurz sind. Ausnahme: Ist die
-  Fläche weniger als 1,4 m tief, passt kein Auto darauf, und es wird keiner berechnet.
-- **Weicht die eingetragene Anzahl** einer Parkfläche um mindestens zwei Plätze von der berechneten ab, gilt trotzdem die
-  eingetragene. Die Abweichung steht in den Hinweisen zu OSM-Daten.
-- **Eingezeichnete Schrägparkflächen** sind oft Parallelogramme. Die Fahrzeuge am Ende ragen dann schräg über die Kante
-  an der Straße hinaus. Deshalb gilt dort: Länge der Kante ÷ 3,1 m, gerundet. Ist die Fläche rechteckig gezeichnet, gilt
-  die Formel oben, bei steileren Parallelogrammen ein Wert dazwischen. Neben einer Zufahrt oder einem Hindernis fehlt
-  der Platz am Ende, dort zählt entsprechend weniger ([ADR 0035](adr/0035-schraege-parkflaechen.md)).
+- **Eingezeichnete Parkflächen** rechnen anders: Fläche ÷ Tiefe ergibt die Länge, geteilt durch 5,6 m (längs), 2,45 m
+  (quer) oder 2,45 m ÷ sin(Winkel) (schräg), gerundet. Der Winkel folgt den Enden der Fläche. Mindestens ein Stellplatz
+  bleibt, außer die Fläche ist weniger als 1,4 m tief ([Beispiele mit Bildern](parkflaechen.md),
+  [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)).
+- **Weicht die eingetragene Anzahl** einer Parkfläche von der berechneten ab, gilt trotzdem die eingetragene. In den
+  Hinweisen zu OSM-Daten steht das nur, wenn so eng oder so weit niemand parkt.
 - **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,33 m breit.
 
 Jeder gezählte Stellplatz am Straßenrand bekommt einen Punkt auf der Karte. Er zeigt eine rechnerische Verteilung, keine
@@ -273,8 +272,8 @@ Beide Vergleiche gelten für frühere Fassungen der Berechnung nach demselben Gr
 
 | Geprüft | Ergebnis |
 |---|---|
-| Eingezeichnete Parkflächen an der Straße, Nord-Neukölln | berechnete Zahl stimmt in 78 % der Fälle genau mit der eingetragenen überein |
-| Eingezeichnete Schrägparkflächen, Berlin | Summe der berechneten Zahlen 0,5 % niedriger als eingetragen, in 50 % der Fälle genau gleich |
+| Eingezeichnete Parkflächen an der Straße, Berlin, 3.048 Flächen | berechnete Zahl stimmt in 88 % der Fälle genau mit der eingetragenen überein |
+| davon 278 Schrägparkflächen | in 65 % der Fälle genau gleich |
 | Parkplätze abseits der Straße, Berlin | Summe der berechneten Zahlen weicht etwa 5 % von den eingetragenen Zahlen ab |
 | Garagen, Berlin | berechnete Zahl 3 % zu niedrig |
 | Parkhäuser, Berlin | berechnete Zahl 13 % zu niedrig |

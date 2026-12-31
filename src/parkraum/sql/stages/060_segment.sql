@@ -174,6 +174,9 @@ with measured as (
         * (p.reaches_start::integer + p.reaches_end::integer) / 2 as overhang_m,
         v.footprint_m,
         v.spacing_m,
+        space.length_m as area_length_m,
+        space.space_m,
+        space.is_single,
         -- Versetzt zählt links jedes erste, rechts jedes zweite Fahrzeug (ADR 0017).
         first_strip.id % 8 as first_place,
         coalesce(sum(p.length_m) over before_part, 0) as from_m,
@@ -185,6 +188,7 @@ with measured as (
     inner join part as first_part on c.chain_id = first_part.part_id
     inner join strip as first_strip on first_part.strip_id = first_strip.id
     left join area_shape as shape on p.strip_id = shape.strip_id
+    left join area_space as space on p.strip_id = space.strip_id
     left join param_vehicle as v on p.orientation = v.orientation
     cross join param as limits
     window
@@ -215,6 +219,24 @@ counted as (
     where m.chain_m >= p.min_segment_m
 ),
 
+-- Eingezeichnete Flächen: Jedes freie Stück zählt für sich, gerundet. Zusammen sind sie höchstens
+-- so lang wie die Fläche. Liegt sie am Stück, gilt ihre eigene Länge (ADR 0040).
+in_area as (
+    select
+        c.*,
+        floor(
+            case
+                when count(*) over in_strip = 1 then c.area_length_m
+                else c.length_m * least(c.area_length_m / sum(c.length_m) over in_strip, 1)
+            end / c.space_m + 0.5
+        ) as area_places,
+        row_number() over (
+            partition by c.strip_id order by c.length_m desc, c.start_at asc, c.geom asc
+        ) = 1 as is_longest
+    from counted as c
+    window in_strip as (partition by c.strip_id)
+),
+
 usable as (
     select
         c.*,
@@ -228,6 +250,9 @@ usable as (
         case
             when c.footprint_m is null then null
             when c.is_too_narrow then 0
+            when c.space_m is not null and (c.is_single or sum(c.area_places) over in_strip = 0)
+                then c.is_longest::integer
+            when c.space_m is not null then c.area_places
             -- Auf einer eigens eingezeichneten Fläche hat mindestens ein Fahrzeug Platz.
             when
                 c.area_key is not null
@@ -239,7 +264,7 @@ usable as (
         end::integer as capacity_estimated,
         c.capacity_tagged * c.length_m
         / sum(c.length_m) over (partition by c.capacity_group) as share
-    from counted as c
+    from in_area as c
     -- Jedes Fahrzeug zählt zu dem Abschnitt, in dem seine Mitte liegt.
     cross join
         lateral (
@@ -254,6 +279,7 @@ usable as (
                 ceil((n.first_no - c.first_place) / 2.0) as first_no,
                 ceil((n.last_no - c.first_place) / 2.0) as last_no
         ) as taken
+    window in_strip as (partition by c.strip_id)
 ),
 
 ranked as (
@@ -330,11 +356,18 @@ select
     s.area_key,
     -- Ist die ganze Fläche länger, liegt sie nur teilweise an der Straße.
     st_length(s.geom) / p.area_straight_share as comparable_m,
+    i.length_m,
+    i.tightest_m,
+    i.widest_m,
+    -- Einzelne Plätze sind oft Reste neben längeren Reihen.
+    s.orientation = 'parallel' or i.depth_m >= p.capacity_min_depth_m as is_deep_enough,
+    s.orientation = 'parallel' as is_parallel,
     sum(g.capacity_estimated) as capacity
 from strip as s
 inner join segment as g on s.id = g.strip_id
 inner join parking_area as a on s.area_key = a.area_key
 inner join area_shape as m on s.id = m.strip_id
+inner join area_space as i on s.id = i.strip_id
 inner join param_strip_width as w on s.orientation = w.orientation
 cross join param as p
 where
@@ -344,6 +377,8 @@ where
         select 1 from cutout as c
         where c.strip_id = s.id and c.reason != 'area_shape'
     )
-group by s.id, s.area_key, s.geom, p.area_straight_share;
+group by
+    s.id, s.area_key, s.geom, s.orientation, p.area_straight_share, p.capacity_min_depth_m,
+    i.length_m, i.depth_m, i.tightest_m, i.widest_m;
 
 create index on area_estimate (area_key);

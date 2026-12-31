@@ -379,7 +379,7 @@ ACROSS = {"orientation": "perpendicular"}
         (6, (21, 2), {}, 21, 4),
         # Ein einzelner Stellplatz ist nur tief, auch ein breiter.
         (6, (5, 2.5), ACROSS, 2.5, 1),
-        (6, (7, 3.6), ACROSS, 3.6, 1),
+        (6, (6.4, 3.6), ACROSS, 3.6, 1),
         # Zwei Reihen oder ein Platz mit Fahrweg
         (6, (30, 12), ACROSS, 12, 5),
     ],
@@ -703,7 +703,7 @@ def bent_street(osm):
 
 @pytest.mark.parametrize(
     ("x", "length", "capacity"),
-    [(76, 16, 6), (90, 2.5, 1)],
+    [(76, 16, 7), (90, 2.5, 1)],
 )
 def test_straight_area_keeps_its_direction(osm, run, x, length, capacity):
     """Sebastianstraße in Berlin: Die Buchten sind gerade, die OSM-Linie knickt daneben ab."""
@@ -765,12 +765,12 @@ def test_diagonal_areas_follow_their_edge_at_the_street(osm, run):
         (((30, 5), (20, 5), (16.7, 9.5), (39.3, 9.5), (42.6, 5)), 22.6, 7),
         # leicht gebogene Kanten
         (((20, 5), (30, 5.2), (40, 5), (43.3, 9.5), (33.3, 9.7), (23.3, 9.5)), 20, 6),
-        # rechteckig: Das letzte Fahrzeug braucht seinen ganzen Platz auf der Kante
-        (((20, 5), (42.6, 5), (42.6, 9.5), (20, 9.5)), 22.6, 6),
-        # abgeschnittene Ecke, Dreieck und ungleiche Kanten: weiter die ganze Ausdehnung
+        (((20, 5), (42.6, 5), (42.6, 9.5), (20, 9.5)), 22.6, 7),
+        # Abgeschnittene Ecke, Dreieck und ungleiche Kanten: Der Streifen reicht über die ganze
+        # Ausdehnung, die Anzahl folgt aus der Fläche.
         (((20, 5), (40, 5), (43.3, 9.5), (23.3, 9.5), (20, 7)), 23.3, 7),
-        (((20, 5), (40, 5), (43.3, 9.5)), 23.3, 7),
-        (((20, 5), (30, 5), (43.3, 9.5), (23.3, 9.5)), 23.3, 7),
+        (((20, 5), (40, 5), (43.3, 9.5)), 23.3, 3),
+        (((20, 5), (30, 5), (43.3, 9.5), (23.3, 9.5)), 23.3, 5),
     ],
 )
 def test_diagonal_area_shapes(osm, run, corners, length, capacity):
@@ -787,13 +787,11 @@ def test_other_areas_keep_their_extent_without_the_corners(osm, run):
 
 
 def test_driveway_divides_a_diagonal_area(osm, run):
-    """Neben der Zufahrt fehlt der Platz, den die Fläche am Ende über die Kante hinaus hat."""
     osm.way((0, 0), (50, 0), (100, 0), **SEPARATE)
     osm.way((50, 0), (50, 30), highway="service", width="4")
     osm.polygon(*slanted(37, 26), **DIAGONAL)
-    rows = run()(SEGMENTS)
-    # 11 / 3,1 m sind 3,5, abgerundet passen drei
-    assert rows == [("left", near(11), 3, "estimated"), ("left", near(11), 3, "estimated")]
+    # 11 / 3,04 m sind 3,6 je Seite
+    assert run()(SEGMENTS) == [("left", near(11), 4, "estimated")] * 2
 
 
 def test_two_diagonal_rows_on_the_median(osm, run):
@@ -814,16 +812,16 @@ def test_diagonal_area_beside_a_bend_keeps_its_length(osm, run):
     assert run()(SEGMENTS) == [("left", near(31), 10, "estimated")]
 
 
-@pytest.mark.parametrize("length", [3.1, 9.3])
-def test_diagonal_area_at_the_end_of_the_street_is_kept(osm, run, length):
-    """Von der Kante liegt nur 1 m am Bordstein, die übrige Fläche reicht weiter zurück."""
+@pytest.mark.parametrize(("length", "capacity"), [(3.1, 1), (9.3, 3)])
+def test_diagonal_area_at_the_end_of_the_street_is_kept(osm, run, length, capacity):
+    """Von der Kante liegt nur 1 m am Bordstein, gezählt wird trotzdem die ganze Fläche."""
     osm.way((0, 0), (50, 0), **SEPARATE)
     osm.polygon(*slanted(49, length, overhang=-3.3), **DIAGONAL)
-    assert run()(SEGMENTS) == [("left", near(4.3), 1, "estimated")]
+    assert run()(SEGMENTS) == [("left", near(4.3), capacity, "estimated")]
 
 
-def test_curved_diagonal_area_keeps_its_overhang(osm, run):
-    """Zählte der Bogen statt der Sehne, ginge der Überstand verloren."""
+def test_curved_diagonal_area(osm, run):
+    """Auch am Bogen ist die Länge Fläche durch Tiefe, gemessen in der Mitte der Fläche."""
 
     def arc(radius, start, end):
         turns = [radians(start + (end - start) * step / 20) for step in range(21)]
@@ -831,5 +829,5 @@ def test_curved_diagonal_area_keeps_its_overhang(osm, run):
 
     osm.way(*arc(60, -60, 60), **SEPARATE)
     osm.polygon(*arc(65, -40, 40), *arc(69.5, 43, -37), **DIAGONAL)
-    ((length, capacity),) = run()("select length_m, capacity from api.segment")
-    assert capacity == round(length / 3.1) == 29
+    # 80° bei 67,25 m Radius sind 93,9 m, durch 3,11 m
+    assert run()("select capacity from api.segment") == [(30,)]

@@ -38,7 +38,7 @@ def street(osm):
 def test_notch_divides_the_area(street, run):
     street.polygon(*notched(33, 36), **CROSSWISE)
     query = run()
-    assert query(SEGMENTS) == [(near(13), 5), (near(14), 5)]
+    assert query(SEGMENTS) == [(near(13), 5), (near(14), 6)]
     assert query(CUTOUTS) == [("notch", 1)]
 
 
@@ -46,21 +46,22 @@ def test_notch_at_the_carriageway_counts_too(street, run):
     """Der Baum kann auch zwischen Fahrbahn und Stellplätzen stehen."""
     corners = [(x, 14.5 - y) for x, y in notched(33, 36)]
     street.polygon(*corners, **CROSSWISE)
-    assert run()(SEGMENTS) == [(near(13), 5), (near(14), 5)]
+    assert run()(SEGMENTS) == [(near(13), 5), (near(14), 6)]
 
 
 @pytest.mark.parametrize(
     "notch",
     [
-        (33, 36, 3.4, 4.5),  # nur ein Viertel fehlt: ungenau gezeichnet
-        (33, 33.4, 2, 4.5),  # kurzer Zacken
-        (30, 42, 2, 4.5),  # so lang ist kein Einschnitt, die Fläche hat zwei Tiefen
-        (33, 36, 4.2, 8),  # trotzdem noch tief genug
+        (33, 36, 3.4, 4.5, 12),  # nur ein Viertel fehlt: ungenau gezeichnet
+        (33, 33.4, 2, 4.5, 12),  # kurzer Zacken
+        (30, 42, 2, 4.5, 10),  # so lang ist kein Einschnitt, die Fläche hat zwei Tiefen
+        (33, 36, 4.2, 8, 12),  # trotzdem noch tief genug
     ],
 )
 def test_other_steps_are_no_notch(street, run, notch):
-    street.polygon(*notched(*notch), **CROSSWISE)
-    assert run()(SEGMENTS) == [(near(30), 12)]
+    *shape, capacity = notch
+    street.polygon(*notched(*shape), **CROSSWISE)
+    assert run()(SEGMENTS) == [(near(30), capacity)]
 
 
 def test_notches_and_slanted_ends_of_a_diagonal_area(street, run):
@@ -81,7 +82,7 @@ def test_notches_and_slanted_ends_of_a_diagonal_area(street, run):
     ("orientation", "depth", "expected"),
     [
         # 4 m lange Spitzen, die halbe Tiefe ist nach 2 m erreicht: vorher 12 und 6
-        ("perpendicular", 3.8, (near(26), 10)),
+        ("perpendicular", 3.8, (near(26), 11)),
         ("parallel", 1.8, (near(26), 5)),
     ],
 )
@@ -185,7 +186,8 @@ def test_tagged_capacity_survives_a_notch(street, run):
     ("capacity", "tags", "detail"),
     [
         ("11", CROSSWISE, None),
-        ("10", CROSSWISE, "capacity=10, berechnet wären es 12 (quer geparkt)"),
+        ("10", CROSSWISE, None),
+        ("7", CROSSWISE, "capacity=7, berechnet wären es 12 (quer geparkt)"),
         ("15", CROSSWISE, "capacity=15, berechnet wären es 12 (quer geparkt)"),
         # Behindertenparkplätze sind breiter, auf dem Mittelstreifen stehen oft mehrere Reihen.
         ("8", {**CROSSWISE, "disabled": "designated", "access": "no"}, None),

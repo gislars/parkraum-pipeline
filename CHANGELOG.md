@@ -6,6 +6,12 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Geändert
+- **Stellplätze eingezeichneter Parkflächen** werden aus Fläche, Tiefe und beim Schrägparken aus dem Winkel berechnet. In
+  Berlin sind es dort 1,9 % mehr, und die Zahl stimmt öfter
+  ([ADR 0040](docs/adr/0040-stellplaetze-der-parkflaechen.md)).
+- **Hinweis „Anzahl weicht von der Berechnung ab“** nur noch, wenn so eng oder so weit niemand parkt.
+
 ## 0.3.0 – 2026-12-29
 
 ### Hinzugefügt

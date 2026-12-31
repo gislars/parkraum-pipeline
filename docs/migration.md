@@ -52,11 +52,11 @@ Neue Anwendungen lesen das Schema `api`. Alle Spalten beschreibt das [Datenmodel
 
 | Alt | Neu |
 |---|---|
-| je Tabelle anders gerundet | nur ganze Fahrzeuge, überall gleich ([ADR 0006](adr/0006-kapazitaet.md)) |
+| je Tabelle anders gerundet | in allen Tabellen gleich: an Straßenlinien abgerundet ([ADR 0006](adr/0006-kapazitaet.md)), auf Parkflächen gerundet |
 | jede erfasste Kapazität zählt | über 500 am Straßenrand gilt als Tippfehler und wird geschätzt ([ADR 0006](adr/0006-kapazitaet.md)) |
 | Schrägparken mit 45° | mit 54° |
-| Parkflächen an der Straße: aus der Fläche geschätzt, mit Abstand zur Kreuzung | aus der Länge geschätzt; der Abstand gilt als eingezeichnet ([ADR 0009](adr/0009-parkflaechen.md)) |
-| Schrägparkflächen wie alle anderen aus der Fläche geschätzt | aus der Länge der Kante an der Straße berechnet ([ADR 0035](adr/0035-schraege-parkflaechen.md)) |
+| Parkflächen an der Straße: aus der Fläche geschätzt, mit Abstand zur Kreuzung | aus Fläche, Tiefe und Winkel berechnet; der Abstand gilt als eingezeichnet ([ADR 0009](adr/0009-parkflaechen.md), [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)) |
+| Schrägparkflächen wie alle anderen aus der Fläche geschätzt | der Streifen folgt der Kante an der Straße ([ADR 0035](adr/0035-schraege-parkflaechen.md)), die Anzahl dem Winkel des Umrisses |
 | manche Parkflächen an Straßen und Zufahrten fehlten | alle zählen, außer privaten ([ADR 0009](adr/0009-parkflaechen.md)) |
 | Parkplätze: 12,2 m² je Stellplatz | je nach Art, Größe und Etagen ([ADR 0015](adr/0015-parkplaetze.md)) |
 | versetztes Parken (`parking:both:staggered`) zählt auf beiden Seiten voll | jede Seite zählt halb ([ADR 0017](adr/0017-versetztes-parken.md)) |

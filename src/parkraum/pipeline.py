@@ -361,6 +361,9 @@ def _load_parameters(conn: Connection, parameters: Parameters, srid: int) -> Non
         cursor.executemany(
             "insert into param_disabled_space values (%s, %s)", parameters.disabled_spaces.items()
         )
+        cursor.executemany(
+            "insert into param_area_space values (%s, %s)", parameters.area_spaces.items()
+        )
     # Ohne Statistik rechnet PostgreSQL mit Hunderten Zeilen und plant falsch.
     conn.execute("analyze param")
 

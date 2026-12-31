@@ -1,7 +1,8 @@
 # 0038: Einschnitte und spitze Enden von Parkflächen abziehen
 
 Status: angenommen, Dezember 2026. Ergänzt [0006](0006-kapazitaet.md), [0009](0009-parkflaechen.md) und
-[0035](0035-schraege-parkflaechen.md).
+[0035](0035-schraege-parkflaechen.md). Anzahl und Hinweis zur Anzahl regelt jetzt
+[0040](0040-stellplaetze-der-parkflaechen.md).
 
 ## Kontext
 Bei eingezeichneten Parkflächen zählte bisher nur die Länge am Bordstein. In der Herrfurthstraße in Berlin kamen so 15
