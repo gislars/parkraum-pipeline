@@ -6,6 +6,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+## 0.4.0 – 2027-01-01
+
 ### Hinzugefügt
 - **Hinweis „Parkfläche doppelt erfasst“** (`area_duplicated`), wenn Parkflächen an der Straße übereinanderliegen.
 - **Hinweis „Parkfläche sehr tief fürs Längsparken“** (`area_too_deep`), wenn eine als längs erfasste Fläche mindestens
