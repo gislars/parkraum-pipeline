@@ -99,7 +99,7 @@ Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei F�
   gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt. Beim
   Schrägparken zählt die Kante an der Straße, wenn die Fläche vier Ecken und zwei etwa gleich lange Längskanten hat.
   Liegt weniger als 60 % einer geraden Fläche am Bordstein, etwa weil sie quer zur Straße liegt oder über deren Ende
-  hinausreicht, zählt ihre eigene Länge.
+  hinausreicht, zählt ihre eigene Länge. Dasselbe gilt, wenn die Straße um sie herum abbiegt.
 - **Einzelner Stellplatz als Punkt,** oft ein Behindertenparkplatz: Er bekommt die Länge, die seine Fahrzeuge
   brauchen. Der Bordstein darf höchstens 6 m entfernt sein.
 

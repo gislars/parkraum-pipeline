@@ -28,4 +28,15 @@ In Berlin betrifft das 96 Flächen. 29 davon haben eine erfasste Anzahl, damit l
 Auf den 67 Flächen ohne erfasste Anzahl stehen damit rund 560 statt 117 Stellplätze. Flächen mit Aussparungen sind in
 beiden Zahlen nicht enthalten. In Nord-Neukölln kommen 5 von 26.366 Stellplätzen hinzu.
 
+## Ergänzung: Straße biegt um die Fläche ab
+Biegt die Straße um eine Fläche herum ab, fallen deren Ecken auf verschiedene Seiten der Kurve. Der Streifen lief dann um
+die Fläche herum, bei Way 1395554415 in Berlin 57 m für eine 6 m lange Fläche. Oder er folgte ihrer Schmalseite. Ist er
+länger als die Längskante geteilt durch `area_straight_share`, folgt er deshalb ebenfalls ihr. Eine Mindesttiefe braucht
+es dafür nicht, denn länger als die Fläche ist er nie richtig.
+
+In Berlin bekommen damit 25 Flächen einen anderen Streifen, zwei davon hatten bisher gar keinen. Weil die Anzahl seit
+[0040](0040-stellplaetze-der-parkflaechen.md) aus der Fläche folgt, ändert sie sich sonst nirgends. Bei sieben
+Flächen bleibt der Streifen mehr als 30 % zu lang: Sie sind gebogen, eckig oder tiefer als eine Reihe.
+
+## Grenzen
 Eckige und gebogene Flächen, die nur teilweise am Bordstein liegen, bleiben zu kurz, etwa in der Stockholmer Straße.

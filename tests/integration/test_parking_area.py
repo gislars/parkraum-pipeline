@@ -392,6 +392,13 @@ def test_area_across_the_street_keeps_its_length(osm, run, x, size, tags, length
     assert query("select count(*) from api.space") == [(capacity,)]
 
 
+def test_street_bending_around_an_area(osm, run):
+    """Way 1395554415 in Berlin: Der Streifen folgt der Fläche und nicht der Straße um sie herum."""
+    osm.way((0, 0), (40, 0), (40, 16), (0, 16), width="6", parking__both="separate")
+    osm.area(28, 5, 6, 4.6, orientation="perpendicular")
+    assert run()("select length_m, capacity from api.segment") == [(near(6), 2)]
+
+
 @pytest.mark.parametrize(("start", "length"), [(90, 40), (70, 30)])
 def test_area_beyond_the_end_of_the_street(osm, run, start, length):
     """Hendrichplatz in Berlin: Die Straße endet, die Fläche nicht. Ein kurzer Rest zählt nicht."""
