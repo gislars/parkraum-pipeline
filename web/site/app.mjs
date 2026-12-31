@@ -91,12 +91,14 @@ const ISSUES = {
   separate_without_area: ['missing', 'Separate Parkfläche fehlt', 'Ist die Parkfläche auf dieser Seite noch nicht erfasst? Oder gibt es hier keine, etwa weil die Angabe für beide Seiten nur auf einer stimmt?'],
   orientation_unusable: ['missing', 'Ausrichtung unklar', 'Ohne Ausrichtung lassen sich die Stellplätze nicht berechnen. Wird längs, schräg oder quer geparkt?'],
   parking_on_lot: ['contradictory', 'Vielleicht doppelt erfasst', 'Der Weg liegt auf einem Parkplatz, dessen Stellplätze schon erfasst sind. Meinen die Parktags am Weg dieselben Plätze, oder gibt es dort weitere?'],
+  area_duplicated: ['contradictory', 'Parkfläche doppelt erfasst', 'Hier liegen Parkflächen übereinander. Gezählt wird nur ein Eintrag: die einzelnen Teile, wenn es sie gibt, sonst der jüngste. Meinen sie dieselben Plätze? Dann genügt ein Eintrag. Oder gilt für einen Teil eine eigene Regel? Dann gehört er aus der größeren Fläche ausgespart.'],
   lane_too_narrow: ['contradictory', 'Breite passt nicht zum Parken', 'So käme kaum ein Auto durch, eine der Angaben stimmt also wohl nicht. Ist die Fahrbahn breiter als eingetragen? Oder wird anders geparkt, als es die Parktags beschreiben?'],
   parking_beyond_width: ['contradictory', 'Breite passt nicht zum Parken', 'Ist die Fahrbahn breiter als eingetragen? Oder steht eine Reihe gar nicht auf der Fahrbahn, sondern in einer Parkbucht oder auf dem Gehweg?'],
   area_beyond_width: ['contradictory', 'Parkfläche neben der Fahrbahn', 'Die Fläche soll auf der Fahrbahn liegen, laut Straßenbreite liegt sie daneben. Stimmt die Breite, oder ist es eine Parkbucht? Oder passen Straße und Parkfläche im Luftbild nicht zueinander?'],
   capacity_beyond_length: ['contradictory', 'Anzahl passt nicht zur Länge', 'So viele Autos passen hier nicht hin. Stimmt die Anzahl? Oder wird anders geparkt als eingetragen, etwa quer statt längs?'],
-  capacity_differs: ['contradictory', 'Anzahl weicht von der Berechnung ab', 'Gezählt wird die eingetragene Anzahl. Stimmt sie noch? Oder passen Umriss oder Ausrichtung der Fläche nicht?'],
+  capacity_differs: ['contradictory', 'Anzahl weicht von der Berechnung ab', 'So eng oder so weit wird kaum geparkt. Gezählt wird die eingetragene Anzahl. Stimmt sie noch? Oder passen Umriss oder Ausrichtung der Fläche nicht?'],
   area_too_shallow: ['contradictory', 'Parkfläche sehr schmal', 'So wie die Fläche eingezeichnet ist, passt kaum ein Auto hinein. Reicht sie in Wirklichkeit weiter? Oder wird anders geparkt als eingetragen, etwa längs statt quer?'],
+  area_too_deep: ['contradictory', 'Parkfläche sehr tief fürs Längsparken', 'So tiefe Flächen sind meist zum Quer- oder Schrägparken da, dann passen hier mehr Autos hin als berechnet. Wird quer oder schräg geparkt? Oder reicht die Fläche in Wirklichkeit nicht so weit?'],
   street_name_mismatch: ['contradictory', 'Straßenname passt nicht', 'Name und Lage der Parkfläche widersprechen sich. Ist der Name verwechselt, veraltet oder anders geschrieben als an der Straße? Oder stimmt der Name an der Straße nicht, etwa auf einer Brücke? Oder gehört die Fläche wirklich zur genannten Straße?'],
   side_and_both: ['contradictory', 'Widersprüchliche Parktags', 'Für diese Straßenseite gelten zwei verschiedene Angaben. Gerechnet wird mit der für die einzelne Seite.'],
   capacity_unusable: ['incomplete', 'Kapazität unplausibel', 'Die eingetragene Anzahl ist nicht verwendbar, die Plätze sind geschätzt. Wie viele sind es?'],
@@ -1149,7 +1151,7 @@ const KINDS = {
 const ACCESS = { public: 'öffentlich', customers: 'nur für Kunden', private: 'privat', other: 'eingeschränkt' }
 const named = (key, value) => THEMES[key].values[classOf(key, value)][0]
 const missing = (value) => value === undefined || value === null
-const SOURCES = { estimated: 'berechnet', spaces: 'gezählt' }
+const SOURCES = { estimated: 'berechnet', spaces: 'gezählt', tag_estimated: 'OSM, geschätzt' }
 const rows = {
   capacity: ({ capacity, capacity_source: from }) => [
     'Stellplätze',

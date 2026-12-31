@@ -80,6 +80,32 @@ def test_mapped_spaces_replace_the_estimate(osm, run):
     assert run()(LOTS) == [("surface", 8, "spaces")]
 
 
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"est_capacity": "50"}, (50, "tag_estimated")),
+        ({"est_capacity": "50", "capacity": "44"}, (44, "tag")),
+        ({"est_capacity": "etwa 50"}, (35, "estimated")),
+    ],
+)
+def test_estimate_of_a_mapper_counts_without_capacity(osm, run, tags, expected):
+    lot(osm, 0, 50, 50, 20, **tags)
+    osm.node((0, 90), amenity="parking", parking="underground", est_capacity="30")
+    query = run()
+    assert query(LOTS)[::-1] == [("underground", 30, "tag_estimated"), ("surface", *expected)]
+
+
+def test_mapped_spaces_and_strips_go_before_the_estimate_of_a_mapper(osm, run):
+    lot(osm, 0, 50, 20, 10, est_capacity="20")
+    lot(osm, 0, 50, 18, 5, amenity="parking_space", capacity="7")
+    lot(osm, 0, 150, 100, 20, est_capacity="90")
+    aisle = {"highway": "service", "width": "5", "parking__both": "lane"}
+    osm.way((0, 160), (100, 160), **aisle, parking__both__orientation="perpendicular")
+    query = run()
+    street = query("select sum(capacity)::integer from api.segment")[0][0]
+    assert query(LOTS) == [("surface", 7, "spaces"), ("surface", 90 - street, "tag_estimated")]
+
+
 def test_few_mapped_spaces_do_not_replace_the_estimate(osm, run):
     lot(osm, 0, 50, 50, 20)
     lot(osm, 0, 50, 3.5, 5, amenity="parking_space", disabled="designated")

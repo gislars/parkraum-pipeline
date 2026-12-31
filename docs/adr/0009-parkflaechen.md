@@ -28,6 +28,15 @@ Grund weg ([#48](https://github.com/osmberlin/osm-parking-processing/issues/48))
 - **Kapazität:** wie in [ADR 0006](0006-kapazitaet.md) aus der Länge am Bordstein, mindestens ein
   Fahrzeug je Fläche. Das trifft die erfasste Zahl in 78 % der Fälle genau; bei der ersten Messung waren
   es 71 % gegenüber 41 % mit der alten Schätzung „Fläche / 12,2 m²“.
+- **Parkfläche in einer Parkfläche:** Liegt eine Fläche mindestens zur Hälfte in einer größeren, zählt nur eine von beiden:
+  - Decken mehrere kleinere zusammen mindestens 70 % der größeren ab, zählen sie statt ihr. Das gilt auch für
+    eingezeichnete Stellplätze (`amenity=parking_space`).
+  - Deckt schon eine einzelne so viel ab, ist es zweimal dasselbe. Dann zählt die jüngere, also die mit der höheren
+    OSM-Nummer.
+  - Decken die kleineren weniger ab, zählt die größere, sonst fehlten die übrigen Plätze.
+
+  In Berlin sind es dadurch 245 Stellplätze weniger. Den Hinweis `area_duplicated` gibt es weiter, an 37 Stellen in Berlin. Nicht gemeldet werden eingezeichnete
+  Stellplätze, denn so sieht es das Tagging-Schema vor.
 - **Mittelstreifen:** Eine Reihe zählt einmal an der nächsten Straße. Ab 1,8 Parkstreifenbreiten Tiefe
   gelten zwei Reihen, eine je Seite. Alle 54 Flächen im Ausschnitt haben nur eine Reihe.
 

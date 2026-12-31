@@ -21,6 +21,17 @@ create table param (
     area_slant_max double precision not null,
     area_slant_min_gain double precision not null,
     area_shallow_share double precision not null,
+    area_max_depth_m double precision not null,
+    area_single_depth_m double precision not null,
+    area_single_length_m double precision not null,
+    area_angle_deg double precision not null,
+    area_angle_min_deg double precision not null,
+    area_angle_max_deg double precision not null,
+    area_angle_edge_share double precision not null,
+    area_overlap_share double precision not null,
+    area_parts_share double precision not null,
+    area_assumed_max_m double precision not null,
+    area_parallel_max_m double precision not null,
     area_beyond_share double precision not null,
     separate_gap_m double precision not null,
     separate_min_m double precision not null,
@@ -46,6 +57,11 @@ create table param (
     street_max_capacity double precision not null check (street_max_capacity < 10000),
     capacity_max_crowding double precision not null,
     capacity_min_difference double precision not null,
+    capacity_min_space double precision not null,
+    capacity_max_space double precision not null,
+    capacity_row_min double precision not null,
+    capacity_row_max_space double precision not null,
+    capacity_min_depth_m double precision not null,
     min_lane_m double precision not null,
     car_sharing_reach_m double precision not null,
     charging_reach_m double precision not null,
@@ -108,6 +124,11 @@ create table param_carriageway_share (
 create table param_lot_space (
     kind text primary key,
     area_m2 double precision not null check (area_m2 > 0)
+);
+
+create table param_area_space (
+    kind text primary key,
+    width_m double precision not null check (width_m > 0)
 );
 
 create table param_disabled_space (

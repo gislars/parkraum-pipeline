@@ -64,6 +64,10 @@ def build_town(osm, rng):
         osm.node((740, row * 300 - 8), highway="bus_stop")
         for x in (60, 760, 1150):
             add_tree(osm, x, row * 300 + rng.choice([-7, 7]))
+        # Eine Parkfläche über Kachelgrenzen, einzeln und als Ganzes erfasst.
+        whole = osm.area(400, row * 300 + 5, 300, 2, parking="lane")
+        parts = [osm.area(x, row * 300 + 5, 99, 2, parking="lane") for x in (400, 500, 600)]
+        areas += [whole, *parts]
         # Parkplätze: an der Straße, über Kachelgrenzen, mit Stellplätzen und doppelt erfasst.
         add_lot(osm, 200 + row * 40, row * 300 + 6, 60, 30)
         add_lot(osm, 1180, row * 300 - 12, 90, 24)

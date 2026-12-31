@@ -39,6 +39,16 @@ def test_links_lead_somewhere():
     assert broken == []
 
 
+def test_adrs_share_one_structure():
+    """Regeln in docs/adr/README.md: feste Abschnitte, keine einzelnen OSM-Objekte."""
+    allowed = r"Kontext (Messung )?Entscheidung Folgen( Verworfen)?"
+    for path in (ROOT / "docs/adr").glob("0*.md"):
+        text = path.read_text(encoding="utf-8")
+        sections = " ".join(re.findall(r"^## (.+)$", text, re.MULTILINE))
+        assert re.fullmatch(allowed, sections), name_of(path)
+        assert not re.search(r"\b\d{8,}\b", text), name_of(path)
+
+
 def test_make_targets_exist():
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     targets = set(re.findall(r"^([a-z]+):.*## ", makefile, re.MULTILINE))
@@ -77,6 +87,8 @@ def test_issue_codes_are_described():
     lua = (ROOT / "src/parkraum/lua/parking.lua").read_text(encoding="utf-8")
     from_sql = {
         "area_beyond_width",
+        "area_duplicated",
+        "area_too_deep",
         "area_too_shallow",
         "area_without_road",
         "capacity_beyond_length",

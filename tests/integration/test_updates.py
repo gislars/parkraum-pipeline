@@ -154,6 +154,24 @@ def test_several_jobs_give_the_same_result(conn, run, osm, monkeypatch):
     assert snapshot(query) == before
 
 
+@pytest.mark.parametrize("has_area", [True, False])
+def test_remnant_does_not_depend_on_the_batch(conn, run, osm, monkeypatch, has_area):
+    """Bei x = 497 beginnt eine neue Kachel, das Reststück liegt davor und sein Nachbar dahinter."""
+    parking = {"width": "10", "parking__left": "lane", "parking__left__orientation": "parallel"}
+    if has_area:
+        osm.way((400, 0), (523, 0), **parking)
+        osm.area(500, 5, 20, 2)
+    else:
+        osm.way((494, 0), (497.5, 0), **{**parking, "parking__left": "on_kerb"})
+        osm.way((497.5, 0), (560, 0), **parking)
+    query = run()
+    remnants = "select capacity, is_remnant from api.segment where capacity = 0"
+    assert query(remnants) == [(0, True)]
+    monkeypatch.setattr("parkraum.pipeline.BATCH_SIZE", 1)
+    process(conn, load_parameters(), everything=True)
+    assert query(remnants) == [(0, True)]
+
+
 @pytest.mark.parametrize("is_own_street_split", [True, False])
 def test_split_junction_does_not_depend_on_the_batch(
     conn, run, osm, monkeypatch, is_own_street_split

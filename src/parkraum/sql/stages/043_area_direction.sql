@@ -1,5 +1,6 @@
 -- Liegt nur ein kleiner Teil einer geraden Parkfläche am Bordstein, weil sie quer zur Straße liegt
 -- oder über deren Ende hinausreicht, folgt ihr Streifen ihrer eigenen Längskante (ADR 0036).
+-- Das gilt auch, wenn er viel länger ist als sie, weil die Straße um sie herum abbiegt.
 create table own_edge as
 select
     s.id,
@@ -42,10 +43,19 @@ cross join
     ) as facing
 where
     not a.is_point
-    and st_length(s.geom) < p.area_kerb_share * edge.length_m
-    -- Bei anderer Tiefe wäre die längere Seite womöglich die Tiefe eines einzelnen Stellplatzes.
-    and st_area(a.geom_local) / edge.length_m
-    between p.area_row_min_depth * w.width_m and p.area_row_max_depth * w.width_m
+    -- Tiefer sind nur Parkinseln mit mehreren Reihen, um die eine Straße herumführt.
+    and (
+        st_area(a.geom_local) / edge.length_m <= p.area_row_max_depth * w.width_m
+        or a.location = 'median' and st_length(s.geom) * p.area_straight_share > edge.length_m
+    )
+    and (
+        st_length(s.geom) * p.area_straight_share > edge.length_m
+        or (
+            st_length(s.geom) < p.area_kerb_share * edge.length_m
+            -- Sonst wäre die längere Seite womöglich die Tiefe eines einzelnen Stellplatzes.
+            and st_area(a.geom_local) / edge.length_m >= p.area_row_min_depth * w.width_m
+        )
+    )
     and st_area(a.geom_local) >= p.area_straight_share * st_area(envelope.geom)
     -- Zwei Reihen teilen sich die Fläche schon.
     and not exists (

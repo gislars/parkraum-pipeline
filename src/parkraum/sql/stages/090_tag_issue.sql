@@ -33,12 +33,24 @@ issue as (
         i.osm_id,
         i.side,
         i.code,
-        i.detail,
+        i.detail || coalesce(deep.hint, '') as detail,
         -- Lage in EPSG:3857, soweit sie sich nicht aus dem Objekt ergibt
         null::geometry as place
     from object as o
     inner join osm.tag_issue as i
         on o.osm_type = i.osm_type and o.osm_id = i.osm_id
+    left join
+        lateral (
+            select
+                '. Die Fläche ist aber ' || d.depth
+                || ' m tief, das spricht für quer oder schräg' as hint
+            from deep_area as d
+            inner join parking_area as a on d.area_key = a.area_key
+            where
+                i.code = 'orientation_assumed'
+                and a.osm_type = i.osm_type
+                and a.osm_id = i.osm_id
+        ) as deep on true
     union all
     select
         o.cell_x,
@@ -101,9 +113,21 @@ issue as (
             st_area(a.geom_local) / shape.length_m as depth_m,
             (
                 select e.capacity from area_estimate as e
-                where e.area_key = a.area_key and e.comparable_m >= shape.length_m
+                where
+                    e.area_key = a.area_key
+                    and e.comparable_m >= shape.length_m
+                    -- Nur was in OSM falsch sein muss: So eng oder weit parkt niemand (ADR 0040).
+                    and (
+                        e.length_m / nullif(a.capacity, 0)
+                        not between e.tightest_m and e.widest_m
+                        or a.capacity >= p.capacity_row_min
+                        and e.length_m / a.capacity > e.widest_in_row_m
+                    )
+                    and e.is_deep_enough
+                    and (e.is_parallel or a.capacity > 1)
             ) as capacity_estimated
         from parking_area as a
+        cross join param as p
         cross join lateral (select st_perimeter(a.geom_local) / 2 as half_m) as outline
         -- Länge eines Rechtecks mit gleichem Umfang und gleicher Fläche, passt auch um Kurven.
         cross join
@@ -187,6 +211,55 @@ issue as (
         null
     from shallow_area as s
     inner join parking_area as a on s.area_key = a.area_key
+    union all
+    select
+        a.cell_x,
+        a.cell_y,
+        a.osm_type,
+        a.osm_id,
+        null,
+        'area_too_deep',
+        'orientation=parallel, die Fläche ist aber ' || d.depth || ' m tief',
+        null
+    from deep_area as d
+    inner join parking_area as a on d.area_key = a.area_key
+    where not d.is_assumed
+    union all
+    -- Gezählt wird nur ein Eintrag. Welcher weg soll, lässt sich nur in OSM entscheiden. Einzelne
+    -- Stellplätze (amenity=parking_space) in einer Parkfläche sind dagegen richtig erfasst.
+    select
+        a.cell_x,
+        a.cell_y,
+        a.osm_type,
+        a.osm_id,
+        null,
+        'area_duplicated',
+        case
+            when inside.number = 1 then 'darin liegt eine weitere: '
+            else 'darin liegen ' || inside.number || ' weitere: '
+        end
+        || array_to_string(inside.names[:3], ', ')
+        || case when inside.number > 3 then ' und ' || inside.number - 3 || ' mehr' else '' end,
+        null
+    from parking_area as a
+    cross join
+        lateral (
+            select
+                count(*) as number,
+                array_agg(
+                    case i.inner_type when 'W' then 'Way ' else 'Relation ' end || i.inner_id
+                    order by i.inner_type desc, i.inner_id
+                ) as names
+            from input_area_pair as i
+            where i.osm_type = a.osm_type and i.osm_id = a.osm_id and not i.inner_is_space
+        ) as inside
+    where
+        a.is_output
+        and inside.number > 0
+        and exists (
+            select 1 from area_anchor as n
+            where n.area_key = a.area_key
+        )
     union all
     select
         a.cell_x,

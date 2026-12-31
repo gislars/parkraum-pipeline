@@ -6,6 +6,22 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+## 0.4.0 – 2027-01-01
+
+### Hinzugefügt
+- **Hinweis „Parkfläche doppelt erfasst“** (`area_duplicated`), wenn Parkflächen an der Straße übereinanderliegen.
+- **Hinweis „Parkfläche sehr tief fürs Längsparken“** (`area_too_deep`), wenn eine als längs erfasste Fläche mindestens
+  4 m tief ist.
+- **Schätzung aus OSM:** Hat eine Parkfläche oder ein Parkplatz kein `capacity`, aber `est_capacity`, zählt dieser Wert.
+  `capacity_source` ist dann `tag_estimated`. Dafür ist ein neuer Import nötig.
+
+### Geändert
+- **Stellplätze eingezeichneter Parkflächen** werden aus Fläche, Tiefe und beim Schrägparken aus dem Winkel berechnet. In
+  Berlin sind es dort 1,9 % mehr, und die Zahl stimmt öfter
+  ([ADR 0040](docs/adr/0040-stellplaetze-der-parkflaechen.md)).
+- **Übereinanderliegende Parkflächen** an der Straße zählen nur noch einmal: die einzelnen Teile, sonst die jüngere.
+- **Hinweis „Anzahl weicht von der Berechnung ab“** nur noch, wenn so eng oder so weit niemand parkt.
+
 ## 0.3.0 – 2026-12-29
 
 ### Hinzugefügt

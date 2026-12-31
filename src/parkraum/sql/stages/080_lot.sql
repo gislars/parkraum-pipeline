@@ -6,6 +6,7 @@ select
     i.is_output,
     l.kind,
     l.capacity,
+    l.est_capacity,
     greatest(coalesce(l.levels, 1), 1) as levels,
     st_dimension(l.geom) = 2 as is_area,
     i.is_in_street_area,
@@ -70,7 +71,12 @@ measured as (
                         - coalesce(street.capacity, 0),
                         0
                     )
-        end as estimated
+        end as estimated,
+        -- Schätzung eines Mappers, zählt nur ohne `capacity` und eingezeichnete Stellplätze
+        case
+            when c.est_capacity is not null
+                then greatest(c.est_capacity - coalesce(street.capacity, 0), 0)
+        end as tag_estimated
     from counted as c
     cross join param as p
     cross join
@@ -85,7 +91,7 @@ measured as (
     -- Einzeln eingezeichnete Stellplätze auf dem Parkplatz.
     left join lateral (
         select
-            sum(coalesce(i.capacity, 1)) as capacity,
+            sum(coalesce(i.capacity, i.est_capacity, 1)) as capacity,
             sum(i.area_m2) as area_m2
         from lot_shape as i
         where
@@ -120,15 +126,15 @@ select
     area_m2,
     coalesce(
         capacity,
-        case
-            when kind = 'space' then 1
-            when mapped_capacity is not null and is_mapped then mapped_capacity
-            else estimated
-        end
+        case when mapped_capacity is not null and is_mapped then mapped_capacity end,
+        tag_estimated,
+        case when kind = 'space' then 1 else estimated end
     )::integer as capacity,
     case
         when capacity is not null then 'tag'
-        when kind = 'space' or (mapped_capacity is not null and is_mapped) then 'spaces'
+        when mapped_capacity is not null and is_mapped then 'spaces'
+        when tag_estimated is not null then 'tag_estimated'
+        when kind = 'space' then 'spaces'
         when estimated is not null then 'estimated'
     end as capacity_source
 from measured;

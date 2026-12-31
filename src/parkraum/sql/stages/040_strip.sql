@@ -13,6 +13,8 @@ select
     a.location,
     a.orientation,
     case when a.capacity <= p.street_max_capacity then a.capacity end as capacity,
+    -- Schätzung eines Mappers, zählt nur ohne `capacity` (ADR 0040)
+    case when a.est_capacity <= p.street_max_capacity then a.est_capacity end as est_capacity,
     a.restrictions || a.restrictions_temporary
     && array['disabled', 'disabled_private'] as is_for_disabled,
     a.disabled,
@@ -32,11 +34,21 @@ select
     a.operator_type,
     a.street_name,
     -- Private Flächen und Taxistände belegen Platz, zählen aber nicht als Parkraum.
-    a.access is distinct from 'private' and not a.is_taxi_rank as is_counted,
+    a.access is distinct from 'private' and not a.is_taxi_rank and not double.is_double
+        as is_counted,
+    -- Von übereinanderliegenden Flächen zählt eine andere.
+    double.is_double,
+    a.is_space,
     st_transform(a.geom, p.srid) as geom_local
 from input_area as i
 inner join osm.parking_area as a on i.osm_type = a.osm_type and i.osm_id = a.osm_id
-cross join param as p;
+cross join param as p
+cross join
+    lateral (
+        select count(*) > 0 as is_double
+        from input_area_double as d
+        where d.osm_type = i.osm_type and d.osm_id = i.osm_id
+    ) as double;
 
 alter table parking_area add primary key (area_key);
 create index on parking_area using gist (geom_local);
@@ -75,6 +87,94 @@ cross join lateral (
         k.id
     limit 1
 ) as near;
+
+-- Führt die nächste Straße quer an der Fläche vorbei oder durch sie hindurch, zählt die
+-- Straße an ihrer langen Seite, wenn dort `parking=separate` steht (ADR 0034).
+create table area_across as
+-- Erst jeder Fläche ihre Straße geben, dann messen, sonst misst der Plan jede an jeder Straße.
+with own as materialized (
+    select
+        a.area_key,
+        a.geom_local,
+        coalesce(a.orientation, 'parallel') as orientation,
+        st_centroid(a.geom_local) as center,
+        r.way_id,
+        r.geom as road_geom
+    from area_anchor as n
+    inner join parking_area as a on n.area_key = a.area_key
+    inner join kerb_line as k on n.kerb_line_id = k.id
+    inner join road as r on k.way_id = r.way_id
+    where not a.is_point and k.status is distinct from 'separate'
+)
+
+select
+    own.area_key,
+    own.geom_local,
+    own.way_id,
+    own.center,
+    long_side.azimuth
+from own
+cross join param as p
+inner join param_strip_width as w on own.orientation = w.orientation
+cross join
+    lateral (
+        select
+            st_length(d.geom) as length_m,
+            st_azimuth(st_startpoint(d.geom), st_endpoint(d.geom)) as azimuth
+        from st_dumpsegments(st_exteriorring(st_orientedenvelope(own.geom_local))) as d
+        order by st_length(d.geom) desc, d.path
+        limit 1
+    ) as long_side
+where
+    abs(
+        sin(meta.azimuth_beside(own.road_geom, own.center) - long_side.azimuth)
+    ) >= p.area_turn_min_cosine
+    -- Sonst wäre die lange Seite womöglich die Tiefe von einem oder zwei Stellplätzen.
+    and st_area(own.geom_local) / long_side.length_m >= p.area_row_min_depth * w.width_m
+    and long_side.length_m * p.area_straight_share > w.width_m;
+
+analyze area_across (area_key);
+
+create table area_beside as
+select
+    a.area_key,
+    s.id as kerb_line_id,
+    a.way_id as across_id,
+    o.way_id,
+    st_distance(s.geom, a.center) as distance_m,
+    st_shortestline(a.center, s.geom) as way_there
+from area_across as a
+cross join param as p
+inner join kerb_line as s
+    on st_dwithin(s.geom, a.geom_local, p.area_reach_m) and a.way_id != s.way_id
+inner join road as o on s.way_id = o.way_id
+where
+    s.status = 'separate'
+    -- Endet sie schon vor der Fläche, liegt sie nicht neben ihr.
+    and st_linelocatepoint(o.geom, a.center) not in (0, 1)
+    and abs(cos(meta.azimuth_beside(o.geom, a.center) - a.azimuth)) >= p.area_turn_min_cosine;
+
+analyze area_beside (area_key);
+
+update area_anchor as n
+set kerb_line_id = better.kerb_line_id
+from (
+    select distinct on (b.area_key)
+        b.area_key,
+        b.kerb_line_id
+    from area_beside as b
+    -- Weder auf ihrer anderen Seite noch hinter einer weiteren Fahrbahn.
+    where not exists (
+        select 1 from road as between_road
+        where
+            between_road.way_id != b.across_id
+            and (between_road.way_id = b.way_id or not between_road.is_service)
+            and not between_road.under_construction
+            and st_intersects(between_road.geom, b.way_there)
+    )
+    order by b.area_key, b.distance_m, b.kerb_line_id
+) as better
+where n.area_key = better.area_key;
 
 -- Liegt kein Bordstein in Reichweite, zählt auch ein entfernterer mit `parking=separate`. Kein
 -- anderer Weg darf näher sein: Sonst gehört die Fläche eher zu einer Zufahrt (ADR 0034).
@@ -606,7 +706,7 @@ select
     st_length(longest.geom) as kerb_m,
     st_linelocatepoint(longest.geom, a.geom_local) * st_length(longest.geom) as at_m,
     least(
-        greatest(coalesce(a.capacity, 1), 1)
+        greatest(coalesce(a.capacity, a.est_capacity, 1), 1)
         * case when a.is_for_disabled then d.length_m else v.spacing_m end,
         st_length(longest.geom)
     ) as length_m
@@ -755,7 +855,7 @@ source as (
         n.row_no,
         a.position,
         coalesce(pp.orientation, a.orientation),
-        a.capacity,
+        coalesce(a.capacity, a.est_capacity),
         a.fee,
         a.fee_conditional,
         a.access,

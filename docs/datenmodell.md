@@ -42,13 +42,13 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `orientation` | `parallel`, `diagonal`, `perpendicular` oder leer |
 | `length_m` | Länge des Streifens in diesem Way |
 | `capacity` | Stellplätze; leer, wenn die Ausrichtung und ein Kapazitäts-Tag fehlen |
-| `capacity_source` | `tag` (aus OSM verteilt) oder `estimated` (aus der Länge) |
+| `capacity_source` | `tag` (aus OSM verteilt), `tag_estimated` (Schätzung eines Mappers aus OSM, `est_capacity`) oder `estimated` (berechnet) |
 | `management` | Bewirtschaftung, siehe unten |
 | `restrictions` | Dauerhafte Einschränkungen als Liste, leer ohne Einschränkung |
 | `restrictions_temporary` | Einschränkungen, die nur zu bestimmten Zeiten gelten, mit denselben Werten |
 | `access_type` | Für wen der Parkplatz gedacht ist, siehe unten |
 | `is_staggered` | In schmalen Straßen wird mal links, mal rechts geparkt; `capacity` ist schon halbiert ([ADR 0017](adr/0017-versetztes-parken.md)) |
-| `is_remnant` | Reststück, auf das kein Fahrzeug passt (`capacity` ist 0) und das an kein anderes Segment grenzt. Die Karte zeigt es nicht |
+| `is_remnant` | Reststück, auf das kein Fahrzeug passt (`capacity` ist 0) und das an kein anderes Segment derselben Kachel grenzt. Die Karte zeigt es nicht |
 | `lane_width_m` | Freie Fahrgasse der Straße neben den Parkstreifen, aus derselben Breite wie `width_m` |
 | `parking_rule` | Wie `management`, aber `reserved` für Plätze, die nicht allen offenstehen; siehe unten |
 | `disabled` | Behindertenparkplatz (`designated`, `private`) |
@@ -119,7 +119,7 @@ Fläche liegt; gezählt wird in `api.segment`. **Nicht zu dessen Kapazität addi
 | Spalte | Bedeutung |
 |---|---|
 | `osm_type`, `osm_id` | OSM-Objekt (`N`, `W`, `R`) |
-| `capacity`, `capacity_source` | Summe der Segmente dieser Fläche; leer bei Punkten und wenn keine Straße in der Nähe liegt |
+| `capacity`, `capacity_source` | Summe der Segmente dieser Fläche; leer bei Punkten, wenn keine Straße in der Nähe liegt und wenn eine andere Fläche an derselben Stelle zählt |
 | `position`, `orientation` | wie in `api.segment` |
 | `management`, `restrictions`, `restrictions_temporary`, `access_type` | Klassen wie in `api.segment` |
 | `disabled`, `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | wie in `api.segment` |
@@ -137,7 +137,7 @@ deshalb vor dem Summieren nach `capacity_source` und `access_type` filtern.
 | `name`, `operator_type`, `levels` | Angaben aus OSM; Etagen des Gebäudes |
 | `area_m2` | Grundfläche, bei Punkten 0 |
 | `capacity` | Stellplätze; leer bei Punkten ohne Kapazitäts-Tag |
-| `capacity_source` | `tag` (aus OSM), `spaces` (eingezeichnete Stellplätze gezählt) oder `estimated` (aus der Fläche) |
+| `capacity_source` | `tag` (aus OSM), `spaces` (eingezeichnete Stellplätze gezählt), `tag_estimated` (Schätzung eines Mappers aus OSM, `est_capacity`) oder `estimated` (aus der Fläche) |
 | `management`, `restrictions`, `restrictions_temporary`, `access_type` | Klassen wie in `api.segment`; ohne `access` ist `access_type` hier `other`, nicht `public` |
 | `disabled`, `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | wie in `api.segment` |
 
@@ -403,11 +403,12 @@ gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 | Code | Bedeutung |
 |---|---|
 | `side_and_both` | `parking:left/right` widerspricht `parking:both`; die Seite gilt. Abweichende Gebühren oder andere Zusätze einer Seite sind eine Ausnahme und kein Widerspruch |
-| `orientation_assumed` | Ausrichtung fehlt, `parallel` angenommen. Nicht gemeldet mit eigener Kapazität oder im Parkverbot, dort ändert sie keine Stellplatzzahl |
+| `orientation_assumed` | Ausrichtung fehlt, `parallel` angenommen. Nicht gemeldet mit eigener Kapazität oder im Parkverbot, dort ändert sie keine Stellplatzzahl. Ab 3,5 m Tiefe nennt der Hinweis an einer Parkfläche, dass wohl quer oder schräg geparkt wird |
 | `orientation_unusable` | Ausrichtung fehlt oder ist unbekannt, keine Berechnung |
 | `capacity_unusable` | Kapazität ist keine Zahl oder unplausibel hoch (über 500 je Straßenseite oder Parkfläche); die Plätze sind geschätzt |
 | `capacity_beyond_length` | Die erfasste Anzahl braucht mehr als das 1,5-Fache der Länge, die Parkfläche oder Straßenseite hat. Anzahl oder Ausrichtung stimmt nicht, oft liegen die Plätze quer statt längs. Gerechnet wird trotzdem mit der erfassten Anzahl. Verglichen wird mit der ganzen Länge ohne freigehaltene Stellen. Nicht gemeldet auf Mittelstreifen, dort stehen oft mehrere Reihen, und bei Plätzen nur für bestimmte Fahrzeuge wie Motorräder |
-| `capacity_differs` | Die erfasste Anzahl einer Parkfläche weicht um mindestens 2 von der berechneten ab. Anzahl, Ausrichtung oder Umriss stimmt nicht, oder es wird enger oder weiter geparkt als üblich. Gerechnet wird mit der erfassten Anzahl. Nur gemeldet, wo allein die Form der Fläche die Anzahl bestimmt: nicht mit Zufahrten oder Hindernissen, auf Mittelstreifen, bei mehreren Reihen, Behindertenparkplätzen und Plätzen nur für bestimmte Fahrzeuge |
+| `capacity_differs` | Die erfasste Anzahl einer Parkfläche weicht um mindestens 2 von der berechneten ab, und je Platz bleibt weniger oder mehr Länge, als beim Parken vorkommt ([ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)). Anzahl, Ausrichtung oder Umriss stimmt nicht, bei quer erfassten Flächen wird oft schräg geparkt. Gerechnet wird mit der erfassten Anzahl. Nur gemeldet, wo allein die Form der Fläche die Anzahl bestimmt: nicht mit Zufahrten oder Hindernissen, auf Mittelstreifen, bei mehreren Reihen, Behindertenparkplätzen und Plätzen nur für bestimmte Fahrzeuge |
+| `area_too_deep` | Die Parkfläche ist als `parallel` erfasst, aber mindestens 4 m tief. Meist wird dort quer oder schräg geparkt, und es sind mehr Plätze als berechnet. Nicht gemeldet mit eigener Anzahl, auf dem Mittelstreifen, unter 6,5 m Länge und bei Plätzen nur für bestimmte Fahrzeuge |
 | `area_too_shallow` | Die Parkfläche ist für ihre Ausrichtung viel zu schmal, weniger als 80 % der nötigen Tiefe. Umriss oder Ausrichtung stimmt nicht. Unter 1,4 m wird kein Stellplatz berechnet, darüber ändert sich die Anzahl nicht. Nicht gemeldet bei Plätzen nur für bestimmte Fahrzeuge wie Motorräder |
 | `street_name_mismatch` | `street:name` der Parkfläche nennt eine andere Straße als die daneben. Der Name ist verwechselt, veraltet oder anders geschrieben, er stimmt an der Straße nicht, oder die Fläche gehört doch zur genannten Straße. Straßen ohne Namen werden nicht gemeldet |
 | `stop_without_side` | Haltestelle auf der Straßenlinie ohne Bahnsteig bis 20 m, die Straßenseite ist unbekannt. Er fehlt, oder eines von beiden liegt an der falschen Stelle. Nur gemeldet, wo ein Parkstreifen in der Nähe ist |
@@ -416,5 +417,6 @@ gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
 | `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche auf dieser Seite. Sie fehlt, oder dort kann man nicht parken, etwa wenn `parking:both` nur für eine Seite stimmt. Liegt auf dieser Seite ein Parkplatz, ist wohl er gemeint, dann gibt es keinen Hinweis. Ebenso bei Stücken unter 20 m, dort ist oft kein Platz zum Parken |
 | `parking_on_lot` | `parking:*` an einem Weg auf einem Parkplatz, dessen Stellplätze schon als `capacity` oder einzeln erfasst sind. Sie zählen dadurch meist doppelt, `parking:*` gehört dort entfernt |
+| `area_duplicated` | In der Parkfläche liegt mindestens eine weitere zu mindestens der Hälfte ihrer Fläche. Gezählt wird jede Stelle nur einmal: die einzelnen Teile, wenn sie die größere fast ganz abdecken, sonst die jüngere von zwei gleichen oder die ganze Fläche ([ADR 0009](adr/0009-parkflaechen.md)). Entweder ist dieselbe Fläche zweimal erfasst, oder ein Teil mit eigener Regel ist nicht aus der größeren ausgespart. Gemeldet wird die größere |
 | `area_beyond_width` | Parkfläche mit `parking=lane`, die laut `width` fast ganz neben der Fahrbahn liegt. Entweder stimmt die Breite nicht, Way und Fläche sind ungenau zueinander gezeichnet, der Way ist an der falschen Stelle geteilt oder die Fläche ist eine Parkbucht (`street_side`). Nicht gemeldet an Wendeplätzen, schräg über einer Kreuzungsecke und wenn ein anderer Weg näher daneben verläuft, denn dort sagt `width` nichts aus |
 | `area_without_road` | Weder Straße noch Zufahrt im Umkreis der Parkfläche, sie wird nicht verarbeitet. Flächen an Feldwegen und anderen nicht ausgewerteten Wegen mit `parking:*=separate` werden auch nicht verarbeitet, aber nicht gemeldet: Sie sind richtig erfasst |

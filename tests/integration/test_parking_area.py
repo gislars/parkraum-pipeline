@@ -379,7 +379,7 @@ ACROSS = {"orientation": "perpendicular"}
         (6, (21, 2), {}, 21, 4),
         # Ein einzelner Stellplatz ist nur tief, auch ein breiter.
         (6, (5, 2.5), ACROSS, 2.5, 1),
-        (6, (7, 3.6), ACROSS, 3.6, 1),
+        (6, (6.4, 3.6), ACROSS, 3.6, 1),
         # Zwei Reihen oder ein Platz mit Fahrweg
         (6, (30, 12), ACROSS, 12, 5),
     ],
@@ -390,6 +390,13 @@ def test_area_across_the_street_keeps_its_length(osm, run, x, size, tags, length
     query = run()
     assert query("select length_m, capacity from api.segment") == [(near(length), capacity)]
     assert query("select count(*) from api.space") == [(capacity,)]
+
+
+def test_street_bending_around_an_area(osm, run):
+    """Way 1395554415 in Berlin: Der Streifen folgt der Fläche und nicht der Straße um sie herum."""
+    osm.way((0, 0), (40, 0), (40, 16), (0, 16), width="6", parking__both="separate")
+    osm.area(28, 5, 6, 4.6, orientation="perpendicular")
+    assert run()("select length_m, capacity from api.segment") == [(near(6), 2)]
 
 
 @pytest.mark.parametrize(("start", "length"), [(90, 40), (70, 30)])
@@ -607,6 +614,112 @@ def test_only_counted_areas_are_reported(osm, run):
     ]
 
 
+@pytest.mark.parametrize(
+    ("depth", "tags", "expected"),
+    [
+        (4.6, {}, ("area_too_deep", "orientation=parallel, die Fläche ist aber 4,6 m tief")),
+        (3.8, {}, None),  # breite Längsparkplätze gibt es oft
+        (4.6, {"capacity": "4"}, None),  # gezählt wird die Anzahl, nicht die Ausrichtung
+        (4.6, {"est_capacity": "4"}, None),
+        (4.6, {"location": "median"}, None),  # zwei Reihen längs nebeneinander
+        (4.6, {"access": "no", "hgv": "designated"}, None),  # Lastwagen sind breiter
+        (
+            3.8,
+            {"orientation": None},
+            (
+                "orientation_assumed",
+                "orientation fehlt, parallel angenommen. Die Fläche ist aber 3,8 m tief, "
+                "das spricht für quer oder schräg",
+            ),
+        ),
+        (
+            2,
+            {"orientation": None},
+            ("orientation_assumed", "orientation fehlt, parallel angenommen"),
+        ),
+    ],
+)
+def test_deep_area_is_probably_not_parallel(osm, run, depth, tags, expected):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(20, 5, 20, depth, **tags)
+    issues = "select code, detail from api.tag_issue where code in "
+    issues += "('area_too_deep', 'orientation_assumed')"
+    assert run()(issues) == ([expected] if expected else [])
+
+
+def test_area_inside_another_is_reported(osm, run):
+    """Ein Hinweis je Stelle, an der größeren Fläche. Gezählt wird jede Stelle einmal."""
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    outer = osm.area(10, 5, 50, 2)
+    inner = [osm.area(x, 5, 11, 2) for x in (10, 22, 34, 46)]
+    same = [osm.area(80, 5, 20, 2) for _ in range(2)]
+    query = run()
+    found = "select osm_id, detail from api.tag_issue where code = 'area_duplicated' order by 1"
+    assert query(found) == [
+        (outer, f"darin liegen 4 weitere: {', '.join(f'Way {i}' for i in inner[:3])} und 1 mehr"),
+        (same[1], f"darin liegt eine weitere: Way {same[0]}"),
+    ]
+    assert query("select count(*) from api.parking_area where capacity > 0") == [(5,)]
+
+
+COUNTED = "select area_id, capacity from api.segment where capacity > 0 order by 1"
+
+
+@pytest.mark.parametrize("amenity", ["parking", "parking_space"])
+def test_parts_count_instead_of_the_whole(osm, run, amenity):
+    """Einzelne Stellflächen gehen der gemeinsamen Fläche vor, auch wenn diese jünger ist."""
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    parts = [osm.area(x, 5, 11, 2, amenity=amenity, orientation="parallel") for x in (10, 22, 34)]
+    osm.area(10, 5, 35, 2, capacity="9", orientation="parallel")
+    query = run()
+    assert query(COUNTED) == [(part, 2) for part in parts]
+    issues = [("area_duplicated",)] if amenity == "parking" else []
+    assert query("select code from api.tag_issue") == issues
+
+
+@pytest.mark.parametrize("is_larger", [False, True])
+def test_newer_of_two_equal_areas_counts(osm, run, is_larger):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    osm.area(10, 5, 30, 2, capacity="9", orientation="parallel")
+    newer = osm.area(10, 5, *((31, 2.1) if is_larger else (29, 1.9)), orientation="parallel")
+    assert [area for area, _ in run()(COUNTED)] == [newer]
+
+
+@pytest.mark.parametrize("amenity", ["parking", "parking_space"])
+def test_few_parts_do_not_replace_the_whole(osm, run, amenity):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    whole = osm.area(10, 5, 60, 2, capacity="11", orientation="parallel")
+    osm.area(20, 5, 6, 2, amenity=amenity, orientation="parallel", disabled="designated")
+    assert run()(COUNTED) == [(whole, 11)]
+
+
+def test_private_part_does_not_replace_the_whole(osm, run):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    whole = osm.area(10, 5, 30, 2, orientation="parallel")
+    osm.area(10, 5, 30, 2, orientation="parallel", access="private")
+    assert run()(COUNTED) == [(whole, 5)]
+
+
+def test_obstacle_counts_in_the_area_that_counts(osm, run):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    osm.area(10, 5, 30, 2, orientation="parallel")
+    osm.area(10, 5, 30, 2, orientation="parallel")
+    osm.node((25, 6), natural="tree", **{"obstacle:parking": "yes"})
+    assert run()("select reason from api.cutout where reason = 'obstacle'") == [("obstacle",)]
+
+
+@pytest.mark.parametrize(
+    ("x", "tags"),
+    [(30, {}), (22, {}), (10, {"access": "private"})],
+    ids=["daneben", "nur zum Teil", "zählt nicht mit"],
+)
+def test_neighbouring_areas_are_not_reported(osm, run, x, tags):
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(10, 5, 20, 2)
+    osm.area(x, 5, 18, 2, **tags)
+    assert run()("select code from api.tag_issue") == []
+
+
 @pytest.mark.parametrize("highway", ["residential", "service"])
 def test_separate_side_at_parking_lot(osm, run, highway):
     """Der Parkplatz ist gemeint, an einer Straße aber nur auf seiner Seite."""
@@ -683,6 +796,52 @@ def test_area_belongs_to_the_carriageway_beside_it(osm, run, is_point):
     assert run()("select way_id, side from api.segment") == [(near, "right")]
 
 
+@pytest.mark.parametrize("crossing_has_parking", [False, True])
+def test_area_belongs_to_the_street_along_its_long_side(osm, run, crossing_has_parking):
+    """Parkinsel Gatower Straße in Berlin (Way 35269674): Ein Weg quert sie genau in der Mitte."""
+    south = osm.way((0, -7), (50, -7), (100, -7), width="4", parking__left="separate")
+    north = osm.way((100, 7), (50, 7), (0, 7), width="4", parking__left="separate")
+    tags = {"parking__both": "separate"} if crossing_has_parking else {}
+    crossing = osm.way((50, -7), (50, 7), highway="service", width="4", **tags)
+    osm.area(5, -4.7, 90, 9.4, orientation="perpendicular", location="median")
+    ways = {way for (way,) in run()("select way_id from api.segment")}
+    assert ways == ({crossing} if crossing_has_parking else {south, north})
+
+
+@pytest.mark.parametrize(
+    ("side", "length", "moves"), [("right", 20, True), ("left", 20, False), ("right", 5, False)]
+)
+def test_area_only_moves_to_the_side_facing_it(osm, run, side, length, moves):
+    """Kleine Flächen bleiben: Ihre lange Seite ist womöglich die Tiefe zweier Stellplätze."""
+    tags = {f"parking__{side}": "separate"}
+    beside = osm.way((-50, 0), (50, 0), width="4", **tags)
+    across = osm.way((0, -30), (0, -1), highway="residential", width="4")
+    osm.area(-length / 2, -8, length, 4.9, orientation="perpendicular")
+    assert run()("select distinct way_id from api.segment") == [(beside if moves else across,)]
+
+
+def test_street_around_a_deep_island_does_not_turn_its_strip(osm, run):
+    """Parkinsel Eisackstraße in Berlin (Way 154384097): Eine Straße führt als U um sie herum."""
+    osm.way((0, 0), (40, 0), (40, 16), (0, 16), width="4", parking__left="separate")
+    rounded = (2, 3), (33, 3), (36, 6), (36, 10), (33, 13), (2, 13)
+    osm.polygon(*rounded, orientation="diagonal", location="median", est_capacity="18")
+    query = "select sum(capacity), max(st_length(geom::geography)) from api.segment"
+    ((capacity, length_m),) = run()(query)
+    assert capacity == 18
+    assert length_m == pytest.approx(34, abs=1)
+
+
+def test_each_of_two_rows_ends_with_its_half_of_the_area(osm, run):
+    """Wie am schrägen Ende der Parkinsel Gatower Straße in Berlin (Way 35269674)."""
+    south = osm.way((0, -7), (50, -7), (100, -7), width="4", parking__left="separate")
+    osm.way((100, 7), (50, 7), (0, 7), width="4", parking__left="separate")
+    slanted = (10, -5), (60, -5), (64, 5), (10, 5)
+    osm.polygon(*slanted, orientation="perpendicular", location="median")
+    rows = run()("select way_id, length_m from api.segment order by length_m")
+    assert [length for _, length in rows] == [near(51), near(53)]
+    assert rows[0][0] == south
+
+
 BEND = [(0, 0), (84, 0), (100, 5), (200, 5)]
 HEIGHTS = """
     select length_m, capacity, st_npoints(s.geom),
@@ -703,7 +862,7 @@ def bent_street(osm):
 
 @pytest.mark.parametrize(
     ("x", "length", "capacity"),
-    [(76, 16, 6), (90, 2.5, 1)],
+    [(76, 16, 7), (90, 2.5, 1)],
 )
 def test_straight_area_keeps_its_direction(osm, run, x, length, capacity):
     """Sebastianstraße in Berlin: Die Buchten sind gerade, die OSM-Linie knickt daneben ab."""
@@ -765,12 +924,12 @@ def test_diagonal_areas_follow_their_edge_at_the_street(osm, run):
         (((30, 5), (20, 5), (16.7, 9.5), (39.3, 9.5), (42.6, 5)), 22.6, 7),
         # leicht gebogene Kanten
         (((20, 5), (30, 5.2), (40, 5), (43.3, 9.5), (33.3, 9.7), (23.3, 9.5)), 20, 6),
-        # rechteckig: Das letzte Fahrzeug braucht seinen ganzen Platz auf der Kante
-        (((20, 5), (42.6, 5), (42.6, 9.5), (20, 9.5)), 22.6, 6),
-        # abgeschnittene Ecke, Dreieck und ungleiche Kanten: weiter die ganze Ausdehnung
+        (((20, 5), (42.6, 5), (42.6, 9.5), (20, 9.5)), 22.6, 7),
+        # Abgeschnittene Ecke, Dreieck und ungleiche Kanten: Der Streifen reicht über die ganze
+        # Ausdehnung, die Anzahl folgt aus der Fläche.
         (((20, 5), (40, 5), (43.3, 9.5), (23.3, 9.5), (20, 7)), 23.3, 7),
-        (((20, 5), (40, 5), (43.3, 9.5)), 23.3, 7),
-        (((20, 5), (30, 5), (43.3, 9.5), (23.3, 9.5)), 23.3, 7),
+        (((20, 5), (40, 5), (43.3, 9.5)), 23.3, 3),
+        (((20, 5), (30, 5), (43.3, 9.5), (23.3, 9.5)), 23.3, 5),
     ],
 )
 def test_diagonal_area_shapes(osm, run, corners, length, capacity):
@@ -787,13 +946,11 @@ def test_other_areas_keep_their_extent_without_the_corners(osm, run):
 
 
 def test_driveway_divides_a_diagonal_area(osm, run):
-    """Neben der Zufahrt fehlt der Platz, den die Fläche am Ende über die Kante hinaus hat."""
     osm.way((0, 0), (50, 0), (100, 0), **SEPARATE)
     osm.way((50, 0), (50, 30), highway="service", width="4")
     osm.polygon(*slanted(37, 26), **DIAGONAL)
-    rows = run()(SEGMENTS)
-    # 11 / 3,1 m sind 3,5, abgerundet passen drei
-    assert rows == [("left", near(11), 3, "estimated"), ("left", near(11), 3, "estimated")]
+    # 11 / 3,04 m sind 3,6 je Seite
+    assert run()(SEGMENTS) == [("left", near(11), 4, "estimated")] * 2
 
 
 def test_two_diagonal_rows_on_the_median(osm, run):
@@ -814,16 +971,16 @@ def test_diagonal_area_beside_a_bend_keeps_its_length(osm, run):
     assert run()(SEGMENTS) == [("left", near(31), 10, "estimated")]
 
 
-@pytest.mark.parametrize("length", [3.1, 9.3])
-def test_diagonal_area_at_the_end_of_the_street_is_kept(osm, run, length):
-    """Von der Kante liegt nur 1 m am Bordstein, die übrige Fläche reicht weiter zurück."""
+@pytest.mark.parametrize(("length", "capacity"), [(3.1, 1), (9.3, 3)])
+def test_diagonal_area_at_the_end_of_the_street_is_kept(osm, run, length, capacity):
+    """Von der Kante liegt nur 1 m am Bordstein, gezählt wird trotzdem die ganze Fläche."""
     osm.way((0, 0), (50, 0), **SEPARATE)
     osm.polygon(*slanted(49, length, overhang=-3.3), **DIAGONAL)
-    assert run()(SEGMENTS) == [("left", near(4.3), 1, "estimated")]
+    assert run()(SEGMENTS) == [("left", near(4.3), capacity, "estimated")]
 
 
-def test_curved_diagonal_area_keeps_its_overhang(osm, run):
-    """Zählte der Bogen statt der Sehne, ginge der Überstand verloren."""
+def test_curved_diagonal_area(osm, run):
+    """Auch am Bogen ist die Länge Fläche durch Tiefe, gemessen in der Mitte der Fläche."""
 
     def arc(radius, start, end):
         turns = [radians(start + (end - start) * step / 20) for step in range(21)]
@@ -831,5 +988,5 @@ def test_curved_diagonal_area_keeps_its_overhang(osm, run):
 
     osm.way(*arc(60, -60, 60), **SEPARATE)
     osm.polygon(*arc(65, -40, 40), *arc(69.5, 43, -37), **DIAGONAL)
-    ((length, capacity),) = run()("select length_m, capacity from api.segment")
-    assert capacity == round(length / 3.1) == 29
+    # 80° bei 67,25 m Radius sind 93,9 m, durch 3,11 m
+    assert run()("select capacity from api.segment") == [(30,)]

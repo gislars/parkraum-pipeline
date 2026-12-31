@@ -6,37 +6,34 @@ Wie das Ergebnis insgesamt entsteht, steht in der [Methodik](methodik.md).
 
 ## Die Regeln in Kürze
 
-1. **Ist eine Anzahl erfasst (`capacity`), gilt sie.** Weicht sie um mindestens zwei Plätze von der berechneten ab, gibt es
-   einen Hinweis zu OSM-Daten.
-2. **Sonst zählt die Länge der Fläche an der Straße.** Abgezogen wird, wo niemand stehen kann: Zufahrten, Querungen,
-   Hindernisse, Einschnitte und spitze Enden.
-3. **Auf jedes Stück, das bleibt, kommen so viele Autos, wie der Länge nach passen.** Halbe Stellplätze gibt es nicht.
-4. **Die Tiefe,** also das Maß quer zur Straße, entscheidet nur, ob überhaupt ein Auto passt. Unter 1,4 m wird kein
-   Stellplatz berechnet. Bei schräg gezeichneten Flächen ist sie kürzer als die schräge Seite.
+1. **Ist eine Anzahl erfasst (`capacity`), gilt sie.** Ist sie nach der Länge der Fläche unrealistisch, gibt es einen
+   Hinweis zu OSM-Daten. Fehlt sie, gilt die Schätzung eines Mappers (`est_capacity`).
+2. **Sonst zählen Fläche und Tiefe.** Die Tiefe ist der Durchmesser des größten Kreises, der in die Fläche passt. Die
+   Länge ist Fläche ÷ Tiefe.
+3. **Länge durch Platz je Auto, gerundet,** ergibt die Stellplätze, mindestens einen.
+4. **Teilt etwas die Fläche,** etwa eine Zufahrt, ein Hindernis oder ein Einschnitt, zählt jedes freie Stück für sich.
+   Zusammen sind die Stücke höchstens so lang wie die Fläche.
+5. **Unter 1,4 m Tiefe** wird kein Stellplatz berechnet.
 
-Ein Auto ist immer 4,4 m lang und 1,8 m breit. Diese Maße gelten je Aufstellung:
+| Aufstellung | Platz je Auto entlang der Straße | nötige Tiefe |
+|---|---|---|
+| längs | 5,6 m | 1,8 m |
+| schräg | 2,45 m ÷ sin(Winkel), ohne erkennbaren Winkel 3,11 m (52°) | 3,56 m |
+| quer | 2,45 m | 3,9 m |
+| Behindertenparkplatz, nicht längs | 3,6 m | wie quer oder schräg |
 
-| Aufstellung | Platz für das erste Auto | jedes weitere | nötige Tiefe |
-|---|---|---|---|
-| längs | 4,4 m | 5,2 m = 0,8 m Lücke + 4,4 m Auto | 1,8 m |
-| schräg (54°) | 4,04 m | 3,1 m, siehe unten | 3,56 m |
-| quer | 1,8 m | 2,5 m = 0,7 m Lücke + 1,8 m Auto | 3,9 m |
+Die Maße sind an Berliner Flächen mit erfasster Anzahl ermittelt ([ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)).
+Quer und schräg hat eine Fläche unter 3,8 m Tiefe und 6,5 m Länge nur einen Platz. Flächen ab 8,8 m Tiefe haben mehrere
+Reihen, dort gilt die Formel für Parkstreifen aus der [Methodik](methodik.md).
 
-Das erste Auto braucht nur seinen eigenen Platz. Jedes weitere braucht auch die Lücke zum Auto davor, zum Rangieren oder
-Aussteigen. Schräg stehen die Autos ungefähr so weit auseinander wie quer. Weil sie gedreht sind, belegt dieser Abstand
-am Bordstein 3,1 m statt 2,5 m. Die Lücken sind feste Annahmen für alle Straßen, vor Ort wird auch enger oder weiter
-geparkt.
-
-> Stellplätze = abgerundet((Länge − Platz für das erste Auto) ÷ Platz für jedes weitere) + 1
+> Stellplätze = gerundet(Länge ÷ Platz je Auto)
 
 Quer reichen 3,9 m Tiefe, weil ein Auto 0,5 m über den Bordstein ragen darf.
 
-In den Zeichnungen ist die Parkfläche hellblau, die Straße grau und jedes Auto ein blaues Rechteck in wahrer Größe. Alle
-haben denselben Maßstab. Rot wird abgezogen. Gelb ist der Rest, der für ein weiteres Auto nicht reicht. Oben und rechts
-stehen die Maße der Fläche, unten die nutzbaren Stücke. Der Pfeil zeigt die Fahrtrichtung auf dieser Straßenseite.
-
-Die Autos stehen hier im Mindestabstand, damit der Rest sichtbar wird. Auf der Karte verteilt die Pipeline sie
-gleichmäßig über das ganze Stück. Markierte Parklücken zeigt beides nicht.
+In den Zeichnungen ist die Parkfläche hellblau, die Straße grau und jedes Auto ein blaues Rechteck von 4,4 × 1,8 m. Alle
+haben denselben Maßstab. Rot wird abgezogen. Oben und rechts stehen die Maße des Umrisses, unten die nutzbaren Stücke am
+Bordstein. Der Pfeil zeigt die Fahrtrichtung auf dieser Straßenseite. Die Autos sind gleichmäßig verteilt, das zeigt
+keine markierten Parklücken.
 
 ## Einfache Flächen
 
@@ -44,14 +41,8 @@ gleichmäßig über das ganze Stück. Markierte Parklücken zeigt beides nicht.
 
 ![Parkfläche von 21,3 mal 2,0 m mit vier längs stehenden Autos](parkflaechen/laengs.svg)
 
-Schritt für Schritt:
-
-1. Das erste Auto braucht 4,4 m. Es bleiben 21,3 − 4,4 = 16,9 m.
-2. Jedes weitere braucht 5,2 m: 16,9 ÷ 5,2 = 3,2.
-3. Abgerundet passen 3 weitere Autos, mit dem ersten sind es **4 Stellplätze**.
-
-Zur Probe: 4 Autos zu 4,4 m und 3 Lücken zu 0,8 m belegen 20 m. Die übrigen 1,3 m sind im Bild gelb, für ein fünftes Auto
-wären 5,2 m nötig. Alle weiteren Beispiele rechnen nach demselben Prinzip, nur kürzer geschrieben.
+Der größte Kreis in der Fläche misst 2,01 m. Fläche ÷ Tiefe ergibt 21,25 m, und 21,25 ÷ 5,6 = 3,8, gerundet
+**4 Stellplätze**.
 
 [Way 848079100](https://www.openstreetmap.org/way/848079100)
 
@@ -59,17 +50,17 @@ wären 5,2 m nötig. Alle weiteren Beispiele rechnen nach demselben Prinzip, nur
 
 ![Parkfläche von 29,5 mal 4,1 m mit zwölf quer stehenden Autos](parkflaechen/quer.svg)
 
-(29,5 − 1,8) ÷ 2,5 = 11,1. Abgerundet 11, plus das erste Auto: **12 Stellplätze**. Die Fläche ist 4,1 m tief, ein Auto
-4,4 m lang. Das ändert nichts, denn es ragt etwas über den Bordstein.
+Fläche ÷ Tiefe ergibt 29,4 m, und 29,4 ÷ 2,45 = 12,0: **12 Stellplätze**. Die Fläche ist 4,1 m tief, ein Auto 4,4 m
+lang. Das ändert nichts, denn es ragt etwas über den Bordstein.
 [Way 600439442](https://www.openstreetmap.org/way/600439442)
 
 ### Schräg: Prinzregentenstraße
 
-![Parallelogramm mit 31,7 m langer Kante an der Straße und zehn schräg stehenden Autos](parkflaechen/schraeg.svg)
+![Parallelogramm mit 31,7 m langer Kante an der Straße und elf schräg stehenden Autos](parkflaechen/schraeg.svg)
 
-Die Fläche ist ein Parallelogramm. Sie reicht über 34,6 m, doch an der Straße ist sie nur 31,7 m lang, und diese Kante
-zählt. Weil das Auto am Ende schräg über die Kante hinausragen darf, wird hier einfach geteilt: 31,7 ÷ 3,1 = 10,2,
-gerundet **10 Stellplätze** ([ADR 0035](adr/0035-schraege-parkflaechen.md)).
+Die Fläche ist ein Parallelogramm. Ihre Enden stehen 59° zur Straße, so stehen auch die Autos. Bei verschiedenen Enden
+gilt das, an dem man zuerst vorbeifährt. Je Auto sind das 2,45 ÷ sin(59°) = 2,85 m. Fläche ÷ Tiefe ergibt 31,3 m, und
+31,3 ÷ 2,85 = 11,0: **11 Stellplätze**.
 [Way 382365135](https://www.openstreetmap.org/way/382365135)
 
 ## Einschnitte: Herrfurthstraße
@@ -79,17 +70,17 @@ gerundet **10 Stellplätze** ([ADR 0035](adr/0035-schraege-parkflaechen.md)).
 Ein Einschnitt ist eine Stelle, an der die Fläche weniger als 70 % ihrer üblichen Tiefe hat. Üblich sind hier 4,3 m,
 die Grenze liegt also bei 3,0 m. An zwei Stellen ist die Fläche schmaler. Es bleiben drei Stücke:
 
-| Stück | Rechnung | Stellplätze |
-|---|---|---|
-| 11,9 m | (11,9 − 4,04) ÷ 3,1 = 2,5 | 3 |
-| 16,4 m | (16,4 − 4,04) ÷ 3,1 = 3,98 | 4 |
-| 15,5 m | (15,5 − 4,04) ÷ 3,1 = 3,7 | 4 |
-| **zusammen** | | **11** |
+Der Winkel am Anfang ist 46°, je Auto sind das 3,41 m. Fläche ÷ Tiefe ergibt 40,1 m, die drei Stücke am Bordstein sind
+zusammen aber 43,8 m lang, weil die Fläche schräge Enden hat. Deshalb wird jedes Stück im selben Verhältnis gekürzt:
 
-Ohne die Abzüge wären es 15.
+| Stück | gekürzt | ÷ 3,41 m | Stellplätze |
+|---|---|---|---|
+| 11,9 m | 10,9 m | 3,2 | 3 |
+| 16,4 m | 15,0 m | 4,4 | 4 |
+| 15,5 m | 14,2 m | 4,2 | 4 |
+| **zusammen** | | | **11** |
 
-Das mittlere Stück ist ein Grenzfall: Es bleiben 3,05 m übrig, für ein fünftes Auto wären 3,1 m nötig. So genau ist kein
-Umriss, in Wirklichkeit können dort auch fünf Autos stehen.
+Ohne die Einschnitte wären es 40,1 ÷ 3,41 = 11,8, also 12.
 
 An den beiden äußeren Enden ragen Autos etwas über den Umriss. Beim Schrägparken gehören schräge Enden dazu und werden
 nicht abgezogen. Das linke Ende läuft aber gegen die Richtung der Autos spitz zu, dort kann ein Stellplatz zu viel
@@ -124,23 +115,24 @@ eingezeichnet.
 ![Parkfläche von 29,8 mal 5,0 m, an beiden Enden ist ein spitzes Stück rot markiert, dazwischen zehn quer stehende Autos](parkflaechen/spitze-enden.svg)
 
 Am Anfang und Ende einer Fläche ist die Grenze die halbe übliche Tiefe, hier 2,5 m. Wo die Fläche schmaler ist, werden
-links 1,5 m und rechts 1,6 m abgezogen. Es bleiben 26,7 m: (26,7 − 1,8) ÷ 2,5 = 9,9, also **10 Stellplätze**. Ohne die
-Abzüge wären es 12. Beim Längsparken gilt dieselbe Regel.
+links 1,5 m und rechts 1,6 m vom Streifen abgezogen, dort stehen auf der Karte keine Autos. Für die Anzahl zählt die
+Fläche, sie ist an den Enden ohnehin kleiner: Fläche ÷ Tiefe ergibt 25,3 m, und 25,3 ÷ 2,45 = 10,3, also
+**10 Stellplätze**. Beim Längsparken gilt dieselbe Regel.
 [Way 385315694](https://www.openstreetmap.org/way/385315694)
 
 ## Sehr schmale Flächen
 
 ### Falsche Ausrichtung erfasst: Fürstenwalder Allee
 
-![Parkfläche von 16,6 mal 2,1 m, sechs quer stehende Autos ragen weit darüber hinaus](parkflaechen/sehr-schmal.svg)
+![Parkfläche von 16,6 mal 2,1 m, sieben quer stehende Autos ragen weit darüber hinaus](parkflaechen/sehr-schmal.svg)
 
 In OSM steht `orientation=perpendicular`, also quer. Dafür braucht ein Auto 3,9 m Tiefe, die Fläche hat nur 2,1 m. Im
 Luftbild ist zu sehen, dass die Autos längs stehen: Die Ausrichtung ist falsch erfasst.
 
 Die Pipeline kann das nicht wissen, denn auch ein zu schmal gezeichneter Umriss sähe so aus. Sie rechnet mit den
-Angaben aus OSM und kommt auf **6 Stellplätze**. In den Hinweisen zu OSM-Daten steht dazu: „quer zur Straße nur 2,1 m
+Angaben aus OSM und kommt auf 16,55 ÷ 2,45 = 6,8, also **7 Stellplätze**. In den Hinweisen zu OSM-Daten steht dazu: „quer zur Straße nur 2,1 m
 tief, ein quer geparktes Auto braucht dort mindestens 3,9 m“. Den Hinweis gibt es unter 80 % der nötigen Tiefe. Mit
-`orientation=parallel` wären es (16,6 − 4,4) ÷ 5,2 = 2,3, also 3 Stellplätze.
+`orientation=parallel` wären es 16,55 ÷ 5,6 = 3,0, also 3 Stellplätze.
 [Way 1435947923](https://www.openstreetmap.org/way/1435947923)
 
 ### Kein Platz für ein Auto: Kapellenweg
@@ -156,12 +148,14 @@ OSM-Daten. Ist eine Anzahl erfasst, gilt sie auch hier.
 
 ![Parkfläche von 15,9 mal 4,7 m mit acht dicht nebeneinander stehenden Autos](parkflaechen/anzahl-weicht-ab.svg)
 
-In OSM steht `capacity=8`, also zählen **8 Stellplätze**. Berechnet wären es (15,9 − 1,8) ÷ 2,5 = 5,6, also 6. Der
-Unterschied von zwei Plätzen steht in den Hinweisen zu OSM-Daten: „capacity=8, berechnet wären es 6 (quer geparkt)“.
+In OSM steht `capacity=8`, also zählen **8 Stellplätze**. Berechnet wären es 15,75 ÷ 2,45 = 6,4, also 6. Je
+erfasstem Platz blieben nur 1,97 m, so eng wird quer nicht geparkt. Das steht in den Hinweisen zu OSM-Daten:
+„capacity=8, berechnet wären es 6 (quer geparkt)“.
 
-Im Luftbild ist Platz für sechs Autos: Die Berechnung stimmt, die Anzahl in OSM ist zu hoch. Die Pipeline kann das nicht
-entscheiden, denn anderswo wird wirklich enger geparkt als üblich. Deshalb gilt die erfasste Anzahl, bis sie in OSM
-berichtigt ist.
+Im Luftbild ist Platz für sechs Autos: Die Berechnung stimmt, die Anzahl in OSM ist zu hoch. Bis sie dort berichtigt
+ist, gilt sie trotzdem. Ein Unterschied allein wird nicht gemeldet, denn Plätze sind verschieden breit markiert: Der
+Hinweis kommt ab zwei Plätzen Unterschied und nur, wenn je Platz quer unter 2,0 oder über 3,9 m bleiben, längs unter 4,6
+oder über 9,0 m.
 [Way 887655285](https://www.openstreetmap.org/way/887655285)
 
 ## Was nicht abgezogen wird
@@ -172,6 +166,6 @@ berichtigt ist.
 - **Bäume und Poller ohne Aussparung im Umriss:** Sie zählen nur, wenn sie mit `obstacle:parking=yes` erfasst sind.
 
 Alle Grenzwerte stehen in [`parameters.toml`](../src/parkraum/parameters.toml), die Gründe in
-[ADR 0038](adr/0038-form-der-parkflaechen.md).
+[ADR 0038](adr/0038-form-der-parkflaechen.md) und [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md).
 
 Umrisse in den Zeichnungen: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL.

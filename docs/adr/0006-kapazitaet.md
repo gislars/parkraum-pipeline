@@ -1,6 +1,6 @@
 # 0006: Nur ganze Fahrzeuge zählen
 
-Status: angenommen, Dezember 2026
+Status: angenommen, Dezember 2026. Für eingezeichnete Parkflächen gilt [0040](0040-stellplaetze-der-parkflaechen.md).
 
 ## Kontext
 Bisher rundete eine Tabelle kaufmännisch, eine andere ab. Auf 9 m wurden so zwei Fahrzeuge längs

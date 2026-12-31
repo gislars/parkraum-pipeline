@@ -1018,7 +1018,7 @@ select
     s.capacity_tagged::double precision as capacity_osm,
     case when s.capacity_tagged is not null then 'OSM' end as source_capacity_osm,
     nullif(s.capacity, 0)::double precision as capacity,
-    case s.capacity_source when 'tag' then 'OSM' else s.capacity_source end as "source:capacity",
+    case when s.capacity_source like 'tag%' then 'OSM' else s.capacity_source end as "source:capacity",
     null::numeric as width,
     trim_scale(s.offset_m::numeric(6, 2)) as "offset",
     s.length_m as length,
@@ -1086,7 +1086,7 @@ select
     s.capacity_tagged::double precision as capacity_osm,
     case when s.capacity_tagged is not null then 'OSM' end as source_capacity_osm,
     nullif(s.capacity, 0)::double precision as capacity,
-    case s.capacity_source when 'tag' then 'OSM' else s.capacity_source end as "source:capacity",
+    case when s.capacity_source like 'tag%' then 'OSM' else s.capacity_source end as "source:capacity",
     null::numeric as width,
     trim_scale(s.offset_m::numeric(6, 2)) as "offset",
     s.length_m as length,
@@ -1113,7 +1113,7 @@ select
     p.orientation,
     p.position,
     s.capacity::double precision as capacity,
-    case s.capacity_source when 'tag' then 'OSM' else s.capacity_source end as source_capacity,
+    case when s.capacity_source like 'tag%' then 'OSM' else s.capacity_source end as source_capacity,
     p.angle_deg as angle,
     p.geom
 from api.space as p
@@ -1158,7 +1158,8 @@ select
     l.operator_type,
     null::text as parking_orientation,
     l.area_m2::real as area,
-    case l.capacity_source when 'spaces' then 'tag' else l.capacity_source end as capacity_source,
+    case when l.capacity_source in ('spaces', 'tag_estimated') then 'tag' else l.capacity_source end
+        as capacity_source,
     l.access_type as parking_access_type,
     l.geom
 from core.parking_lot as l
@@ -1178,7 +1179,8 @@ select
     null,
     a.orientation,
     st_area(a.geom::geography)::real,
-    a.capacity_source,
+    case a.capacity_source when 'tag_estimated' then 'tag' else a.capacity_source end
+        as capacity_source,
     a.access_type,
     a.geom
 from api.parking_area as a
@@ -1456,7 +1458,7 @@ comment on column core.network_strip.length_m is
 comment on column core.network_strip.capacity is
 'Stellplätze, leer wenn nicht berechenbar';
 comment on column api.segment.capacity_source is
-'tag (Zahl aus OSM) oder estimated (aus der Länge berechnet)';
+'tag (Zahl aus OSM), tag_estimated (Schätzung aus OSM) oder estimated (berechnet)';
 comment on column api.segment.position is
 'Wo geparkt wird, zum Beispiel lane (Fahrbahn) oder on_kerb (Gehweg)';
 comment on column api.segment.orientation is

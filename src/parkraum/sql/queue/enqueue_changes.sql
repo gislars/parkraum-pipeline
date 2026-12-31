@@ -30,6 +30,20 @@ source as (
             inner join osm.parking_side as ps
                 on near.way_id = ps.way_id and ps.status = 'separate'
         )
+    union all
+    -- Welche von übereinanderliegenden Parkflächen zählt, entscheidet sich an der ganzen Fläche.
+    select a.geom
+    from box as b
+    inner join osm.parking_area as a on st_intersects(a.geom, b.geom)
+    where
+        a.osm_type != 'N'
+        and exists (
+            select 1 from osm.parking_area as o
+            where
+                o.osm_type != 'N'
+                and st_intersects(o.geom, a.geom)
+                and (o.osm_type, o.osm_id) != (a.osm_type, a.osm_id)
+        )
 ),
 
 nearby_road as (

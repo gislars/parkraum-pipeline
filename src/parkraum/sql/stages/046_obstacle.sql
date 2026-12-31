@@ -28,7 +28,7 @@ left join lateral (
         not a.is_point
         and st_intersects(a.geom_local, local.geom)
         and st_intersects(st_buffer(a.geom_local, -p.obstacle_margin_m), local.geom)
-    order by a.area_key
+    order by a.is_double, a.area_key
     limit 1
 ) as inside on true;
 

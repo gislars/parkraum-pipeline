@@ -24,6 +24,17 @@ area_min_depth_m = 1.4    # flachere Parkflächen haben keinen Platz: 1,8 m Fahr
 area_slant_max = 2        # Tiefe schräger Flächen: Um höchstens so viel Meter je Meter Tiefe wird der Umriss gerade geschoben
 area_slant_min_gain = 0.05 # und nur, wenn er dadurch um mindestens diesen Anteil kürzer wird
 area_shallow_share = 0.8  # Parkflächen unter diesem Anteil der nötigen Tiefe eines Fahrzeugs werden gemeldet
+area_max_depth_m = 8.8    # tiefere Parkflächen haben mehrere Reihen, dort zählt weiter der Streifen am Bordstein
+area_single_depth_m = 3.8 # quer oder schräg: flachere Flächen,
+area_single_length_m = 6.5 # die auch kürzer sind, haben einen Platz
+area_angle_deg = 52       # Winkel schräger Stellplätze, wenn ihn der Umriss nicht zeigt
+area_angle_min_deg = 40   # ein Ende der Fläche zeigt den Winkel, wenn es mindestens so schräg
+area_angle_max_deg = 70   # und höchstens so steil ist
+area_angle_edge_share = 0.6 # und seine gerade Kante über diesen Anteil der Tiefe reicht
+area_overlap_share = 0.5  # liegt so viel einer Parkfläche in einer größeren, sind sie doppelt erfasst
+area_parts_share = 0.7    # decken die kleineren zusammen so viel der größeren ab, zählen sie statt ihr
+area_assumed_max_m = 3.5  # fehlt orientation, spricht eine Fläche ab dieser Tiefe für Querparken oder Schrägparken
+area_parallel_max_m = 4.0 # als längs erfasste werden erst ab dieser gemeldet, bis dahin sind Längsparkplätze oft so breit
 area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
 separate_gap_m = 50       # so nah muss die Parkfläche sein, wenn sie erst an der Fortsetzung der Straßenseite liegt
@@ -47,7 +58,12 @@ stand_capacity = 2        # Fahrräder je Bügel
 max_stands = 5            # mehr zählt bei einem Punkt nicht, größere Anlagen sind Flächen
 street_max_capacity = 500 # mehr je Straßenseite oder Parkfläche ist ein Tippfehler, höchster Wert in Berlin: 120
 capacity_max_crowding = 1.5 # braucht die erfasste Anzahl mehr als das 1,5-Fache der Länge, wird sie gemeldet
-capacity_min_difference = 2 # ab so vielen Plätzen Unterschied zwischen erfasster und berechneter Anzahl wird eine Parkfläche gemeldet
+capacity_min_difference = 2 # ab so vielen Plätzen Unterschied zwischen erfasster und berechneter Anzahl wird eine Parkfläche gemeldet,
+capacity_min_space = 0.82 # aber nur, wenn je erfasstem Platz weniger als dieser Anteil des üblichen Platzes bleibt
+capacity_max_space = 1.6  # oder mehr als dieser: Dazwischen sind Plätze nur enger oder breiter markiert
+capacity_row_min = 6      # quer sind so viele Plätze nebeneinander selten alle breiter markiert, dann genügt
+capacity_row_max_space = 1.3 # mehr als dieser Anteil des üblichen Platzes: Meist wird dort schräg geparkt
+capacity_min_depth_m = 3.5 # und quer oder schräg erst ab dieser Tiefe, flachere Flächen meldet ein anderer Hinweis
 min_lane_m = 2.0          # beidseitiges Parken, das weniger Fahrgasse frei lässt, wird gemeldet
 car_sharing_reach_m = 15  # so nah an einer Carsharing-Station gilt ein Carsharing-Platz als ihr Platz
 charging_reach_m = 10     # so nah an einer Ladesäule gilt ein erfasster Ladeplatz als ihr Platz
@@ -116,6 +132,14 @@ spacing_m = 2.5
 footprint_m = 1.8
 angle_deg = 90
 depth_m = 3.9             # Länge 4,4 m minus 0,5 m Überhang über den Bordstein (EAR 2023, S. 36)
+
+# Platz je Auto auf einer eingezeichneten Parkfläche (ADR 0040): längs entlang der Straße, sonst quer
+# zur Markierung. disabled: Behindertenparkplätze, die nicht längs liegen.
+[area_space_m]
+parallel = 5.6
+diagonal = 2.45
+perpendicular = 2.45
+disabled = 3.6
 
 # Länge am Bordstein je Behindertenparkplatz, der als Punkt erfasst ist. Längs nach den
 # Leitfäden von Bayern und Baden-Württemberg, quer nach DIN 18040-3:2014 (ADR 0016).
