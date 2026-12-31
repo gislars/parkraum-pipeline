@@ -313,6 +313,13 @@ select
     -- auch bei erfasster Kapazität, zum Vergleich
     capacity_estimated,
     case
+        when
+            capacity_tagged is not null
+            and area_key in (
+                select a.area_key from parking_area as a
+                where a.capacity is null
+            )
+            then 'tag_estimated'
         when capacity_tagged is not null then 'tag'
         when capacity_estimated is not null then 'estimated'
     end as capacity_source,

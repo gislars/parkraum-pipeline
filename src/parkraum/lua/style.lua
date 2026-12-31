@@ -77,6 +77,7 @@ local parking_area = osm2pgsql.define_table({
         { column = "location", type = "text" },
         { column = "orientation", type = "text" },
         { column = "capacity", type = "integer" },
+        { column = "est_capacity", type = "integer" },
         { column = "is_taxi_rank", type = "bool", not_null = true },
         { column = "is_space", type = "bool", not_null = true },
         { column = "street_name", type = "text" },

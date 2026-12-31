@@ -13,6 +13,8 @@ select
     a.location,
     a.orientation,
     case when a.capacity <= p.street_max_capacity then a.capacity end as capacity,
+    -- Schätzung eines Mappers, zählt nur ohne `capacity` (ADR 0040)
+    case when a.est_capacity <= p.street_max_capacity then a.est_capacity end as est_capacity,
     a.restrictions || a.restrictions_temporary
     && array['disabled', 'disabled_private'] as is_for_disabled,
     a.disabled,
@@ -606,7 +608,7 @@ select
     st_length(longest.geom) as kerb_m,
     st_linelocatepoint(longest.geom, a.geom_local) * st_length(longest.geom) as at_m,
     least(
-        greatest(coalesce(a.capacity, 1), 1)
+        greatest(coalesce(a.capacity, a.est_capacity, 1), 1)
         * case when a.is_for_disabled then d.length_m else v.spacing_m end,
         st_length(longest.geom)
     ) as length_m
@@ -755,7 +757,7 @@ source as (
         n.row_no,
         a.position,
         coalesce(pp.orientation, a.orientation),
-        a.capacity,
+        coalesce(a.capacity, a.est_capacity),
         a.fee,
         a.fee_conditional,
         a.access,

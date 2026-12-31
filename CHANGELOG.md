@@ -6,6 +6,10 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+- **Schätzung aus OSM:** Hat eine Parkfläche an der Straße kein `capacity`, aber `est_capacity`, zählt dieser Wert.
+  `capacity_source` ist dann `tag_estimated`. Dafür ist ein neuer Import nötig.
+
 ### Geändert
 - **Stellplätze eingezeichneter Parkflächen** werden aus Fläche, Tiefe und beim Schrägparken aus dem Winkel berechnet. In
   Berlin sind es dort 1,9 % mehr, und die Zahl stimmt öfter

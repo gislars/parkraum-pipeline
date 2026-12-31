@@ -42,7 +42,7 @@ in `length_m` passt, und an solchen Übergängen gibt es auch sehr kurze Segment
 | `orientation` | `parallel`, `diagonal`, `perpendicular` oder leer |
 | `length_m` | Länge des Streifens in diesem Way |
 | `capacity` | Stellplätze; leer, wenn die Ausrichtung und ein Kapazitäts-Tag fehlen |
-| `capacity_source` | `tag` (aus OSM verteilt) oder `estimated` (aus der Länge) |
+| `capacity_source` | `tag` (aus OSM verteilt), `tag_estimated` (Schätzung eines Mappers aus OSM, `est_capacity`) oder `estimated` (berechnet) |
 | `management` | Bewirtschaftung, siehe unten |
 | `restrictions` | Dauerhafte Einschränkungen als Liste, leer ohne Einschränkung |
 | `restrictions_temporary` | Einschränkungen, die nur zu bestimmten Zeiten gelten, mit denselben Werten |

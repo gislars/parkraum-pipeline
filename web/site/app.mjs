@@ -1149,7 +1149,7 @@ const KINDS = {
 const ACCESS = { public: 'öffentlich', customers: 'nur für Kunden', private: 'privat', other: 'eingeschränkt' }
 const named = (key, value) => THEMES[key].values[classOf(key, value)][0]
 const missing = (value) => value === undefined || value === null
-const SOURCES = { estimated: 'berechnet', spaces: 'gezählt' }
+const SOURCES = { estimated: 'berechnet', spaces: 'gezählt', tag_estimated: 'OSM, geschätzt' }
 const rows = {
   capacity: ({ capacity, capacity_source: from }) => [
     'Stellplätze',

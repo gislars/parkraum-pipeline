@@ -7,7 +7,7 @@ Wie das Ergebnis insgesamt entsteht, steht in der [Methodik](methodik.md).
 ## Die Regeln in Kürze
 
 1. **Ist eine Anzahl erfasst (`capacity`), gilt sie.** Ist sie nach der Länge der Fläche unrealistisch, gibt es einen
-   Hinweis zu OSM-Daten.
+   Hinweis zu OSM-Daten. Fehlt sie, gilt die Schätzung eines Mappers (`est_capacity`).
 2. **Sonst zählen Fläche und Tiefe.** Die Tiefe ist der Durchmesser des größten Kreises, der in die Fläche passt. Die
    Länge ist Fläche ÷ Tiefe.
 3. **Länge durch Platz je Auto, gerundet,** ergibt die Stellplätze, mindestens einen.

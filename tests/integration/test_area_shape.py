@@ -202,6 +202,25 @@ def test_different_capacity_is_used_and_reported(street, run, capacity, tags, de
     assert found == ([(detail,)] if detail else [])
 
 
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"est_capacity": "7"}, (7, "tag_estimated")),
+        ({"est_capacity": "7", "capacity": "11"}, (11, "tag")),
+        ({"est_capacity": "etwa 7"}, (12, "estimated")),
+        ({"est_capacity": "9000"}, (12, "estimated")),
+    ],
+)
+def test_estimate_of_a_mapper_counts_without_capacity(street, run, tags, expected):
+    """Eine Schätzung geht der Berechnung vor, gemeldet wird eine Abweichung nicht."""
+    street.area(20, 5, 30, 4.5, **CROSSWISE, **tags)
+    query = run()
+    assert query("select capacity, capacity_source from api.segment") == [expected]
+    assert query("select capacity, capacity_source from api.parking_area") == [expected]
+    assert query("select count(*) from api.space") == [(expected[0],)]
+    assert query(ISSUES) == []
+
+
 def test_strongly_different_capacity_is_reported_once(street, run):
     street.area(20, 5, 30, 4.5, capacity="40", **CROSSWISE)
     assert [code for code, _ in run()(ISSUES)] == ["capacity_beyond_length"]

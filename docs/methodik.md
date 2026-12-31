@@ -145,6 +145,8 @@ Welche Stellen herausgeschnitten wurden und warum, zeigen die Karte und der Date
 
 **Steht eine Anzahl in OSM, wird sie übernommen.** Sie gilt für die ganze Straßenseite oder Fläche und wird nach Länge
 auf die verbliebenen Abschnitte verteilt. Abzüge verringern sie nicht. In der Spalte `capacity_source` steht dann `tag`.
+Hat eine eingezeichnete Parkfläche an der Straße keine Anzahl, aber die Schätzung eines Mappers (`est_capacity`), gilt
+diese, gekennzeichnet mit `tag_estimated`.
 
 **Sonst wird aus der Länge gerechnet** (`estimated`). Für Parkstreifen an der Straßenlinie gelten diese Maße entlang des
 Bordsteins:

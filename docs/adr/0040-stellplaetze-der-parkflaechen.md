@@ -24,8 +24,21 @@ Für eingezeichnete Flächen ohne erfasste Anzahl:
 Kante mit 40 bis 70° über mindestens 60 % der Tiefe. Zeigt der Umriss keinen Winkel, gelten 52°, also 3,11 m je Auto.
 
 **Unverändert:** `capacity` hat Vorrang. Unter 1,4 m Tiefe gibt es keinen Platz ([0038](0038-form-der-parkflaechen.md)).
-Flächen ab 8,8 m Tiefe haben mehrere Reihen und wurden nicht untersucht. Auch Parkstreifen an Straßenlinien und einzeln
+Flächen ab 8,8 m Tiefe rechnen weiter mit dem Streifen am Bordstein. Auch Parkstreifen an Straßenlinien und einzeln
 als Punkt erfasste Plätze rechnen wie bisher.
+
+**Schätzung aus OSM:** Fehlt `capacity`, gilt bei Parkflächen an der Straße `est_capacity`, die Schätzung eines Mappers.
+Das Tag haben in Berlin 52 Flächen: 33 weichen höchstens um 1 von der Berechnung ab, 8 um mindestens 5. Bei 7 dieser 8
+liegt die Schätzung nach Augenmaß näher am Luftbild 2024, bei Way 1153143009 verdecken Bäume die Sicht. Vor allem
+Mittelinseln mit mehreren Reihen treffen wir sonst nicht. `capacity_source` ist dann `tag_estimated`, in den Tabellen der
+alten Schnittstelle wie bei `capacity` `tag` oder `OSM`. Hinweise gibt es dazu nicht: Eine grobe Schätzung ist kein Fehler.
+
+**Mehrere Reihen** lassen sich aus der Tiefe nicht ablesen. In Berlin gibt es 26 schräge Flächen mit 6,9 bis 8,8 m Tiefe
+ohne `capacity`, für die eine Reihe gerechnet wird. Am Luftbild von 2024 stehen auf 8 davon zwei versetzte Reihen
+(6,9 bis 8,1 m tief), auf 11 eine (7,0 bis 8,0 m), 7 sind unklar. Beispiel für zwei Reihen ist Way 102698091. Verworfen ist
+auch, jede tiefe Fläche zwischen zwei Fahrbahnen ohne `location=median` doppelt zu zählen: Das beträfe drei Flächen, und
+wegen nicht erfasster Grünflächen kämen etwa 30, 38 und 44 statt rund 19, 24 und 18 Plätze heraus. Hier hilft nur
+`capacity` in OSM.
 
 **Hinweis `capacity_differs`:** Zwei Plätze Unterschied genügen nicht mehr. Die Länge je erfasstem Platz muss auch
 außerhalb dessen liegen, was beim Parken vorkommt:
