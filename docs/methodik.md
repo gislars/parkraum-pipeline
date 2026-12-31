@@ -95,7 +95,8 @@ Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei F�
 - **Eingezeichnete Parkfläche an der Straße,** zum Beispiel eine Parkbucht: Sie wird auf den nächsten Bordstein
   der Fahrbahn neben ihr übertragen, wenn er höchstens 10 m entfernt ist. Hat die Straße dort `parking=separate` und
   verläuft kein anderer Weg näher, sind es bis zu 20 m. Sind zwei Straßen fast gleich nah, entscheiden `street:name`
-  der Fläche und `parking=separate` an der Straße. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze. Ist sie
+  der Fläche und `parking=separate` an der Straße. Führt die nächste quer durch sie hindurch, zählt die Straße an ihrer
+  langen Seite. Ihre Länge am Bordstein bestimmt die Zahl der Stellplätze. Ist sie
   gerade eingezeichnet, behält der Streifen ihre Richtung, auch wenn die Straßenlinie daneben abknickt. Beim
   Schrägparken zählt die Kante an der Straße, wenn die Fläche vier Ecken und zwei etwa gleich lange Längskanten hat.
   Liegt weniger als 60 % einer geraden Fläche am Bordstein, etwa weil sie quer zur Straße liegt oder über deren Ende

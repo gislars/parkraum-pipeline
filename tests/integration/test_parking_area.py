@@ -796,6 +796,41 @@ def test_area_belongs_to_the_carriageway_beside_it(osm, run, is_point):
     assert run()("select way_id, side from api.segment") == [(near, "right")]
 
 
+@pytest.mark.parametrize("crossing_has_parking", [False, True])
+def test_area_belongs_to_the_street_along_its_long_side(osm, run, crossing_has_parking):
+    """Parkinsel Gatower Straße in Berlin (Way 35269674): Ein Weg quert sie genau in der Mitte."""
+    south = osm.way((0, -7), (50, -7), (100, -7), width="4", parking__left="separate")
+    north = osm.way((100, 7), (50, 7), (0, 7), width="4", parking__left="separate")
+    tags = {"parking__both": "separate"} if crossing_has_parking else {}
+    crossing = osm.way((50, -7), (50, 7), highway="service", width="4", **tags)
+    osm.area(5, -4.7, 90, 9.4, orientation="perpendicular", location="median")
+    ways = {way for (way,) in run()("select way_id from api.segment")}
+    assert ways == ({crossing} if crossing_has_parking else {south, north})
+
+
+@pytest.mark.parametrize(
+    ("side", "length", "moves"), [("right", 20, True), ("left", 20, False), ("right", 5, False)]
+)
+def test_area_only_moves_to_the_side_facing_it(osm, run, side, length, moves):
+    """Kleine Flächen bleiben: Ihre lange Seite ist womöglich die Tiefe zweier Stellplätze."""
+    tags = {f"parking__{side}": "separate"}
+    beside = osm.way((-50, 0), (50, 0), width="4", **tags)
+    across = osm.way((0, -30), (0, -1), highway="residential", width="4")
+    osm.area(-length / 2, -8, length, 4.9, orientation="perpendicular")
+    assert run()("select distinct way_id from api.segment") == [(beside if moves else across,)]
+
+
+def test_street_around_a_deep_island_does_not_turn_its_strip(osm, run):
+    """Parkinsel Eisackstraße in Berlin (Way 154384097): Eine Straße führt als U um sie herum."""
+    osm.way((0, 0), (40, 0), (40, 16), (0, 16), width="4", parking__left="separate")
+    rounded = (2, 3), (33, 3), (36, 6), (36, 10), (33, 13), (2, 13)
+    osm.polygon(*rounded, orientation="diagonal", location="median", est_capacity="18")
+    query = "select sum(capacity), max(st_length(geom::geography)) from api.segment"
+    ((capacity, length_m),) = run()(query)
+    assert capacity == 18
+    assert length_m == pytest.approx(34, abs=1)
+
+
 BEND = [(0, 0), (84, 0), (100, 5), (200, 5)]
 HEIGHTS = """
     select length_m, capacity, st_npoints(s.geom),

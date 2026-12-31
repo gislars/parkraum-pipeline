@@ -38,5 +38,8 @@ In Berlin bekommen damit 25 Flächen einen anderen Streifen, zwei davon hatten b
 [0040](0040-stellplaetze-der-parkflaechen.md) aus der Fläche folgt, ändert sie sich sonst nirgends. Bei sieben
 Flächen bleibt der Streifen mehr als 30 % zu lang: Sie sind gebogen, eckig oder tiefer als eine Reihe.
 
+Führt eine Straße wie ein U um eine Parkinsel (`location=median`), gilt das auch für tiefere Flächen mit mehreren Reihen. In
+Berlin betrifft das Way 154384097: Ihr Streifen ist jetzt 39 statt 11 m lang, die 18 Stellplätze stehen in OSM.
+
 ## Grenzen
 Eckige und gebogene Flächen, die nur teilweise am Bordstein liegen, bleiben zu kurz, etwa in der Stockholmer Straße.

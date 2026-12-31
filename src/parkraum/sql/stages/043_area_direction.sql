@@ -43,7 +43,11 @@ cross join
     ) as facing
 where
     not a.is_point
-    and st_area(a.geom_local) / edge.length_m <= p.area_row_max_depth * w.width_m
+    -- Tiefer sind nur Parkinseln mit mehreren Reihen, um die eine Straße herumführt.
+    and (
+        st_area(a.geom_local) / edge.length_m <= p.area_row_max_depth * w.width_m
+        or a.location = 'median' and st_length(s.geom) * p.area_straight_share > edge.length_m
+    )
     and (
         st_length(s.geom) * p.area_straight_share > edge.length_m
         or (
