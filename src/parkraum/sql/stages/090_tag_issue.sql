@@ -220,7 +220,8 @@ issue as (
     inner join parking_area as a on d.area_key = a.area_key
     where not d.is_assumed
     union all
-    -- Beide Einträge zählen. Welcher weg soll, lässt sich nur in OSM entscheiden.
+    -- Gezählt wird nur ein Eintrag. Welcher weg soll, lässt sich nur in OSM entscheiden. Einzelne
+    -- Stellplätze (amenity=parking_space) in einer Parkfläche sind dagegen richtig erfasst.
     select
         a.cell_x,
         a.cell_y,
@@ -236,34 +237,19 @@ issue as (
         || case when inside.number > 3 then ' und ' || inside.number - 3 || ' mehr' else '' end,
         null
     from parking_area as a
-    cross join param as p
     cross join
         lateral (
             select
                 count(*) as number,
                 array_agg(
-                    case b.osm_type when 'W' then 'Way ' else 'Relation ' end || b.osm_id
-                    order by b.osm_type desc, b.osm_id
+                    case i.inner_type when 'W' then 'Way ' else 'Relation ' end || i.inner_id
+                    order by i.inner_type desc, i.inner_id
                 ) as names
-            from parking_area as b
-            where
-                b.area_key != a.area_key
-                and st_intersects(b.geom_local, a.geom_local)
-                and b.is_counted
-                and not b.is_point
-                -- Bei zwei gleich großen Flächen gibt es nur einen Hinweis.
-                and (st_area(b.geom_local), b.area_key) < (st_area(a.geom_local), a.area_key)
-                and st_area(st_intersection(b.geom_local, a.geom_local))
-                >= p.area_overlap_share * st_area(b.geom_local)
-                and exists (
-                    select 1 from area_anchor as n
-                    where n.area_key = b.area_key
-                )
+            from input_area_pair as i
+            where i.osm_type = a.osm_type and i.osm_id = a.osm_id and not i.inner_is_space
         ) as inside
     where
         a.is_output
-        and a.is_counted
-        and not a.is_point
         and inside.number > 0
         and exists (
             select 1 from area_anchor as n

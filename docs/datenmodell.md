@@ -119,7 +119,7 @@ Fläche liegt; gezählt wird in `api.segment`. **Nicht zu dessen Kapazität addi
 | Spalte | Bedeutung |
 |---|---|
 | `osm_type`, `osm_id` | OSM-Objekt (`N`, `W`, `R`) |
-| `capacity`, `capacity_source` | Summe der Segmente dieser Fläche; leer bei Punkten und wenn keine Straße in der Nähe liegt |
+| `capacity`, `capacity_source` | Summe der Segmente dieser Fläche; leer bei Punkten, wenn keine Straße in der Nähe liegt und wenn eine andere Fläche an derselben Stelle zählt |
 | `position`, `orientation` | wie in `api.segment` |
 | `management`, `restrictions`, `restrictions_temporary`, `access_type` | Klassen wie in `api.segment` |
 | `disabled`, `fee`, `fee_conditional`, `access`, `zone`, `maxstay`, `restriction`, `restriction_conditional`, `access_conditional`, `maxstay_conditional` | wie in `api.segment` |
@@ -417,6 +417,6 @@ gemeldet. `detail` erklärt den Befund als Text, `code` steht für seine Art:
 | `car_sharing_without_space` | Carsharing-Station am Parkstreifen, aber kein Platz mit `car_sharing=designated` in der Nähe |
 | `separate_without_area` | Straßenseite mit `parking=separate`, aber ohne Parkfläche auf dieser Seite. Sie fehlt, oder dort kann man nicht parken, etwa wenn `parking:both` nur für eine Seite stimmt. Liegt auf dieser Seite ein Parkplatz, ist wohl er gemeint, dann gibt es keinen Hinweis. Ebenso bei Stücken unter 20 m, dort ist oft kein Platz zum Parken |
 | `parking_on_lot` | `parking:*` an einem Weg auf einem Parkplatz, dessen Stellplätze schon als `capacity` oder einzeln erfasst sind. Sie zählen dadurch meist doppelt, `parking:*` gehört dort entfernt |
-| `area_duplicated` | In der Parkfläche liegt mindestens eine weitere zu mindestens der Hälfte ihrer Fläche. Beide zählen, die Plätze stehen also mehrfach in der Summe. Entweder ist dieselbe Fläche zweimal erfasst, oder ein Teil mit eigener Regel ist nicht aus der größeren ausgespart. Gemeldet wird die größere |
+| `area_duplicated` | In der Parkfläche liegt mindestens eine weitere zu mindestens der Hälfte ihrer Fläche. Gezählt wird jede Stelle nur einmal: die einzelnen Teile, wenn sie die größere fast ganz abdecken, sonst die jüngere von zwei gleichen oder die ganze Fläche ([ADR 0009](adr/0009-parkflaechen.md)). Entweder ist dieselbe Fläche zweimal erfasst, oder ein Teil mit eigener Regel ist nicht aus der größeren ausgespart. Gemeldet wird die größere |
 | `area_beyond_width` | Parkfläche mit `parking=lane`, die laut `width` fast ganz neben der Fahrbahn liegt. Entweder stimmt die Breite nicht, Way und Fläche sind ungenau zueinander gezeichnet, der Way ist an der falschen Stelle geteilt oder die Fläche ist eine Parkbucht (`street_side`). Nicht gemeldet an Wendeplätzen, schräg über einer Kreuzungsecke und wenn ein anderer Weg näher daneben verläuft, denn dort sagt `width` nichts aus |
 | `area_without_road` | Weder Straße noch Zufahrt im Umkreis der Parkfläche, sie wird nicht verarbeitet. Flächen an Feldwegen und anderen nicht ausgewerteten Wegen mit `parking:*=separate` werden auch nicht verarbeitet, aber nicht gemeldet: Sie sind richtig erfasst |

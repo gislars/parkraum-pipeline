@@ -29,6 +29,7 @@ create table param (
     area_angle_max_deg double precision not null,
     area_angle_edge_share double precision not null,
     area_overlap_share double precision not null,
+    area_parts_share double precision not null,
     area_assumed_max_m double precision not null,
     area_parallel_max_m double precision not null,
     area_beyond_share double precision not null,

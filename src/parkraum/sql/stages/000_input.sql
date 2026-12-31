@@ -251,7 +251,97 @@ where
     )
 order by a.osm_type, a.osm_id;
 
--- Einzelne Stellplätze in einer Parkfläche oder auf einem Parkplatz sind dort mitgezählt.
+-- Übereinanderliegende Parkflächen zählen nur einmal (ADR 0009). Welche gilt, folgt allein aus den
+-- Rohdaten, damit es nicht davon abhängt, welche Kacheln gerade gerechnet werden.
+create table input_area_pair as
+-- `not materialized`, damit nur in der Nähe gesucht wird und nicht im ganzen Bestand
+with counted as not materialized (
+    select
+        osm_type,
+        osm_id,
+        is_space,
+        geom
+    from osm.parking_area
+    where osm_type != 'N' and access is distinct from 'private' and not is_taxi_rank
+),
+
+large as materialized (
+    select distinct on (a.osm_type, a.osm_id) a.*
+    from input_area as i
+    inner join counted as a on st_intersects(a.geom, i.geom)
+    where i.osm_type != 'N'
+    order by a.osm_type, a.osm_id
+)
+
+select
+    a.osm_type,
+    a.osm_id,
+    a.is_space,
+    a.geom,
+    b.osm_type as inner_type,
+    b.osm_id as inner_id,
+    b.is_space as inner_is_space,
+    common.geom as inner_geom,
+    -- Fast gleich groß: zweimal dasselbe. Sonst ist es ein Teil der größeren.
+    st_area(common.geom) >= p.area_parts_share * st_area(a.geom) as is_same
+from large as a
+cross join param as p
+inner join counted as b
+    on
+        st_intersects(b.geom, a.geom)
+        and (st_area(b.geom), b.osm_type, b.osm_id) < (st_area(a.geom), a.osm_type, a.osm_id)
+cross join lateral st_intersection(b.geom, a.geom) as common (geom)
+where st_area(common.geom) >= p.area_overlap_share * st_area(b.geom);
+
+-- Flächen, die einzeln in ihren Teilen erfasst sind. Dann zählen die Teile.
+create table input_area_divided as
+select
+    i.osm_type,
+    i.osm_id
+from input_area_pair as i
+cross join param as p
+where not i.is_same
+group by i.osm_type, i.osm_id, i.geom, p.area_parts_share
+having st_area(st_union(i.inner_geom)) >= p.area_parts_share * st_area(i.geom);
+
+create table input_area_double as
+select
+    osm_type,
+    osm_id
+from input_area_divided
+union
+-- Von zwei gleichen gilt die jüngere, also die mit der höheren Nummer.
+select
+    older.osm_type,
+    older.osm_id
+from input_area_pair as i
+cross join
+    lateral (
+        select
+            t.osm_type,
+            t.osm_id
+        from (
+            values (i.osm_type, i.osm_id, i.is_space), (i.inner_type, i.inner_id, i.inner_is_space)
+        ) as t (osm_type, osm_id, is_space)
+        order by t.is_space desc, t.osm_type, t.osm_id
+        limit 1
+    ) as older
+where i.is_same
+union
+-- Decken die Teile zu wenig ab, zählt die ganze Fläche.
+select
+    i.inner_type,
+    i.inner_id
+from input_area_pair as i
+where
+    not i.is_same
+    and not exists (
+        select 1 from input_area_divided as d
+        where d.osm_type = i.osm_type and d.osm_id = i.osm_id
+    );
+
+-- Einzelne Stellplätze in einer Parkfläche oder auf einem Parkplatz sind dort mitgezählt, außer die
+-- Fläche ist ganz in Stellplätze aufgeteilt.
 delete from input_area as i
 using osm.parking_area as a
 where
@@ -263,6 +353,13 @@ where
             where
                 around.osm_type != 'N' and not around.is_space
                 and st_intersects(around.geom, st_pointonsurface(a.geom))
+                and (
+                    a.osm_type = 'N'
+                    or not exists (
+                        select 1 from input_area_divided as d
+                        where d.osm_type = around.osm_type and d.osm_id = around.osm_id
+                    )
+                )
         )
         or exists (
             select 1 from osm.parking_lot as around

@@ -34,11 +34,21 @@ select
     a.operator_type,
     a.street_name,
     -- Private Flächen und Taxistände belegen Platz, zählen aber nicht als Parkraum.
-    a.access is distinct from 'private' and not a.is_taxi_rank as is_counted,
+    a.access is distinct from 'private' and not a.is_taxi_rank and not double.is_double
+        as is_counted,
+    -- Von übereinanderliegenden Flächen zählt eine andere.
+    double.is_double,
+    a.is_space,
     st_transform(a.geom, p.srid) as geom_local
 from input_area as i
 inner join osm.parking_area as a on i.osm_type = a.osm_type and i.osm_id = a.osm_id
-cross join param as p;
+cross join param as p
+cross join
+    lateral (
+        select count(*) > 0 as is_double
+        from input_area_double as d
+        where d.osm_type = i.osm_type and d.osm_id = i.osm_id
+    ) as double;
 
 alter table parking_area add primary key (area_key);
 create index on parking_area using gist (geom_local);

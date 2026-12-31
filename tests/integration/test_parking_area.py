@@ -648,7 +648,7 @@ def test_deep_area_is_probably_not_parallel(osm, run, depth, tags, expected):
 
 
 def test_area_inside_another_is_reported(osm, run):
-    """Ein Hinweis je Stelle, an der größeren Fläche. Er ändert nichts an der Zählung."""
+    """Ein Hinweis je Stelle, an der größeren Fläche. Gezählt wird jede Stelle einmal."""
     osm.way((0, 0), (200, 0), **SEPARATE)
     outer = osm.area(10, 5, 50, 2)
     inner = [osm.area(x, 5, 11, 2) for x in (10, 22, 34, 46)]
@@ -659,7 +659,53 @@ def test_area_inside_another_is_reported(osm, run):
         (outer, f"darin liegen 4 weitere: {', '.join(f'Way {i}' for i in inner[:3])} und 1 mehr"),
         (same[1], f"darin liegt eine weitere: Way {same[0]}"),
     ]
-    assert query("select count(*) from api.parking_area where capacity > 0") == [(7,)]
+    assert query("select count(*) from api.parking_area where capacity > 0") == [(5,)]
+
+
+COUNTED = "select area_id, capacity from api.segment where capacity > 0 order by 1"
+
+
+@pytest.mark.parametrize("amenity", ["parking", "parking_space"])
+def test_parts_count_instead_of_the_whole(osm, run, amenity):
+    """Einzelne Stellflächen gehen der gemeinsamen Fläche vor, auch wenn diese jünger ist."""
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    parts = [osm.area(x, 5, 11, 2, amenity=amenity, orientation="parallel") for x in (10, 22, 34)]
+    osm.area(10, 5, 35, 2, capacity="9", orientation="parallel")
+    query = run()
+    assert query(COUNTED) == [(part, 2) for part in parts]
+    issues = [("area_duplicated",)] if amenity == "parking" else []
+    assert query("select code from api.tag_issue") == issues
+
+
+@pytest.mark.parametrize("is_larger", [False, True])
+def test_newer_of_two_equal_areas_counts(osm, run, is_larger):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    osm.area(10, 5, 30, 2, capacity="9", orientation="parallel")
+    newer = osm.area(10, 5, *((31, 2.1) if is_larger else (29, 1.9)), orientation="parallel")
+    assert [area for area, _ in run()(COUNTED)] == [newer]
+
+
+@pytest.mark.parametrize("amenity", ["parking", "parking_space"])
+def test_few_parts_do_not_replace_the_whole(osm, run, amenity):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    whole = osm.area(10, 5, 60, 2, capacity="11", orientation="parallel")
+    osm.area(20, 5, 6, 2, amenity=amenity, orientation="parallel", disabled="designated")
+    assert run()(COUNTED) == [(whole, 11)]
+
+
+def test_private_part_does_not_replace_the_whole(osm, run):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    whole = osm.area(10, 5, 30, 2, orientation="parallel")
+    osm.area(10, 5, 30, 2, orientation="parallel", access="private")
+    assert run()(COUNTED) == [(whole, 5)]
+
+
+def test_obstacle_counts_in_the_area_that_counts(osm, run):
+    osm.way((0, 0), (200, 0), **SEPARATE)
+    osm.area(10, 5, 30, 2, orientation="parallel")
+    osm.area(10, 5, 30, 2, orientation="parallel")
+    osm.node((25, 6), natural="tree", **{"obstacle:parking": "yes"})
+    assert run()("select reason from api.cutout where reason = 'obstacle'") == [("obstacle",)]
 
 
 @pytest.mark.parametrize(

@@ -103,8 +103,9 @@ Wo Parken eingetragen ist, läuft am Bordstein ein Parkstreifen entlang. Drei F�
 - **Einzelner Stellplatz als Punkt,** oft ein Behindertenparkplatz: Er bekommt die Länge, die seine Fahrzeuge
   brauchen. Der Bordstein darf höchstens 6 m entfernt sein.
 
-Liegen ein Streifen und eine eingezeichnete Fläche an derselben Stelle, zählt nur die Fläche. So wird nichts doppelt
-gezählt. Taxistände und eingezeichnete Parkflächen, die privat sind, zählen nicht als Stellplätze.
+Liegen ein Streifen und eine eingezeichnete Fläche an derselben Stelle, zählt nur die Fläche. Liegen
+Parkflächen übereinander, zählen die einzelnen Teile statt der ganzen, von zwei gleichen die jüngere
+([ADR 0009](adr/0009-parkflaechen.md)). So wird nichts doppelt gezählt. Taxistände und eingezeichnete Parkflächen, die privat sind, zählen nicht als Stellplätze.
 
 ### 4. Freizuhaltende Stellen abziehen
 

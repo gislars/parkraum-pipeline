@@ -31,7 +31,8 @@ area_angle_deg = 52       # Winkel schräger Stellplätze, wenn ihn der Umriss n
 area_angle_min_deg = 40   # ein Ende der Fläche zeigt den Winkel, wenn es mindestens so schräg
 area_angle_max_deg = 70   # und höchstens so steil ist
 area_angle_edge_share = 0.6 # und seine gerade Kante über diesen Anteil der Tiefe reicht
-area_overlap_share = 0.5  # liegt so viel einer Parkfläche in einer größeren, wird sie als doppelt erfasst gemeldet
+area_overlap_share = 0.5  # liegt so viel einer Parkfläche in einer größeren, sind sie doppelt erfasst
+area_parts_share = 0.7    # decken die kleineren zusammen so viel der größeren ab, zählen sie statt ihr
 area_assumed_max_m = 3.5  # fehlt orientation, spricht eine Fläche ab dieser Tiefe für Querparken oder Schrägparken
 area_parallel_max_m = 4.0 # als längs erfasste werden erst ab dieser gemeldet, bis dahin sind Längsparkplätze oft so breit
 area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet
