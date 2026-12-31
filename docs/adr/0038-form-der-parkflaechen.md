@@ -68,3 +68,13 @@ Exakt ist die Tiefe damit für Parallelogramme an geraden Streifen, deren Seiten
   weil immer mit 54° gerechnet wird. In Berlin steht keine ausgewertete Fläche unter 27° und acht stehen unter 40°, keine
   davon wird falsch gemeldet.
 - Wo der Umriss sich selbst schneidet, bleibt es bei der Länge.
+
+## Ergänzung: Enden bei zwei Reihen
+Stehen auf einem Mittelstreifen zwei Reihen, ist ein schräges oder abgestuftes Ende für beide verschieden lang. Bisher
+reichten beide Streifen bis zur äußersten Ecke. Bei Way 35269674 in Berlin ragte die untere Reihe 1,9 m hinaus, ein
+Stellplatz lag außerhalb der Fläche. Jetzt endet jeder Streifen dort, wo seine Hälfte der Fläche endet, gemessen in deren
+Mitte. Das Reststück heißt ebenfalls `pointed_end`, Grenzen sind wieder `area_gap_min_m` und `area_gap_max_m`. Schräge Flächen
+mit vier Ecken sind ausgenommen: Dort zählt schon die Kante an der Straße ([0035](0035-schraege-parkflaechen.md)).
+
+In Berlin sind 17 der 44 zweireihigen Inseln betroffen. Auf 9 davon sind es zusammen 25 Stellplätze weniger, auf den
+übrigen rücken nur die Plätze zusammen.

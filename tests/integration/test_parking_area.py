@@ -831,6 +831,17 @@ def test_street_around_a_deep_island_does_not_turn_its_strip(osm, run):
     assert length_m == pytest.approx(34, abs=1)
 
 
+def test_each_of_two_rows_ends_with_its_half_of_the_area(osm, run):
+    """Wie am schrägen Ende der Parkinsel Gatower Straße in Berlin (Way 35269674)."""
+    south = osm.way((0, -7), (50, -7), (100, -7), width="4", parking__left="separate")
+    osm.way((100, 7), (50, 7), (0, 7), width="4", parking__left="separate")
+    slanted = (10, -5), (60, -5), (64, 5), (10, 5)
+    osm.polygon(*slanted, orientation="perpendicular", location="median")
+    rows = run()("select way_id, length_m from api.segment order by length_m")
+    assert [length for _, length in rows] == [near(51), near(53)]
+    assert rows[0][0] == south
+
+
 BEND = [(0, 0), (84, 0), (100, 5), (200, 5)]
 HEIGHTS = """
     select length_m, capacity, st_npoints(s.geom),

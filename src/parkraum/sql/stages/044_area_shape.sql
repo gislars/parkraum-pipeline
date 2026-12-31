@@ -232,6 +232,39 @@ deep as (
     group by n.strip_id, n.kind, n.from_m, n.to_m
 ),
 
+-- Bei zwei Reihen reicht jede nur so weit wie ihre Hälfte der Fläche, gemessen in deren Mitte.
+-- Zählt beim Schrägparken nur die Kante an der Straße, stimmen die Enden schon (ADR 0035).
+own_half as (
+    select
+        f.strip_id,
+        st_length(s.geom) as strip_m,
+        st_xmin(middle.geom) as from_m,
+        st_xmax(middle.geom) as to_m
+    from area_flat as f
+    inner join strip as s on f.strip_id = s.id
+    cross join
+        lateral (
+            select
+                case
+                    when abs(f.low_m) <= abs(f.high_m) then f.low_m + (f.high_m - f.low_m) / 4
+                    else f.high_m - (f.high_m - f.low_m) / 4
+                end as y
+        ) as own
+    cross join
+        lateral st_intersection(
+            f.geom, st_makeline(st_makepoint(f.from_m, own.y), st_makepoint(f.to_m, own.y))
+        ) as middle (geom)
+    where
+        exists (
+            select 1 from strip as o
+            where o.area_key = s.area_key and o.row_no != s.row_no
+        )
+        and not exists (
+            select 1 from area_edge as e
+            where e.area_key = s.area_key and e.row_no = s.row_no
+        )
+),
+
 gap as (
     select
         d.strip_id,
@@ -253,6 +286,17 @@ gap as (
             values (d.from_m, lower(d.places)::float), (upper(d.places)::float, d.to_m)
         ) as side (from_m, to_m)
     where d.kind = 'pointed_end'
+    union all
+    select
+        o.strip_id,
+        'pointed_end',
+        side.from_m,
+        side.to_m
+    from own_half as o
+    cross join
+        lateral (
+            values (0, o.from_m), (o.to_m, o.strip_m)
+        ) as side (from_m, to_m)
 ),
 
 -- Nur was auf dem Streifen liegt, geht von ihm ab.
