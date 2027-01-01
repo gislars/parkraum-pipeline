@@ -831,6 +831,62 @@ def test_street_around_a_deep_island_does_not_turn_its_strip(osm, run):
     assert length_m == pytest.approx(34, abs=1)
 
 
+@pytest.mark.parametrize(
+    ("depth", "tags", "rows"),
+    [
+        (10, {"location": "median", "est_capacity": "19"}, [(2, 10), (14, 9)]),
+        (10, {"location": "median"}, [(2, 9), (14, 9)]),
+        (7, {"location": "median", "est_capacity": "19"}, [(2, 19)]),  # zu flach für zwei Reihen
+    ],
+)
+def test_one_street_around_an_island_has_two_rows(osm, run, depth, tags, rows):
+    """Beide Seiten liegen am selben Bordstein, trotzdem steht an jeder eine Reihe (ADR 0036)."""
+    far = depth + 6.4  # die untere Seite liegt näher an der Insel
+    osm.way((0, 0), (40, 0), (40, far), (0, far), width="4", parking__left="separate")
+    osm.area(2, 3, 31, depth, orientation="diagonal", **tags)
+    query = """
+        select
+            round(st_y(st_centroid(st_transform(s.geom, 25833))) - st_y(o.geom))::integer as y,
+            capacity
+        from api.segment as s
+        cross join (
+            select st_startpoint(st_transform(geom, 25833)) as geom from osm.road
+        ) as o
+        order by y
+    """
+    assert run()(query) == rows
+
+
+AROUND = [(0, 0), (40, 0), (40, 16), (0, 16)]
+
+
+@pytest.mark.parametrize(
+    ("road", "area", "lengths"),
+    [
+        (AROUND, [(2, 3), (23, 3), (33, 13), (12, 13)], [21, 21]),  # schräge Enden
+        ([*AROUND[:3], (22, 16)], [(2, 3), (33, 3), (33, 13), (2, 13)], [31, 11]),  # halb umfahren
+        ([(14, 0), (40, 0), (40, 13), (14, 13)], [(2, 3), (33, 3), (33, 10), (2, 10)], [19]),
+    ],
+)
+def test_second_row_ends_where_the_street_ends(osm, run, road, area, lengths):
+    osm.way(*road, width="4", parking__left="separate")
+    osm.polygon(*area, orientation="diagonal", location="median")
+    rows = run()("select length_m from api.segment order by length_m desc")
+    assert [row[0] for row in rows] == [near(length) for length in lengths]
+
+
+def test_curved_island_keeps_one_row(osm, run):
+    """Eine gebogene Reihe läge gespiegelt falsch herum."""
+
+    def arc(radius, start, end):
+        angles = [radians(start + (end - start) * i / 8) for i in range(9)]
+        return [(radius * cos(a), radius * sin(a) - 60) for a in angles]
+
+    osm.way(*arc(73, 70, 112), *arc(57, 112, 70), width="4", parking__left="separate")
+    osm.polygon(*arc(70, 75, 105), *arc(60, 105, 75), orientation="diagonal", location="median")
+    assert run()("select count(*) from api.segment") == [(1,)]
+
+
 def test_each_of_two_rows_ends_with_its_half_of_the_area(osm, run):
     """Wie am schrägen Ende der Parkinsel Gatower Straße in Berlin (Way 35269674)."""
     south = osm.way((0, -7), (50, -7), (100, -7), width="4", parking__left="separate")
