@@ -45,7 +45,7 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
 - Abweichungen von der alten Pipeline in `docs/migration.md` eintragen.
 - Nur größere Änderungen für Nutzer der Daten oder Befehle in `CHANGELOG.md` unter „Unveröffentlicht“ eintragen,
   kurz und knapp, im selben Commit. Kleines wie geänderte Texte weglassen. Ist ein neuer Import nötig, gehört das
-  immer hinein.
+  immer hinein. Ist keiner nötig oder wird nur neu berechnet, nicht erwähnen.
 - Bezeichner englisch, Kommentare und Dokumentation deutsch.
 - Keine OSM-Daten, Exporte oder Zugangsdaten einchecken.
 
