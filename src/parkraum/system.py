@@ -15,6 +15,7 @@ STATUS = Path("output/server.txt")  # schreibt monitoring/server.sh
 STATUS_MAX_HOURS = 24  # ältere Angaben gelten nicht mehr
 BANS = Path("output/bans.txt")  # schreibt proxy/fail2ban/bans.sh
 BANS_MAX_MINUTES = 5
+DOWNLOADS = Path("output/downloads/exports.json")  # entsteht, wenn alle Regionen geschrieben sind
 OWN_NAME = "monitor"
 SHORT_ID = 12  # unter der gekürzten Nummer kennt das Docker-Netz jeden Container
 
@@ -48,8 +49,9 @@ def containers(sys: Path = SYS) -> dict[str, list[Sample]]:
 
 
 def network(sys: Path = SYS) -> dict[str, list[Sample]]:
-    """Übertragene Daten je Netzwerkkarte, ohne die Netze zwischen den Containern."""
+    """Übertragene Daten und Probleme je Netzwerkkarte, ohne die Netze zwischen den Containern."""
     samples: list[Sample] = []
+    problems: list[Sample] = []
     for device in sorted((sys / "class/net").glob("*")):
         if not (device / "device").exists():
             continue
@@ -57,7 +59,11 @@ def network(sys: Path = SYS) -> dict[str, list[Sample]]:
             for direction in ("rx", "tx"):
                 value = float((device / f"statistics/{direction}_bytes").read_text())
                 samples.append(({"device": device.name, "direction": direction}, value))
-    return {"parkraum_network_bytes_total": samples}
+                for kind in ("errors", "dropped"):
+                    value = float((device / f"statistics/{direction}_{kind}").read_text())
+                    labels = {"device": device.name, "direction": direction, "kind": kind}
+                    problems.append((labels, value))
+    return {"parkraum_network_bytes_total": samples, "parkraum_network_problems_total": problems}
 
 
 def updates(status: Path = STATUS) -> dict[str, list[Sample]]:
@@ -79,6 +85,14 @@ def bans(status: Path = BANS) -> dict[str, list[Sample]]:
         if time.time() - status.stat().st_mtime < BANS_MAX_MINUTES * 60:
             samples = [({"jail": jail}, count) for jail, count in _table(status).items()]
     return {"parkraum_banned_addresses": samples}
+
+
+def downloads(listing: Path = DOWNLOADS) -> dict[str, list[Sample]]:
+    """Wann die Downloads zuletzt geschrieben wurden. Leer, solange es keine gibt."""
+    samples: list[Sample] = []
+    with suppress(OSError):
+        samples = [({}, listing.stat().st_mtime)]
+    return {"parkraum_downloads_timestamp_seconds": samples}
 
 
 @lru_cache(maxsize=1000)

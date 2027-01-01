@@ -79,6 +79,8 @@ def _setup(conn: Connection, *, renew_result: bool) -> bool:
         execute(conn, SQL_DIR / "setup.sql")
         execute(conn, SQL_DIR / "follow.sql")
         execute(conn, SQL_DIR / "history_table.sql")
+        execute(conn, SQL_DIR / "issue_table.sql")
+        execute(conn, SQL_DIR / "extent_table.sql")
         execute(conn, SQL_DIR / "monitor_role.sql")
         for role, variable in LOGINS.items():
             if password := os.environ.get(variable):
@@ -96,6 +98,7 @@ def _setup(conn: Connection, *, renew_result: bool) -> bool:
             )
             execute(conn, SQL_DIR / "core.sql")
             conn.execute("set local lock_timeout to default")
+            execute(conn, SQL_DIR / "monitor_role.sql")  # Rechte am neuen Ergebnis
             enqueue_all(conn)
             return True
     return False

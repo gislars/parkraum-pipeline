@@ -21,6 +21,7 @@ from parkraum.database import (
     connect,
     enqueue_all,
     execute,
+    has_raw_data,
     lock,
     require_raw_data,
     result_outdated,
@@ -37,6 +38,10 @@ NETWORK = "network"
 STAMP = "stamp.sql"
 FOLLOW = "follow.sql"
 MONITOR = "monitor_role.sql"
+ISSUES = ("issue_table.sql", "issue_record.sql")
+# Lage der Knoten im Bestand, ohne Einfluss auf das Ergebnis
+EXTENT = ("extent_table.sql", "extent_record.sql")
+EXTENT_PAUSE = "20 hours"  # Zählen liest alle Knoten, einmal am Tag genügt
 # Verlauf der Erfassung, ohne Einfluss auf das Ergebnis
 HISTORY = ("history.sql", "history_present.sql", "history_table.sql", "history_thin.sql")
 
@@ -126,6 +131,41 @@ def process(  # noqa: PLR0913 - Schalter der Kommandozeile
         _finish_run(conn, result, "\n".join(result.failures.values()) or None)
         execute(conn, SQL_DIR / STAMP)
         return result
+
+
+def record_issues(conn: Connection) -> None:
+    """Hält neue und erledigte Hinweise seit dem letzten Lauf fest (ADR 0041)."""
+    with conn.transaction():
+        # Alle Abfragen sehen denselben Stand, auch wenn nebenher Kacheln fertig werden.
+        conn.execute("set transaction isolation level repeatable read")
+        conn.execute("set local search_path to pg_temp, public")
+        execute(conn, SQL_DIR / "issue_record.sql")
+    conn.execute("discard temp")
+
+
+def record_extent(conn: Connection) -> None:
+    """Zählt einmal am Tag, wie viele Knoten außerhalb der Regionen liegen (ADR 0041)."""
+    setup(conn)
+    if (
+        not has_raw_data(conn)
+        or conn.execute("select 1 from meta.region limit 1").fetchone() is None
+    ):
+        return
+    row = conn.execute(
+        "select md5(concat((select value from osm.osm2pgsql_properties"
+        " where property = 'import_timestamp'),"
+        " (select string_agg(concat(name, extract(epoch from created_at)), ',' order by name)"
+        " from meta.region)))"
+    ).fetchone()
+    assert row is not None  # noqa: S101 - ohne FROM kommt immer eine Zeile
+    recent = conn.execute(
+        "select 1 from meta.raw_extent where basis = %s and measured_at > now() - %s::interval",
+        (row[0], EXTENT_PAUSE),
+    ).fetchone()
+    if recent is None:
+        with conn.transaction():
+            conn.execute("select set_config('parkraum.basis', %s, true)", row)
+            execute(conn, SQL_DIR / "extent_record.sql")
 
 
 def enqueue_changes(conn: Connection, parameters: Parameters) -> None:
@@ -374,7 +414,17 @@ def _fingerprint(parameters: Parameters) -> str:
     digest = hashlib.sha256(json.dumps(rules, sort_keys=True).encode())
     paths = set(SQL_DIR.rglob("*.sql")) - {
         SQL_DIR / name
-        for name in ("core.sql", STATISTICS, STREETS, STAMP, FOLLOW, MONITOR, *HISTORY)
+        for name in (
+            "core.sql",
+            STATISTICS,
+            STREETS,
+            STAMP,
+            FOLLOW,
+            MONITOR,
+            *ISSUES,
+            *EXTENT,
+            *HISTORY,
+        )
     }
     paths -= set((SQL_DIR / NETWORK).glob("*.sql"))
     for path in sorted(paths):

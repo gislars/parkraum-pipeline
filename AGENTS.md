@@ -26,7 +26,9 @@ Gilt für opencode, Claude Code und andere. Menschen lesen [CONTRIBUTING.md](CON
   Ergebnis (ADR 0027). Die Vergangenheit in `meta.history` lässt sich nicht neu berechnen: nie leeren.
 - `src/parkraum/health.py`: Überwachung mit ihren Schwellen, keine fachlichen Zahlen (ADR 0026).
 - `src/parkraum/metrics.py`, `src/parkraum/system.py`, `web/metrics.js` und `monitoring/`: Messwerte, Alarme und
-  Dashboards (ADR 0029).
+  Dashboards (ADR 0029), Nutzung und Bots (ADR 0039). Neue Bots in `limits.conf` auch in `metrics.js` eintragen.
+- `src/parkraum/sql/issue_*.sql`: Verlauf der Hinweise (ADR 0041), ohne Einfluss auf das Ergebnis. `meta.issue_change`
+  lässt sich nicht neu berechnen: nie leeren. Neue Hinweisarten auch in `results.json` benennen.
 
 ## Regeln
 - Fachliche Zahlen nie in SQL, Lua oder Python schreiben, sondern in `parameters.toml`.

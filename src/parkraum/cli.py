@@ -2,10 +2,13 @@
 
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+import psycopg
 import typer
 
 from parkraum import health as monitoring
@@ -55,6 +58,7 @@ def import_command(
     """OSM-Bestand aus einer Datei laden (ersetzt den vorhandenen)."""
     with connect() as conn:
         tools.import_osm(conn, source)
+        _record_extent(conn)
         has_regions = bool(regions.listing(conn))
     typer.echo(
         "Import fertig. Weiter mit: parkraum " + ("process" if has_regions else "region add")
@@ -84,6 +88,7 @@ def update(server: ServerOption = GERMANY) -> None:
     """Neue OSM-Änderungen holen und einspielen, noch ohne Berechnung."""
     with connect() as conn:
         tools.update(conn, server)
+        _record_extent(conn)
     typer.echo("OSM-Bestand ist aktuell. Weiter mit: parkraum process")
 
 
@@ -103,23 +108,31 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     downloads_at = 0.0
     while True:
         started, started_at, error = time.monotonic(), datetime.now(UTC), None
+        steps: dict[str, float] = {}
+        cells = 0
         typer.echo(f"{datetime.now():%Y-%m-%d %H:%M:%S} Aktualisierung")
         try:
             with connect() as conn:
                 try:
-                    tools.update(conn, server)
+                    with _timed(steps, "update"):
+                        tools.update(conn, server)
+                    with _timed(steps, "extent"):
+                        _record_extent(conn)
                 finally:
                     # Neue Regionen auch dann rechnen, wenn der Server nicht erreichbar ist.
-                    for failure in _process(conn, values, jobs).failures.values():
+                    with _timed(steps, "process"):
+                        result = _process(conn, values, jobs)
+                    cells = result.cells
+                    for failure in result.failures.values():
                         typer.echo(f"  Fehler: {failure}", err=True)
                 if downloads_every and started >= downloads_at:
-                    _write_downloads(conn, values, DOWNLOADS, url, jobs)
+                    _write_downloads(conn, values, DOWNLOADS, url, jobs, steps)
                     # Ab Beginn gezählt, sonst fiele bei gleichem Takt jeder zweite Lauf aus.
                     downloads_at = started + downloads_every * 3600
         except ParkraumError as failure:
             error = str(failure)
             typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
-        monitoring.record_round(started_at, error)
+        monitoring.record_round(started_at, error, steps, cells)
         pause = min(interval, RETRY_SECONDS) if error else interval
         time.sleep(max(0, pause - (time.monotonic() - started)))
 
@@ -333,14 +346,41 @@ def region_search(text: Annotated[str, typer.Argument(help="Teil des Namens")]) 
         typer.echo("Nichts gefunden.")
 
 
-def _write_downloads(
-    conn: Connection, parameters: Parameters, target: Path, url: str, jobs: int
+@contextmanager
+def _timed(steps: dict[str, float], step: str) -> Iterator[None]:
+    """Merkt sich die Dauer eines Schritts, auch wenn er scheitert."""
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        steps[step] = time.monotonic() - started
+
+
+def _record_extent(conn: Connection) -> None:
+    try:
+        pipeline.record_extent(conn)
+    except psycopg.Error as error:
+        # Nur ein Messwert: Der Bestand selbst ist aktuell.
+        typer.echo(f"  Lage der OSM-Daten nicht gemessen: {error}", err=True)
+
+
+def _write_downloads(  # noqa: PLR0913, PLR0917 - reicht die Schalter der Kommandozeile durch
+    conn: Connection,
+    parameters: Parameters,
+    target: Path,
+    url: str,
+    jobs: int,
+    steps: dict[str, float] | None = None,
 ) -> None:
-    pipeline.refresh_statistics(conn, parameters)
-    pipeline.refresh_network(conn, parameters)
-    past.record(conn, parameters.history)
-    written = tools.write_downloads(conn, target, url, jobs)
-    written += past.write(conn, target, parameters.history)
+    steps = {} if steps is None else steps
+    with _timed(steps, "statistics"):
+        pipeline.refresh_statistics(conn, parameters)
+    with _timed(steps, "network"):
+        pipeline.refresh_network(conn, parameters)
+    with _timed(steps, "downloads"):
+        past.record(conn, parameters.history)
+        written = tools.write_downloads(conn, target, url, jobs)
+        written += past.write(conn, target, parameters.history)
     typer.echo(f"  {len(written)} Dateien in {target}")
 
 
@@ -371,6 +411,11 @@ def _process(
     result = pipeline.process(
         conn, parameters, jobs=jobs, everything=everything, retry=retry, report=report
     )
+    try:
+        pipeline.record_issues(conn)
+    except psycopg.Error as error:
+        # Das Ergebnis ist veröffentlicht, der nächste Lauf holt den Vergleich nach.
+        typer.echo(f"  Verlauf der Hinweise nicht gespeichert: {error}", err=True)
     if result.run_id is None:
         typer.echo("  Nichts zu tun, alles ist aktuell.")
         return result

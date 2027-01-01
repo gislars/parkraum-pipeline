@@ -84,6 +84,34 @@ for path in "/tiles/core.segment/$tile" /api/collections/meta.region.json /expor
     if curl -fsS -o /dev/null "$web$path" 2> /dev/null; then fail "Offen: $path"; fi
 done
 
+# Nutzung je Seite, Region und Herkunft (ADR 0039). Die Grenzen der Regionen liest der erste Abruf ein.
+visit() { curl -fsS -m 10 -o /dev/null -H 'Sec-Fetch-Mode: navigate' "$@"; }
+visit -e 'https://www.example.org/pfad?wer=ich' "$web/region.html?name=test"
+visit -e "$web/region.html?name=test" "$web/karte.html"
+visit "$web/?gebiet=region/test"
+visit -r 0- "$web/export/test/segment_test.gpkg"
+visit -r 0-9 "$web/export/test/space_test.gpkg"
+visit "$web/region.html?name=erfunden"
+visit -A 'Googlebot/2.1' "$web/regionen.html"
+answer -A 'GPTBot/1.4' "$web/api/" > /dev/null
+counts() { docker compose exec -T web wget -qO- http://127.0.0.1:8081/metrics; }
+counts > /dev/null
+fetch() { curl -fsS -m 10 -o /dev/null -H 'Sec-Fetch-Mode: cors' -H "Sec-Fetch-Site: $1" "$web/tiles/api.segment/$tile"; }
+fetch same-origin
+fetch cross-site
+curl -fsS -o /dev/null -H 'X-Real-IP: 192.0.2.9' "$web/"
+counts > "$WORK/counts"
+for line in 'visits_total{page="Region",region="test"} 1' 'visits_total{page="Karte",region=""} 1' \
+    'visits_total{page="Region",region=""} 1' 'referrals_total{origin="example.org"} 1' \
+    'bot_requests_total{bot="Googlebot",rejected="nein"} 1' 'bot_requests_total{bot="GPTBot",rejected="ja"} 1' \
+    'referrals_total{origin="direkt"} 2' 'map_tiles_total{region="test"} 1' 'active_addresses 1' \
+    'client_requests_total{client="Andere Websites",kind="Kacheln"} 1' \
+    'downloads_total{region="test",file="parking_segments.gpkg",complete="ja"} 1' \
+    'downloads_total{region="test",file="segment.gpkg",complete="ja"} 1'; do
+    grep -qxF "parkraum_$line" "$WORK/counts" || fail "Nicht gezählt: $line"
+done
+if grep -qE 'erfunden|pfad|page="Regionen"|page="Startseite"|space\.gpkg|(files|history)\.json' "$WORK/counts"; then fail "Zu viel gezählt"; fi
+
 # Limits je Besucher und Sperren für Bots (ADR 0030)
 flood=$(curl -sS -Z --parallel-max 50 -H 'X-Real-IP: 192.0.2.1' -D - -o /dev/null "$web/api/?[1-120]" | tr -d '\r')
 grep -q '^HTTP/[0-9.]* 429' <<< "$flood" || fail "Die API hat kein Limit"

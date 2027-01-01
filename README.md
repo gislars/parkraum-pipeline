@@ -130,17 +130,30 @@ lösen keinen aus. Ist die Website öffentlich, gehört eine Prüfung ihrer Adre
 
 ### Diagramme
 
-`make metrics` startet zusätzlich Prometheus und Grafana, `make unmetrics` beendet sie. Das Dashboard auf
-<http://localhost:3000> zeigt den Verlauf von Anfragen, Antwortzeiten, Fehlern, Datenstand, Datenbank und Server. Vorher
-einmal `make serve` ausführen, damit der Webserver mitzählt. Den Port legt `GRAFANA_PORT` in `.env` fest.
+`make metrics` startet zusätzlich Prometheus und Grafana, `make unmetrics` beendet sie. Vorher einmal `make serve`
+ausführen, damit der Webserver mitzählt. Den Port legt `GRAFANA_PORT` in `.env` fest. Auf <http://localhost:3000> gibt es
+fünf Dashboards, oben auf jeder Seite verlinkt:
 
-Das zweite Dashboard „Server“ zeigt Prozessor, Arbeitsspeicher, Festplatte, Netzwerk und den Verbrauch je Container.
-Ausstehende Updates und einen nötigen Neustart zeigt es unter Ubuntu und Debian mit dieser Zeile in `crontab -e`, Pfad
+| Dashboard | Zeigt |
+|---|---|
+| Parkraum | Prüfungen, Datenstand, Anfragen und Antwortzeiten der Website, Dauer der Aktualisierung je Schritt |
+| Ergebnis und Hinweise | Stellplätze je Region und ihre Änderung zum Vortag, offene, neue und erledigte Hinweise |
+| PostgreSQL | Verbindungen, Speicher, Sperren, größte Tabellen, OSM-Daten außerhalb der Regionen und aufwendigste Abfragen |
+| Server | Prozessor, Arbeitsspeicher, Festplatte, Netzwerk und Verbrauch je Container |
+| Nutzung | Aufrufe je Seite und Region, Downloads je Datei, verweisende Websites, Bots und ihre Last |
+
+Neue und erledigte Hinweise zählen ab dem ersten Lauf von `make process` oder `make follow`
+([ADR 0041](docs/adr/0041-dashboards-und-hinweise.md)).
+
+Ausstehende Updates und einen nötigen Neustart zeigt „Server“ unter Ubuntu und Debian mit dieser Zeile in `crontab -e`, Pfad
 angepasst:
 
 ```
 17 * * * * /pfad/zu/parkraum-pipeline/monitoring/server.sh
 ```
+
+Die Nutzung zählt der Webserver ohne Cookies, die Messwerte enthalten keine IP-Adressen. Was trotzdem in die
+Datenschutzerklärung gehört, steht in [SECURITY.md](SECURITY.md) ([ADR 0039](docs/adr/0039-nutzung.md)).
 
 Grafana ist nur auf dem Server selbst erreichbar. Vom eigenen Rechner geht es mit einem SSH-Tunnel, solange dieser
 Befehl läuft:
