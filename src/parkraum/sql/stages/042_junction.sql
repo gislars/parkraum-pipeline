@@ -80,6 +80,34 @@ cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) 
 cross join lateral (values (whole.way_id), (leaving.way_id), (entering.way_id)) as other (way_id)
 where whole.is_carriageway is not true and own.way_id != other.way_id;
 
+-- Sind beide Fahrbahnen ein einziger Way, läuft er wie ein V durch den Knoten. Dann gilt das nur
+-- für die ungeteilte Straße: Der Bordstein des V führt um die Gabelung herum über ihre Fahrbahn.
+insert into carriageway_split (junction_id, way_id, other_id)
+select distinct
+    whole.junction_id,
+    whole.way_id,
+    r.way_id as other_id
+from carriageway_arm as whole
+cross join param as p
+inner join junction as j on whole.junction_id = j.id
+cross join lateral unnest(j.way_ids) as a (way_id)
+inner join road as r
+    on
+        a.way_id = r.way_id
+        and whole.name = r.name
+        and r.oneway in ('yes', '-1')
+        and not r.is_service
+cross join lateral st_dumppoints(r.geom) as v
+where
+    whole.is_carriageway is not true
+    and whole.way_id != r.way_id
+    and v.geom = j.geom
+    and v.path[1] between 2 and st_npoints(r.geom) - 1
+    and cos(whole.inward - st_azimuth(v.geom, st_pointn(r.geom, v.path[1] - 1)))
+    < -p.straight_min_cosine
+    and cos(whole.inward - st_azimuth(v.geom, st_pointn(r.geom, v.path[1] + 1)))
+    < -p.straight_min_cosine;
+
 create index on carriageway_split (junction_id, way_id);
 analyze carriageway_split;
 

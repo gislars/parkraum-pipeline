@@ -21,7 +21,9 @@ anderen Straße enden. Sie sind aus einem anderen Grund geteilt.
 
 Teilt sich eine Straße in zwei Richtungsfahrbahnen, treffen sich auch drei Arme. Diese Äste halten sich nicht
 gegenseitig frei: Sie tragen denselben Namen, sind Einbahnstraßen in Gegenrichtung und führen geradeaus weiter. Quert
-am selben Knoten eine andere Straße, gilt deren Abstand weiter.
+am selben Knoten eine andere Straße, gilt deren Abstand weiter. Manchmal sind beide Fahrbahnen ein einziger Way, der an der
+Teilung wendet, etwa vor einer Kehre. Dann wird nur die ungeteilte Straße nicht freigehalten: Der Bordstein des
+wendenden Ways führt um die Gabelung herum und kreuzt ihre Fahrbahn.
 
 ## Folgen
 Keine Reste in Einmündungen und keine Sonderfälle für geteilte Ways. An T-Kreuzungen bleibt die
