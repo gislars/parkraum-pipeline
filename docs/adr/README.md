@@ -50,4 +50,4 @@ Ein ADR hält fest, was entschieden wurde und warum.
 37. [Straßennetz mit Parkdaten je Region](0037-strassennetz.md)
 38. [Einschnitte und spitze Enden von Parkflächen abziehen](0038-form-der-parkflaechen.md)
 40. [Stellplätze eingezeichneter Parkflächen aus Fläche und Tiefe](0040-stellplaetze-der-parkflaechen.md)
-41. [Straßenabschnitte enden nicht am Straßentyp](0041-strassenabschnitte.md)
+42. [Straßenabschnitte enden nicht am Straßentyp](0042-strassenabschnitte.md)

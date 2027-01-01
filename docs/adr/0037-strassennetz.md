@@ -1,6 +1,6 @@
 # 0037: Straßennetz mit Parkdaten je Region
 
-Status: angenommen, Dezember 2026. Wo ein Straßenabschnitt endet, ist ersetzt durch [0041](0041-strassenabschnitte.md).
+Status: angenommen, Dezember 2026. Wo ein Straßenabschnitt endet, ist ersetzt durch [0042](0042-strassenabschnitte.md).
 
 ## Kontext
 Die Pipeline liefert Parkstreifen und Stellplätze, aber keine Antwort auf „Wie viele Stellplätze hat diese Straße

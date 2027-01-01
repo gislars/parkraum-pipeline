@@ -1,4 +1,4 @@
-# 0041: Straßenabschnitte enden nicht am Straßentyp
+# 0042: Straßenabschnitte enden nicht am Straßentyp
 
 Status: angenommen, Dezember 2026. Ersetzt in [ADR 0037](0037-strassennetz.md), wo ein Straßenabschnitt endet.
 
