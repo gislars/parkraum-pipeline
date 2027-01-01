@@ -82,6 +82,7 @@ label_offset_m = 3.6      # Beschriftung in Karten so weit neben dem Parkstreife
 network_context_m = 500   # Straßennetz: so weit um eine Region zählen Straßen mit, damit Kreuzungen an der Grenze vollständig sind
 network_connector_m = 25  # kürzere Stücke zwischen zwei Kreuzungen ohne Stellplätze liegen im Inneren einer Kreuzung
 network_junction_m = 100  # dasselbe, wenn beide Enden schon zur selben Kreuzung gehören
+network_median_m = 60     # dasselbe, wenn das Stück quer zwischen zwei Richtungsfahrbahnen derselben Straße liegt
 network_lane_min_m = 5    # erst ab dieser Länge zählt ein Parkstreifen für die schmalste Stelle der Fahrgasse
 carriageway_gap_m = 40    # so weit liegen zwei Richtungsfahrbahnen derselben Straße höchstens auseinander
 carriageway_beside_share = 0.5 # so viel der kürzeren Fahrbahn muss dabei neben der längeren verlaufen

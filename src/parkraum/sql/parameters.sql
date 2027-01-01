@@ -80,6 +80,7 @@ create table param (
     network_context_m double precision not null,
     network_connector_m double precision not null,
     network_junction_m double precision not null,
+    network_median_m double precision not null,
     network_lane_min_m double precision not null,
     carriageway_gap_m double precision not null,
     carriageway_beside_share double precision not null,

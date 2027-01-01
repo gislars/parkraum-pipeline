@@ -160,7 +160,7 @@ where
     and not s.has_end;
 
 -- Knoten, die nur kurze Stücke trennen, sind zusammen eine Kreuzung.
-create table crossing as
+create view connected_node as
 with recursive arm as (
     select
         from_node as a,
@@ -193,6 +193,12 @@ select
     min(node_id) as junction_id
 from reach
 group by start_id;
+
+create table crossing as
+select
+    node_id,
+    junction_id
+from connected_node;
 create unique index on crossing (node_id);
 create index on crossing (junction_id);
 analyze crossing;
@@ -222,13 +228,3 @@ where
     and r.run_id = o.run_id
     and s.capacity = 0
     and s.length_m < p.network_junction_m;
-
-create table junction as
-select
-    c.junction_id,
-    st_centroid(st_collect(b.geom)) as geom
-from crossing as c
-inner join break_node as b on c.node_id = b.node_id
-group by c.junction_id;
-create unique index on junction (junction_id);
-analyze junction;

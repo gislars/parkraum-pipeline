@@ -91,6 +91,7 @@ GENERAL_KEYS = (
     "network_context_m",
     "network_connector_m",
     "network_junction_m",
+    "network_median_m",
     "network_lane_min_m",
     "carriageway_gap_m",
     "carriageway_beside_share",

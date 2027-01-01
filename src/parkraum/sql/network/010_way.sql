@@ -106,6 +106,7 @@ select
             then 1
         else 0
     end as flow,
+    coalesce(w.tags ->> 'junction' in ('roundabout', 'circular'), false) as is_circular,
     w.nodes,
     st_transform(r.geom, p.srid::integer) as geom
 from wanted as d

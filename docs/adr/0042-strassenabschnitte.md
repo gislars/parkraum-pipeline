@@ -16,6 +16,10 @@ Wendestellen und an Mittelinseln. In Kurven blieben außerdem die beiden Fahrbah
   Regeln für das Parken, ein gemeinsamer Wert je 100 m wäre irreführend.
 - **Keine Kreuzung** ist eine Stelle, an der nur Stücke derselben Straße zusammentreffen und sie auf genau einer anderen
   Seite weitergeht. Kurze Stücke ohne Namen im Inneren, meist Wendespuren, ändern daran nichts.
+- **Ein breiter Mittelstreifen** zählt wie ein schmaler zum Inneren der Kreuzung: Stücke ohne Stellplätze unter
+  `network_median_m`, die quer zwischen zwei Richtungsfahrbahnen derselben Straße liegen, sind keine Abschnitte, auch
+  wenn es eine Querstraße mit eigenem Namen ist. Ausgenommen sind Kreisfahrbahnen, Querstraßen mit selbst zwei
+  Fahrbahnen und Stücke, auf denen eine Straße nur Typ oder Richtung wechselt.
 - **Kreuzung bleibt,** wo ein Arm gleichen Namens abzweigt, etwa eine Stichstraße.
 - **Getrennt bleibt** eine ungeteilte Hauptfahrbahn, die neben Fahrbahnen gleichen Namens liegt. Zusammen zählte die
   Länge der Straße doppelt und der Wert je 100 m wäre zu niedrig.
@@ -34,10 +38,15 @@ Wendestellen und an Mittelinseln. In Kurven blieben außerdem die beiden Fahrbah
 - An Plätzen kann eine Ringhälfte als Gegenfahrbahn gelten, obwohl eine andere Straße hindurchführt. Die Länge
   zählt dann halb und der Wert je 100 m ist zu hoch, die Zahl der Stellplätze stimmt.
 - Kreuzt eine Querstraße nur eine der beiden Fahrbahnen, endet der Abschnitt dort nicht.
-- Zusammengefasste Abschnitte haben eine neue Kennung. Stellplätze und Kanten bleiben gleich.
+- Zusammengefasste Abschnitte haben eine neue Kennung, ebenso manche Abschnitte, die an einer Kreuzung mit breitem
+  Mittelstreifen enden. Stellplätze und Kennungen der Kanten bleiben gleich.
+- Führt ein Abschnitt um einen solchen Mittelstreifen, kann er an derselben Kreuzung beginnen und enden.
 
 ## Verworfen
 - **Mehrere Werte in `highway`:** Filter nach dem Straßentyp liefen dann ins Leere.
 - **Jede Stelle ohne anders benannte Straße zusammenfassen:** Stichstraßen und Schleifen gleichen Namens gingen in der
   Hauptstraße auf.
+- **`network_connector_m` für alle anheben:** Damit verschwänden auch normale kurze Straßen ohne Stellplätze.
+- **Nur halbieren, was neben der Gegenfahrbahn liegt:** Plätze hätten die richtige Länge, dafür zählten Straßen doppelt,
+  deren beide Seiten ein einziger Way abdeckt.
 - **Fahrbahnen an vielen Stellen vergleichen:** findet kaum mehr Paare und verliert richtige an kurzen Blöcken.
