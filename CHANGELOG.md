@@ -6,6 +6,14 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+- **Dashboard „Nutzung“** in Grafana: Aufrufe je Seite und Region, Downloads je Datei, Herkunft sowie Bots und ihre Last,
+  ohne Cookies und ohne IP-Adressen in den Messwerten ([ADR 0039](docs/adr/0039-nutzung.md)).
+- **Dashboards „Ergebnis und Hinweise“ und „PostgreSQL“:** Stellplätze je Region im Vergleich zum Vortag, neue und
+  erledigte Hinweise zu OSM-Daten, Zustand der Datenbank, ihre aufwendigsten Abfragen und OSM-Daten außerhalb der
+  Regionen. Die Datenbank startet dafür beim nächsten `make up` einmal neu
+  ([ADR 0041](docs/adr/0041-dashboards-und-hinweise.md)).
+
 ### Geändert
 - **Stellplätze je Straße:** Ein Abschnitt geht weiter, wo zwischen zwei Kreuzungen nur Straßentyp oder Einbahnrichtung
   wechselt. `highway` nennt dann den längsten Typ, neu ist `is_highway_mixed`. Auch Wendestellen, Mittelinseln und die

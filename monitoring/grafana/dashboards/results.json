@@ -1,0 +1,1221 @@
+{
+ "uid": "results",
+ "title": "Ergebnis und Hinweise",
+ "tags": [
+  "parkraum"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "refresh": "5m",
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "region",
+    "label": "Region der Hinweise",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "query": {
+     "query": "label_values(parkraum_issues, region)",
+     "refId": "A"
+    },
+    "definition": "label_values(parkraum_issues, region)",
+    "refresh": 2,
+    "sort": 1,
+    "includeAll": false,
+    "multi": false,
+    "current": {
+     "selected": true,
+     "text": "Alle",
+     "value": "Alle"
+    }
+   }
+  ]
+ },
+ "editable": false,
+ "links": [
+  {
+   "type": "dashboards",
+   "tags": [
+    "parkraum"
+   ],
+   "title": "Dashboards",
+   "asDropdown": false,
+   "includeVars": false,
+   "keepTime": false
+  }
+ ],
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Ergebnis je Region",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "collapsed": false,
+   "panels": []
+  },
+  {
+   "id": 2,
+   "type": "table",
+   "title": "Stellplätze je Region",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (region) (parkraum_region_capacity{place=\"street\"})",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (region) (parkraum_region_capacity{place=\"street\"}) / sum by (region) (parkraum_region_capacity{place=\"street\"} offset 1d) - 1",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "C",
+     "expr": "sum by (region) (parkraum_region_capacity{place=\"lot\"})",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "D",
+     "expr": "sum by (region) (parkraum_region_coverage_ratio)",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "indexByName": {
+       "region": 0,
+       "Value #A": 1,
+       "Value #B": 2,
+       "Value #C": 3,
+       "Value #D": 4
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "align": "auto",
+      "minWidth": 80
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "region"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Region"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #A"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "An der Straße"
+       },
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #B"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Zum Vortag"
+       },
+       {
+        "id": "unit",
+        "value": "percentunit"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #C"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Auf Parkplätzen"
+       },
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #D"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Erfasst"
+       },
+       {
+        "id": "unit",
+        "value": "percentunit"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "sortBy": [
+     {
+      "displayName": "An der Straße",
+      "desc": true
+     }
+    ]
+   },
+   "description": "Regionen können überlappen, deshalb nicht addieren. Erfasst: Anteil der Straßenseiten mit Angaben zum Parken in OSM."
+  },
+  {
+   "id": 3,
+   "type": "timeseries",
+   "title": "Änderung der Stellplätze zum Vortag",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (region) (parkraum_region_capacity{place=\"street\"}) / sum by (region) (parkraum_region_capacity{place=\"street\"} offset 1d) - 1",
+     "legendFormat": "{{region}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "description": "Nur an der Straße. Ein Sprung deutet auf einen Fehler in OSM oder in unseren Regeln hin, nach einer neuen Version ist er zu erwarten."
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "Stellplätze an der Straße",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_region_capacity{place=\"street\"}",
+     "legendFormat": "{{region}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Erfasste Straßenseiten",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 10,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_region_coverage_ratio",
+     "legendFormat": "{{region}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "max": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "row",
+   "title": "Hinweise für die Datenpflege: $region",
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 24,
+    "h": 1
+   },
+   "collapsed": false,
+   "panels": []
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "Offen",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 19,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(parkraum_issues{region=\"$region\"})",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "description": "Hinweise innerhalb der Regionen. Die Karte zeigt am Rand einige mehr, weil Kacheln über die Grenze reichen."
+  },
+  {
+   "id": 8,
+   "type": "stat",
+   "title": "Neu im Zeitraum",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 19,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "round(sum(increase(parkraum_issue_changes_total{region=\"$region\",change=\"new\",cause=\"osm\"}[$__range])))",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "description": "Durch Änderungen in OSM. Hinweise durch neue Regeln oder Regionen stehen ganz unten."
+  },
+  {
+   "id": 9,
+   "type": "stat",
+   "title": "Erledigt im Zeitraum",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 19,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "round(sum(increase(parkraum_issue_changes_total{region=\"$region\",change=\"closed\",cause=\"osm\"}[$__range])))",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "description": "Der Hinweis besteht nicht mehr, weil sich die Daten in OSM geändert haben. Ob jemand unserem Hinweis gefolgt ist, ist nicht zu erkennen."
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "Neue und erledigte Hinweise je Tag",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "round(sum(increase(parkraum_issue_changes_total{region=\"$region\",change=\"new\",cause=\"osm\"}[1d] offset -1d)))",
+     "legendFormat": "neu"
+    },
+    {
+     "refId": "B",
+     "expr": "-round(sum(increase(parkraum_issue_changes_total{region=\"$region\",change=\"closed\",cause=\"osm\"}[1d] offset -1d)))",
+     "legendFormat": "erledigt"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "custom": {
+      "drawStyle": "bars",
+      "barAlignment": 1,
+      "barWidthFactor": 0.8,
+      "fillOpacity": 80,
+      "lineWidth": 0,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "neu"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "erledigt"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "description": "Erledigte stehen unter der Nulllinie. Nur Änderungen in OSM."
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Offene Hinweise nach Art",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 23,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_issues{region=\"$region\"}",
+     "legendFormat": "{{code}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "area_without_road"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Parkfläche ohne Straße"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "separate_without_area"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Separate Parkfläche fehlt"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "orientation_unusable"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Ausrichtung unklar"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "parking_on_lot"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Vielleicht doppelt erfasst"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "area_duplicated"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Parkfläche doppelt erfasst"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "lane_too_narrow"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Breite passt nicht zum Parken (lane_too_narrow)"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "parking_beyond_width"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Breite passt nicht zum Parken (parking_beyond_width)"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "area_beyond_width"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Parkfläche neben der Fahrbahn"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "capacity_beyond_length"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Anzahl passt nicht zur Länge"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "capacity_differs"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Anzahl weicht von der Berechnung ab"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "area_too_shallow"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Parkfläche sehr schmal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "area_too_deep"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Parkfläche sehr tief fürs Längsparken"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "street_name_mismatch"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Straßenname passt nicht"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "side_and_both"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Widersprüchliche Parktags"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "capacity_unusable"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Kapazität unplausibel"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "stop_without_side"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Haltestelle ohne Straßenseite"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "orientation_assumed"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Ausrichtung fehlt"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "car_sharing_without_space"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Carsharing ohne Stellplatz"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "table",
+   "title": "Hinweise nach Art",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 12
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (code) (parkraum_issues{region=\"$region\"})",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "round(sum by (code) (increase(parkraum_issue_changes_total{region=\"$region\",change=\"new\",cause=\"osm\"}[$__range])))",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "C",
+     "expr": "round(sum by (code) (increase(parkraum_issue_changes_total{region=\"$region\",change=\"closed\",cause=\"osm\"}[$__range])))",
+     "legendFormat": "",
+     "instant": true,
+     "format": "table"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "indexByName": {
+       "code": 0,
+       "Value #A": 1,
+       "Value #B": 2,
+       "Value #C": 3
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "align": "auto",
+      "minWidth": 80
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "code"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Hinweis"
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "area_without_road": {
+            "text": "Parkfläche ohne Straße"
+           },
+           "separate_without_area": {
+            "text": "Separate Parkfläche fehlt"
+           },
+           "orientation_unusable": {
+            "text": "Ausrichtung unklar"
+           },
+           "parking_on_lot": {
+            "text": "Vielleicht doppelt erfasst"
+           },
+           "area_duplicated": {
+            "text": "Parkfläche doppelt erfasst"
+           },
+           "lane_too_narrow": {
+            "text": "Breite passt nicht zum Parken (lane_too_narrow)"
+           },
+           "parking_beyond_width": {
+            "text": "Breite passt nicht zum Parken (parking_beyond_width)"
+           },
+           "area_beyond_width": {
+            "text": "Parkfläche neben der Fahrbahn"
+           },
+           "capacity_beyond_length": {
+            "text": "Anzahl passt nicht zur Länge"
+           },
+           "capacity_differs": {
+            "text": "Anzahl weicht von der Berechnung ab"
+           },
+           "area_too_shallow": {
+            "text": "Parkfläche sehr schmal"
+           },
+           "area_too_deep": {
+            "text": "Parkfläche sehr tief fürs Längsparken"
+           },
+           "street_name_mismatch": {
+            "text": "Straßenname passt nicht"
+           },
+           "side_and_both": {
+            "text": "Widersprüchliche Parktags"
+           },
+           "capacity_unusable": {
+            "text": "Kapazität unplausibel"
+           },
+           "stop_without_side": {
+            "text": "Haltestelle ohne Straßenseite"
+           },
+           "orientation_assumed": {
+            "text": "Ausrichtung fehlt"
+           },
+           "car_sharing_without_space": {
+            "text": "Carsharing ohne Stellplatz"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 330
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #A"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Offen"
+       },
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #B"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Neu"
+       },
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value #C"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Erledigt"
+       },
+       {
+        "id": "unit",
+        "value": "locale"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "sortBy": [
+     {
+      "displayName": "Offen",
+      "desc": true
+     }
+    ]
+   },
+   "description": "Neu und erledigt im gewählten Zeitraum, nur durch Änderungen in OSM"
+  },
+  {
+   "id": 13,
+   "type": "timeseries",
+   "title": "Unterschiede durch neue Regeln oder Regionen",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 32,
+    "w": 12,
+    "h": 12
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "round(sum(increase(parkraum_issue_changes_total{region=\"$region\",change=\"new\",cause=\"rules\"}[1d] offset -1d)))",
+     "legendFormat": "neu"
+    },
+    {
+     "refId": "B",
+     "expr": "-round(sum(increase(parkraum_issue_changes_total{region=\"$region\",change=\"closed\",cause=\"rules\"}[1d] offset -1d)))",
+     "legendFormat": "erledigt"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale",
+     "custom": {
+      "drawStyle": "bars",
+      "barAlignment": 1,
+      "barWidthFactor": 0.8,
+      "fillOpacity": 80,
+      "lineWidth": 0,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "neu"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "erledigt"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "description": "Bei neuer Version, neuer Region und beim ersten Lauf ändern sich Hinweise, ohne dass jemand OSM bearbeitet hat."
+  }
+ ]
+}

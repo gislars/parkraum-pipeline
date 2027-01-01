@@ -12,6 +12,7 @@ from parkraum import health, metrics
 from parkraum.health import Finding, Level, Settings
 
 ROOT = Path(__file__).parents[2]
+DASHBOARDS = ROOT / "monitoring/grafana/dashboards"
 
 
 @pytest.fixture
@@ -86,13 +87,44 @@ def test_dashboard_and_alerts_use_existing_metrics():
         for name in ("src/parkraum/metrics.py", "src/parkraum/health.py", "web/metrics.js")
     )
     used = set()
-    for name in (
-        "grafana/dashboards/parkraum.json",
-        "grafana/dashboards/server.json",
-        "alerts.yml",
-    ):
-        used |= set(
-            re.findall(r"parkraum_\w+", (ROOT / "monitoring" / name).read_text(encoding="utf-8"))
-        )
+    for path in (*DASHBOARDS.glob("*.json"), ROOT / "monitoring/alerts.yml"):
+        used |= set(re.findall(r"parkraum_\w+", path.read_text(encoding="utf-8")))
     assert used
     assert {name for name in used if name not in source} == set()
+
+
+def test_every_issue_has_its_name_from_the_map():
+    """Sonst zeigte das Dashboard für neue Hinweise nur das Kürzel."""
+    script = (ROOT / "web/site/app.mjs").read_text(encoding="utf-8")
+    block = script.split("const ISSUES = {")[1].split("\n}")[0]
+    names = dict(re.findall(r"^  (\w+): \['\w+', '([^']+)'", block, re.MULTILINE))
+    assert len(names) > 10
+    dashboard = json.loads((DASHBOARDS / "results.json").read_text(encoding="utf-8"))
+    for title in ("Offene Hinweise nach Art", "Hinweise nach Art"):
+        panel = next(panel for panel in dashboard["panels"] if panel["title"] == title)
+        shown = _names(panel)
+        # Zwei Arten heißen auf der Karte gleich, dort steht das Kürzel dahinter.
+        assert {
+            code for code, name in names.items() if not shown.get(code, "").startswith(name)
+        } == set()
+
+
+def _names(panel):
+    """Anzeigename je Kürzel, aus Überschreibungen der Kurven oder Zuordnungen der Tabelle."""
+    found = {}
+    for override in panel["fieldConfig"]["overrides"]:
+        for entry in override["properties"]:
+            if entry["id"] == "displayName":
+                found[override["matcher"]["options"]] = entry["value"]
+            if entry["id"] == "mappings":
+                found |= {key: value["text"] for key, value in entry["value"][0]["options"].items()}
+    return found
+
+
+def test_blocked_bots_are_counted_by_name():
+    """Sonst stünde ein gesperrter Bot im Dashboard nur unter „andere“ oder bei den Programmen."""
+    limits = (ROOT / "web/limits.conf").read_text(encoding="utf-8")
+    blocked = "|".join(re.findall(r'"~\*\(([\w|-]+)\)"', limits)).split("|")
+    script = (ROOT / "web/metrics.js").read_text(encoding="utf-8")
+    assert "GPTBot" in blocked
+    assert [name for name in blocked if f"'{name}'" not in script] == []

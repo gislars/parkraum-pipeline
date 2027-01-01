@@ -5,7 +5,8 @@ import re
 import psycopg
 import pytest
 
-from parkraum import cli, health, metrics
+from parkraum import cli, health, metrics, pipeline
+from parkraum.config import load_parameters
 from parkraum.database import connect, setup
 from parkraum.health import Level, Settings
 from tests.integration.conftest import build_street
@@ -28,6 +29,15 @@ def follow(command, monkeypatch):
         return command("follow", "--server", server, *arguments)[1], pauses
 
     return call
+
+
+def fill_metrics(conn):
+    """Was ein kleines Netz nicht hergibt: einen Hinweis, aufgeräumte Tabellen und Kennzahlen."""
+    conn.execute(
+        "insert into meta.issue_change values (now(), 'Alle', 'side_and_both', 'new', 'osm', 1)"
+    )
+    conn.execute("vacuum")
+    pipeline.refresh_statistics(conn, load_parameters())
 
 
 def levels(conn):
@@ -117,12 +127,16 @@ def test_metrics_need_no_import_but_a_database(conn, monkeypatch):
 
 def test_metrics_show_data_and_rounds(one_street, follow, diff_server):
     follow(diff_server.url)
+    fill_metrics(one_street)
     one_street.execute("update meta.cell set error = 'x', queued_at = null")
     text = metrics.collect()
     names = set(re.findall(r"^(parkraum_\w+)\{", text, re.MULTILINE))
     assert names >= {name for name, _, _ in metrics.QUERIES} | {"parkraum_database_up"}
     assert 'parkraum_run_stage_seconds{stage="publish"}' in text
     assert 'parkraum_cells{state="waiting"} 0.0' in text
+    assert 'parkraum_follow_step_seconds{step="update"}' in text
+    assert 'parkraum_follow_step_seconds{step="process"}' in text
+    assert "parkraum_follow_succeeded{} 1.0" in text
     assert 'parkraum_cells{state="failed"} 0.0' not in text
     assert "/tiles/api.segment/15/" in health.targets(Settings())
 
@@ -133,7 +147,10 @@ def test_monitor_reads_with_its_own_role(one_street, tmp_path, command, monkeypa
     osm = OsmFile()
     build_street(osm)
     assert command("import", osm.write(tmp_path / "again.osm"))[0] == 0
-    one_street.execute("insert into meta.follow (started_at) values (now())")
+    one_street.execute(
+        "insert into meta.follow (started_at, steps, cells) values (now(), '{\"a\": 1}', 1)"
+    )
+    fill_metrics(one_street)
     everything = levels(one_street)
 
     monkeypatch.setenv("PGUSER", "parkraum_monitor")

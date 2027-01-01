@@ -49,5 +49,7 @@ Ein ADR hält fest, was entschieden wurde und warum.
 36. [Parkflächen abseits des Bordsteins behalten ihre Länge](0036-laenge-der-parkflaechen.md)
 37. [Straßennetz mit Parkdaten je Region](0037-strassennetz.md)
 38. [Einschnitte und spitze Enden von Parkflächen abziehen](0038-form-der-parkflaechen.md)
+39. [Nutzung der Website zählen, ohne Besucher zu verfolgen](0039-nutzung.md)
 40. [Stellplätze eingezeichneter Parkflächen aus Fläche und Tiefe](0040-stellplaetze-der-parkflaechen.md)
+41. [Dashboards nach Thema und ein Verlauf der Hinweise](0041-dashboards-und-hinweise.md)
 42. [Straßenabschnitte enden nicht am Straßentyp](0042-strassenabschnitte.md)
