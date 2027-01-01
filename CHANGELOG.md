@@ -8,7 +8,9 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ### Geändert
 - **Stellplätze je Straße:** Ein Abschnitt geht weiter, wo zwischen zwei Kreuzungen nur Straßentyp oder Einbahnrichtung
-  wechselt. `highway` nennt dann den längsten Typ, neu ist `is_highway_mixed`. Einige Kennungen ändern sich.
+  wechselt. `highway` nennt dann den längsten Typ, neu ist `is_highway_mixed`. Auch Wendestellen, Mittelinseln und die
+  Teilung in zwei Fahrbahnen trennen nicht mehr. Einige Kennungen ändern sich
+  ([ADR 0041](docs/adr/0041-strassenabschnitte.md)).
 
 ## 0.4.0 – 2027-01-01
 

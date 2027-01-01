@@ -247,7 +247,8 @@ Für Fragen wie „Wie viele Stellplätze hat diese Straße zwischen zwei Kreuzu
 Straßenabschnitt und Straßenseite: auf der Karte als „Stellplätze je Straße“ und in den Downloads als
 `street_network_<Region>.gpkg`. Zwei Richtungsfahrbahnen derselben Straße zählen als ein Abschnitt. Ein Abschnitt endet
 auch, wo der Name wechselt oder eine Fußgängerzone beginnt. Wechselt nur der Straßentyp, etwa zum verkehrsberuhigten
-Bereich, geht er weiter, und das Fenster der Karte zeigt Länge und Stellplätze je Typ.
+Bereich, geht er weiter, und das Fenster der Karte zeigt Länge und Stellplätze je Typ. Ebenso, wo sich die Straße nur in
+zwei Fahrbahnen teilt oder eine Wendestelle hat ([ADR 0041](adr/0041-strassenabschnitte.md)).
 
 - **Nicht enthalten** sind Zufahrten samt ihren Stellplätzen sowie Autobahnen und Schnellstraßen. Wie viele Stellplätze
   fehlen, nennt die `README.txt` der Region.

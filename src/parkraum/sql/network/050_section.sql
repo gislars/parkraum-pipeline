@@ -1,5 +1,5 @@
 -- Straßenabschnitte: Beide Richtungsfahrbahnen einer Straße gehören zusammen, ebenso Stücke,
--- zwischen denen nur Straßentyp oder Fahrtrichtung wechselt.
+-- zwischen denen nur Straßentyp oder Fahrtrichtung wechselt oder keine andere Straße abzweigt.
 create table carriageway as
 select
     edge_id,
@@ -15,45 +15,149 @@ analyze carriageway;
 -- Gleicher Name, Gegenrichtung, die andere liegt links (Rechtsverkehr), und ein ausreichender Teil
 -- der kürzeren verläuft neben der längeren.
 create table carriageway_pair as
-select
-    a.edge_id as a,
-    b.edge_id as b
-from carriageway as a
-cross join param as p
-inner join carriageway as b
-    on
-        a.edge_id != b.edge_id
-        and a.name = b.name
-        and st_dwithin(a.geom, b.geom, p.carriageway_gap_m)
-where
-    -cos(a.azimuth - b.azimuth) > p.straight_min_cosine
-    -- Mitte der kürzeren links der längeren
-    and case
-        when a.length_m >= b.length_m
-            then
-                sin(
-                    st_azimuth(st_startpoint(a.geom), st_lineinterpolatepoint(b.geom, 0.5))
-                    - a.azimuth
-                ) < 0
-        else
-            sin(
-                st_azimuth(st_startpoint(b.geom), st_lineinterpolatepoint(a.geom, 0.5))
-                - b.azimuth
-            ) < 0
-    end
-    and case
-        when a.length_m >= b.length_m
-            then
-                st_length(
-                    st_intersection(
-                        b.geom, st_buffer(a.geom, p.carriageway_gap_m, 'endcap=flat')
-                    )
-                )
-        else
-            st_length(
-                st_intersection(a.geom, st_buffer(b.geom, p.carriageway_gap_m, 'endcap=flat'))
+with beside as (
+    select
+        a.edge_id as longer,
+        b.edge_id as shorter,
+        a.geom,
+        -- Mitte der kürzeren und die Stelle der längeren daneben
+        m.geom as middle,
+        st_linelocatepoint(a.geom, m.geom) as share
+    from carriageway as a
+    cross join param as p
+    inner join carriageway as b
+        on
+            a.name = b.name
+            and (a.length_m, a.edge_id) > (b.length_m, b.edge_id)
+            and st_dwithin(a.geom, b.geom, p.carriageway_gap_m)
+    cross join lateral st_lineinterpolatepoint(b.geom, 0.5) as m (geom)
+    where
+        -cos(a.azimuth - b.azimuth) > p.straight_min_cosine
+        and st_length(
+            st_intersection(b.geom, st_buffer(a.geom, p.carriageway_gap_m, 'endcap=flat'))
+        ) >= p.carriageway_beside_share * b.length_m
+),
+
+pair as (
+    select
+        longer,
+        shorter
+    from beside
+    where
+        -- Die Richtung gilt an dieser Stelle. Vom Anfang zum Ende gemessen läge im Bogen die
+        -- falsche Seite links.
+        sin(
+            st_azimuth(st_lineinterpolatepoint(geom, share), middle)
+            - st_azimuth(
+                st_lineinterpolatepoint(geom, greatest(share - 0.01, 0)),
+                st_lineinterpolatepoint(geom, least(share + 0.01, 1))
             )
-    end >= p.carriageway_beside_share * least(a.length_m, b.length_m);
+        ) < 0
+)
+
+select
+    longer as a,
+    shorter as b
+from pair
+union all
+select
+    shorter as a,
+    longer as b
+from pair;
+create index on carriageway_pair (a, b);
+analyze carriageway_pair;
+
+-- Enden der Abschnittskanten an jeder Kreuzung
+create table junction_arm as
+select
+    c.junction_id,
+    e.edge_id,
+    e.name,
+    e.highway,
+    e.is_oneway,
+    n.is_leaving
+from edge_line as e
+cross join
+    lateral (values (e.from_node, true), (e.to_node, false)) as n (node_id, is_leaving)
+inner join crossing as c on n.node_id = c.node_id
+where not e.is_connector;
+create index on junction_arm (junction_id);
+analyze junction_arm;
+
+-- Hier trifft nur dieselbe Straße zusammen und geht auf genau einer anderen Seite weiter: Sie teilt
+-- sich in zwei Fahrbahnen, hat dort eine Wendestelle oder nur eine kurze Insel. Zweigt ein Arm
+-- gleichen Namens ab, ist es eine Kreuzung.
+create table continued as
+with arm as (
+    select
+        a.*,
+        a.is_oneway and not exists (
+            select 1
+            from junction_arm as o
+            inner join carriageway_pair as p on o.edge_id = p.b
+            where
+                o.junction_id = a.junction_id
+                and p.a = a.edge_id
+                and o.is_leaving != a.is_leaving
+        ) as is_single
+    from junction_arm as a
+),
+
+counted as (
+    select
+        junction_id,
+        min(name) as name,
+        count(*) as arms,
+        count(*) filter (where not is_oneway) as undivided,
+        count(*) filter (where is_oneway and is_leaving) as leaving,
+        count(*) filter (where is_oneway and not is_leaving) as arriving,
+        bool_or(is_single) as has_single
+    from arm
+    group by junction_id
+    having
+        count(name) = count(*)
+        and count(distinct name) = 1
+        and count(distinct edge_id) = count(*)
+        and count(distinct highway = 'pedestrian') = 1
+)
+
+select c.junction_id
+from counted as c
+where
+    (
+        (c.arms = 2 and c.leaving < 2 and c.arriving < 2)
+        or (not c.has_single and c.leaving = c.arriving and c.undivided + c.leaving = 2)
+    )
+    and exists (
+        select 1
+        from crossing as n
+        inner join break_node as b on n.node_id = b.node_id
+        where n.junction_id = c.junction_id and b.kind = 'junction'
+    )
+    -- Stücke im Inneren heißen genauso oder haben keinen Namen, etwa Wendespuren.
+    and not exists (
+        select 1
+        from crossing as n
+        inner join edge_line as e on n.node_id in (e.from_node, e.to_node)
+        where n.junction_id = c.junction_id and e.is_connector and e.name != c.name
+    )
+    -- Liegt die ungeteilte Fahrbahn neben den anderen, zählte die Länge der Straße doppelt.
+    and not exists (
+        select 1
+        from junction_arm as a
+        cross join param as p
+        inner join edge_line as e on a.edge_id = e.edge_id
+        inner join carriageway as w
+            on e.name = w.name and st_dwithin(e.geom, w.geom, p.carriageway_gap_m)
+        where
+            a.junction_id = c.junction_id
+            and not a.is_oneway
+            and st_length(
+                st_intersection(e.geom, st_buffer(w.geom, p.carriageway_gap_m, 'endcap=flat'))
+            ) >= p.carriageway_beside_share * e.length_m
+    );
+create unique index on continued (junction_id);
+analyze continued;
 
 create table section_edge as
 with recursive link as (
@@ -71,6 +175,13 @@ with recursive link as (
         b,
         a
     from joint
+    union
+    select
+        f.edge_id as a,
+        t.edge_id as b
+    from continued as c
+    inner join junction_arm as f on c.junction_id = f.junction_id
+    inner join junction_arm as t on c.junction_id = t.junction_id and f.edge_id != t.edge_id
 ),
 
 reach as (
@@ -167,7 +278,8 @@ with touched as (
         c.junction_id,
         j.geom,
         -- keine Kreuzung, die Straße geht dort weiter
-        bool_and(c.node_id in (select o.node_id from joint as o)) as is_inner
+        bool_and(c.node_id in (select o.node_id from joint as o))
+        or c.junction_id in (select o.junction_id from continued as o) as is_inner
     from section_edge as s
     inner join edge_line as e on s.edge_id = e.edge_id
     inner join crossing as c on c.node_id in (e.from_node, e.to_node)

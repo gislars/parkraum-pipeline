@@ -345,8 +345,9 @@ Parkstreifen, an Kreuzungen geteilt, mit ihrer Lage auf der Netzkante.
 
 ## api.street_section
 Straßen von Kreuzung zu Kreuzung, beide Fahrbahnen und Seiten zusammen. Wechselt der Name oder beginnt eine
-Fußgängerzone, endet der Abschnitt auch ohne Kreuzung. **Nicht zu `api.segment` oder `api.space`
-addieren**, es sind dieselben Plätze.
+Fußgängerzone, endet der Abschnitt auch ohne Kreuzung. Teilt sich die Straße nur in zwei Fahrbahnen, geht er weiter, und
+deren Stück zählt in `length_m` einmal. `is_dual_carriageway` gilt dann nach dem längeren Teil.
+**Nicht zu `api.segment` oder `api.space` addieren**, es sind dieselben Plätze.
 
 | Spalte | Bedeutung |
 |---|---|

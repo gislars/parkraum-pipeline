@@ -12,6 +12,8 @@ const DELAY = 300 // Millisekunden nach der letzten Bewegung, wie beim Zählen i
 const MARGIN = 0.25 // So viel mehr als der Ausschnitt wird geladen, damit kleine Bewegungen nichts anfragen.
 const NEAR_M = 1 // Abstand einer Einfahrt zum Rand ihrer Garage, wie im Fenster der Karte
 
+const BESIDE_M = 40 // So weit liegen zwei Fahrbahnen höchstens auseinander, wie `carriageway_gap_m` in parameters.toml.
+
 const FEW = 5 // Kleinere Parkflächen verschwänden unter ihrer Zahl, die erscheint deshalb erst ab `FEW_FROM`.
 const FEW_FROM = 18
 
@@ -42,10 +44,14 @@ function middleOf(line) {
   return { length, point: [0, 1].map((axis) => line[index][axis] + part * (line[index + 1][axis] - line[index][axis])) }
 }
 
-/** Mitte eines Abschnitts, bei getrennten Fahrbahnen dazwischen */
+/** Mitte eines Abschnitts, zwischen zwei Fahrbahnen, wenn die beiden längsten Linien nebeneinander liegen */
 function centreOf(geometry, isDual) {
-  const longest = linesOf(geometry).map(middleOf).sort((a, b) => b.length - a.length).slice(0, isDual ? 2 : 1)
-  return [0, 1].map((axis) => longest.reduce((sum, { point }) => sum + point[axis], 0) / longest.length)
+  const [{ point }, second] = linesOf(geometry).map(middleOf).sort((a, b) => b.length - a.length)
+  if (!isDual || !second) return point
+  const [x, y] = [0, 1].map((axis) => second.point[axis] - point[axis])
+  // Hintereinander liegende Stücke hätten ihre Mitte in Kurven neben der Straße.
+  if (Math.hypot(x * Math.cos((point[1] * Math.PI) / 180), y) * 111320 > BESIDE_M) return point
+  return [point[0] + x / 2, point[1] + y / 2]
 }
 
 /** Liegt der Punkt in der Fläche oder höchstens `NEAR_M` von ihrem Rand? */

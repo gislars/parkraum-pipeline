@@ -97,8 +97,15 @@ from target_region as t
 cross join (
     select
         e.section_id,
-        bool_or(e.is_dual_carriageway) as is_dual_carriageway,
-        count(*) > count(distinct r.run_id) as is_joined,
+        -- Nach dem größeren Teil: Die Karte zeichnet den ganzen Abschnitt in einer Breite.
+        coalesce(sum(e.length_m) filter (where e.is_dual_carriageway) / 2, 0)
+        > coalesce(sum(e.length_m) filter (where not e.is_dual_carriageway), 0)
+            as is_dual_carriageway,
+        count(*) > count(distinct r.run_id)
+        or bool_or(
+            e.from_junction_id in (select c.junction_id from continued as c)
+            or e.to_junction_id in (select c.junction_id from continued as c)
+        ) as is_joined,
         -- Bei zwei Fahrbahnen zählt die Straße nur einmal.
         sum(e.length_m / case when e.is_dual_carriageway then 2 else 1 end) as length_m,
         st_multi(
