@@ -323,3 +323,10 @@ select
 from target_region as t
 cross join edge_strip as s
 inner join edge_key as k on s.edge_id = k.edge_id;
+
+-- Sonst plant PostgreSQL die Abfragen der Karte ohne Statistik, bis Autovacuum sie nachholt.
+analyze core.street_section;
+analyze core.street_section_side;
+analyze core.network_node;
+analyze core.network_edge;
+analyze core.network_strip;

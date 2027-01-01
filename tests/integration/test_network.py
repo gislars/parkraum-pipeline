@@ -456,6 +456,21 @@ def test_side_of_a_strip_does_not_depend_on_the_direction_of_the_way(conn, run, 
     assert conn.execute("select * from api.segment_side('x')").fetchall() == []
 
 
+def test_published_network_has_planner_statistics(conn, run, osm):
+    """Ohne sie liest das Fenster der Karte ganze Tabellen, bis Autovacuum sie nachholt."""
+    osm.way((0, 0), (100, 0), name="Allee", parking__both="lane")
+    run()
+    pipeline.refresh_network(conn, load_parameters())
+    rows = conn.execute("select distinct tablename from pg_stats where schemaname = 'core'")
+    assert {name for (name,) in rows} >= {
+        "street_section",
+        "street_section_side",
+        "network_edge",
+        "network_node",
+        "network_strip",
+    }
+
+
 def test_window_of_a_section_names_its_osm_objects(conn, run, osm):
     """Auch Ways ohne Parkstreifen, denn der Abschnitt besteht aus allen zusammen."""
     first = osm.way((0, 0), (60, 0), name="Allee", parking__left="lane", parking__right="separate")
