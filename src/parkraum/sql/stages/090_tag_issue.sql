@@ -211,6 +211,48 @@ issue as (
         null
     from shallow_area as s
     inner join parking_area as a on s.area_key = a.area_key
+    cross join param as p
+    where
+        -- Längs ragen Autos über eine flache Bucht hinaus. Zählen dort trotzdem Stellplätze, ändert
+        -- ein genauerer Umriss nichts.
+        not (
+            a.orientation = 'parallel'
+            and exists (
+                select 1 from strip as t
+                inner join segment as g on t.id = g.strip_id
+                where t.area_key = a.area_key and g.capacity > 0
+            )
+        )
+        -- Zeigt ein einzelner Stellplatz mit der langen Seite von der Straße weg, ist er tief genug.
+        -- Gemessen ist dort seine kurze Seite, weil der Streifen der langen folgt.
+        and not exists (
+            select 1
+            from strip as t
+            inner join area_space as e on t.id = e.strip_id
+            -- An einer Ecke zählt die Straße, der die Fläche im Ergebnis zugeordnet ist.
+            left join area_street as named on t.area_key = named.area_key and t.row_no = 1
+            inner join kerb_line as k on coalesce(named.kerb_line_id, t.kerb_line_id) = k.id
+            inner join road as r on k.way_id = r.way_id
+            cross join
+                lateral (
+                    select st_azimuth(st_startpoint(d.geom), st_endpoint(d.geom)) as azimuth
+                    from
+                        st_dumpsegments(
+                            st_exteriorring(st_orientedenvelope(a.geom_local))
+                        ) as d
+                    order by st_length(d.geom) desc, d.path
+                    limit 1
+                ) as long_side
+            where
+                t.area_key = a.area_key
+                and e.is_single
+                and abs(
+                    cos(
+                        long_side.azimuth
+                        - meta.azimuth_beside(r.geom, st_centroid(a.geom_local))
+                    )
+                ) < p.area_turn_min_cosine
+        )
     union all
     select
         a.cell_x,
@@ -599,7 +641,11 @@ issue as (
     cross join param as p
     cross join
         lateral (
-            select bool_or(l.kind = 'surface') as has_capacity
+            select
+                bool_or(l.kind = 'surface') as has_capacity,
+                st_union(
+                    st_buffer(local.geom, p.lot_side_reach_m)
+                ) filter (where l.kind = 'space') as spaces
             from input_recorded_lot as l
             cross join lateral st_transform(l.geom, p.srid) as local (geom)
             where
@@ -611,7 +657,14 @@ issue as (
                     and st_distance(local.geom, k.geom) < st_distance(local.geom, facing.geom)
                 )
         ) as recorded
-    where r.is_output and k.status = 'parking' and recorded.has_capacity is not null
+    where
+        r.is_output
+        and k.status = 'parking'
+        and (
+            recorded.has_capacity
+            or st_length(st_intersection(k.geom, recorded.spaces))
+            >= p.lot_side_share * st_length(k.geom)
+        )
 )
 
 select

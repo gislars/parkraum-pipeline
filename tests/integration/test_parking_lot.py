@@ -175,7 +175,11 @@ def test_parking_beside_an_aisle_of_a_recorded_lot_is_reported(osm, run):
     with_capacity = osm.way((0, 10), (60, 10), **aisle)
     lot(osm, 0, 100, 60, 20)
     with_spaces = osm.way((0, 110), (60, 110), **aisle)
-    lot(osm, 20, 113, 2.5, 5, amenity="parking_space")
+    lot(osm, 10, 113, 40, 5, amenity="parking_space", capacity="16")
+    # Die einzelnen Stellplätze liegen nur an einem kleinen Teil der Seite.
+    lot(osm, 0, 400, 60, 20)
+    osm.way((0, 410), (60, 410), **aisle)
+    lot(osm, 20, 413, 20, 5, amenity="parking_space", capacity="8")
     # Nur geschätzt: Hier sind die Tags am Weg die genauere Angabe.
     lot(osm, 0, 200, 60, 20)
     osm.way((0, 210), (60, 210), **aisle)

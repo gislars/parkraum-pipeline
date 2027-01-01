@@ -84,6 +84,8 @@ GENERAL_KEYS = (
     "lot_medium_m2",
     "lot_mapped_share",
     "lot_overlap_share",
+    "lot_side_reach_m",
+    "lot_side_share",
     "statistics_min_cover",
     "statistics_min_coverage",
     "cutout_width_m",

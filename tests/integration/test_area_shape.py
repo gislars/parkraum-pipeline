@@ -117,7 +117,8 @@ def test_shallow_area_keeps_its_spaces(street, run):
     ("depth", "tags", "expected"),
     [
         (1.0, {}, (0, "1,0 m tief, ein längs geparktes Auto braucht dort 1,8 m")),
-        (1.0, {"capacity": "5"}, (5, "1,0 m tief, ein längs geparktes Auto braucht dort 1,8 m")),
+        # Längs ragen Autos über die Bucht hinaus. Gezählt wird trotzdem, der Hinweis ändert nichts.
+        (1.0, {"capacity": "5"}, (5, None)),
         (2.3, CROSSWISE, (12, "2,3 m tief, ein quer geparktes Auto braucht dort mindestens 3,9 m")),
         (1.6, {}, (5, None)),
         # Motorräder brauchen weniger Platz.
@@ -132,6 +133,34 @@ def test_narrow_area_is_reported(street, run, depth, tags, expected):
     assert query("select sum(capacity) from api.segment") == [(capacity,)]
     issue = ("area_too_shallow", f"quer zur Straße nur {detail}")
     assert query(ISSUES) == ([issue] if detail else [])
+
+
+def test_single_space_across_a_bending_street_is_deep_enough(osm, run):
+    """Way 1392015937 in Berlin: Neben dem Knick folgt der Streifen der langen Seite des Platzes."""
+    bend = (0, 78), (-2, 49), (-3, 0), (-3, -4), (-2, -8.5), (0, -11), (3, -12), (19, -12)
+    tags = {"highway": "service", "parking__left": "separate"}
+    osm.way(*bend, **tags)
+    osm.polygon((0, -1.3), (0, -4), (5.3, -4), (5.3, -1.3), capacity="1", **CROSSWISE)
+    # Neben der geraden Straße liegt die lange Seite am Bordstein, quer passt dort kein Auto hin.
+    osm.way((200, 0), (300, 0), **tags)
+    along = osm.area(250, 3, 5.3, 2.7, capacity="1", **CROSSWISE)
+    query = run()
+    assert query("select count(*) from api.segment where capacity = 1") == [(2,)]
+    issues = "select osm_id from api.tag_issue where code = 'area_too_shallow'"
+    assert query(issues) == [(along,)]
+
+
+def test_single_space_at_a_corner_is_deep_enough(osm, run):
+    """Way 1455161400 in Berlin: Nah liegt die Querstraße, zugeordnet ist der Platz der anderen."""
+    corner = (12.5, 19.9)
+    yard = {"highway": "living_street", "name": "Hof", "parking__right": "separate"}
+    osm.way((-16.8, -60.7), (-1.4, -20.1), (3.4, -7.1), (11.1, 15.8), corner, **yard)
+    osm.way(corner, (39.6, 10.6), (80.9, 0.2), highway="tertiary", name="Ufer", parking__both="no")
+    space = (13.9, 8.9), (18.6, 7.2), (19.5, 9.7), (14.8, 11.4)
+    osm.polygon(*space, **{"street:name": "Hof"}, **CROSSWISE)
+    query = run()
+    assert query("select name, capacity from api.segment") == [("Hof", 1)]
+    assert query(ISSUES) == []
 
 
 def slanted(x, length, depth, angle):

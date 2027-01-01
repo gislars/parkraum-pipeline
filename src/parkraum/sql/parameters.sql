@@ -73,6 +73,8 @@ create table param (
     lot_medium_m2 double precision not null,
     lot_mapped_share double precision not null,
     lot_overlap_share double precision not null,
+    lot_side_reach_m double precision not null,
+    lot_side_share double precision not null,
     statistics_min_cover double precision not null,
     statistics_min_coverage double precision not null,
     cutout_width_m double precision not null,
