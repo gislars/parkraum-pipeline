@@ -334,6 +334,22 @@ def test_capacity_is_compared_with_the_area_itself(osm, run):
     assert query("select code from api.tag_issue where code like 'capacity%'") == []
 
 
+def test_area_is_on_the_carriageway_around_the_line(osm, run):
+    """Diesterwegstraße in Berlin: Der Way liegt mitten auf der Fahrbahn statt in der Fahrgasse."""
+    tags = {
+        "parking__left": "separate",
+        "parking__right": "lane",
+        "parking__right__orientation": "perpendicular",
+    }
+    osm.way((0, 0), (100, 0), width="11", **tags)
+    osm.area(20, 3.8, 30, 1.5, parking="lane")
+    # Hier ist die Breite zu klein, auch von der Mitte aus gemessen.
+    osm.way((0, 200), (100, 200), width="8", **tags)
+    beyond = osm.area(20, 203.8, 30, 1.5, parking="lane")
+    query = "select osm_id from api.tag_issue where code = 'area_beyond_width'"
+    assert run()(query) == [(beyond,)]
+
+
 def test_capacity_beyond_the_side_is_reported(osm, run):
     """Freigehaltene Stellen zählen dabei nicht: Dort sagt die Anzahl nichts über den Tag."""
     lane = {"parking__left": "lane", "parking__left__orientation": "perpendicular"}

@@ -45,6 +45,7 @@ GENERAL_KEYS = (
     "area_assumed_max_m",
     "area_parallel_max_m",
     "area_beyond_share",
+    "area_centred_share",
     "separate_gap_m",
     "separate_min_m",
     "point_reach_m",

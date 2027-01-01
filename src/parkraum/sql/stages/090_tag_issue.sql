@@ -312,7 +312,9 @@ issue as (
     inner join road as r on k.way_id = r.way_id
     cross join
         lateral (
-            select st_union(st_buffer(along.geom, abs(beside.offset_m))) as geom
+            select
+                st_union(st_buffer(along.geom, abs(beside.offset_m))) as geom,
+                st_union(st_buffer(along.geom, along.width_m / 2)) as centred
             from kerb_line as beside
             inner join road as along on beside.way_id = along.way_id
             where
@@ -360,6 +362,10 @@ issue as (
         -- Ragt sie nur teilweise hinaus, ist oft bloß die Linie der Straße ungenau.
         and st_area(st_difference(a.geom_local, carriageway.geom))
         >= p.area_beyond_share * st_area(a.geom_local)
+        -- Die Bordsteine gehen vom Way in der Mitte der Fahrgasse aus. Oft liegt er stattdessen
+        -- mitten auf der Fahrbahn, dann ist die Fläche richtig erfasst.
+        and st_area(st_intersection(a.geom_local, carriageway.centred))
+        < p.area_centred_share * st_area(a.geom_local)
     union all
     select
         a.cell_x,

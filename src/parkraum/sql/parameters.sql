@@ -33,6 +33,7 @@ create table param (
     area_assumed_max_m double precision not null,
     area_parallel_max_m double precision not null,
     area_beyond_share double precision not null,
+    area_centred_share double precision not null,
     separate_gap_m double precision not null,
     separate_min_m double precision not null,
     point_reach_m double precision not null,
