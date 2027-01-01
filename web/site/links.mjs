@@ -12,10 +12,18 @@ export const osmLink = (object, text) => link(text, `${OSM}/${object}`)
 export const titleLink = (objects, text) =>
   objects.length === 1 ? Object.assign(osmLink(objects[0], text), { title: 'In OpenStreetMap ansehen' }) : text
 
+/** Straßenfotos rund um eine Stelle. Ob es dort welche gibt, zeigt erst die Karte des Dienstes. */
+const photos = (lat, lon) =>
+  element('p', { className: 'choices photos' },
+    'Straßenfotos: ',
+    link('Mapillary', `https://www.mapillary.com/app/?lat=${lat}&lng=${lon}&z=18`),
+    ' · ',
+    link('Panoramax', `https://api.panoramax.xyz/#focus=map&map=18/${lat}/${lon}`))
+
 /**
- * Verweise zu OpenStreetMap, zu den Editoren und zu den Daten, dazu die Meldung von JOSM. Bearbeiten ist nur für wenige
- * gedacht und deshalb zugeklappt, außer mit `isTask`. `objects` wie way/123, `place` ist die angeklickte Stelle,
- * `points` sind Stellen, deren Umgebung JOSM laden soll.
+ * Verweise zu OpenStreetMap, zu Straßenfotos, zu den Editoren und zu den Daten, dazu die Meldung von JOSM.
+ * Bearbeiten ist nur für wenige gedacht und deshalb zugeklappt, außer mit `isTask`. `objects` wie way/123, `place` ist
+ * die angeklickte Stelle, `points` sind Stellen, deren Umgebung JOSM laden soll.
  */
 export function links(objects, json, place, { points = [place], isTask = false } = {}) {
   const isSingle = objects.length === 1
@@ -42,6 +50,7 @@ export function links(objects, json, place, { points = [place], isTask = false }
   return [
     // Sonst ist die Überschrift der Verweis. Bei einer Aufgabe nennt sie das Problem, nicht das Objekt.
     ...(isTask && isSingle ? [element('p', { className: 'choices' }, osmLink(objects[0], 'In OpenStreetMap ansehen'))] : []),
+    photos(lat, lon),
     ...(isTask ? more : [element('details', {}, element('summary', { textContent: 'Bearbeiten und Rohdaten' }), ...more)]),
   ]
 }

@@ -64,7 +64,7 @@ export function gpx(features, describe) {
 <gpx version="1.1" creator="Parkraum" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>Hinweise zu OSM-Daten</name>
-    <desc>Hinweise können falsch sein. Nur ändern, was vor Ort oder im Luftbild zu erkennen ist.</desc>
+    <desc>Hinweise können falsch sein. Nur ändern, was vor Ort, im Luftbild oder auf aktuellen Straßenfotos zu erkennen ist.</desc>
     <copyright author="OpenStreetMap-Mitwirkende"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>
   </metadata>
 ${points.join('')}</gpx>

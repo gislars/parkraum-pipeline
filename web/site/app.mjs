@@ -1243,7 +1243,7 @@ function issue({ properties, geometry }) {
       ['Straßenseite', side && `${side === 'left' ? 'links' : 'rechts'} in Zeichenrichtung in OSM`],
     ],
     ...(advice ? [element('p', { textContent: advice })] : []),
-    element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort oder im Luftbild zu erkennen ist.' }),
+    element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort, im Luftbild oder auf aktuellen Straßenfotos zu erkennen ist.' }),
     ...links(
       [object],
       `${items('tag_issue')}?osm_type=${type}&osm_id=${id}`,

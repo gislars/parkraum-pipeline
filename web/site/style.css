@@ -151,7 +151,7 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; }
   .maplibregl-popup-content :is(.choices a, .links button, summary) { display: flex; align-items: center; min-height: 2.75rem; }
   .maplibregl-popup-content :is(.choices, summary) { margin-top: 0; }
   .choices li { padding: 0; }
-  .maplibregl-popup-content :is(details li a, div > a) { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; }
+  .maplibregl-popup-content :is(details li a, div > a, .photos a) { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; }
   /* Größer zu treffen, ohne die Überschrift zu verschieben */
   .maplibregl-popup-content h3 a { display: inline-block; margin: -.7rem 0; padding: .7rem 0; }
   summary::before { content: "▸"; width: 1.2rem; }

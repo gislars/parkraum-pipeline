@@ -322,7 +322,8 @@ gewählte Gebiet, die eigene Fläche oder den Ausschnitt und auf Wunsch nur für
 - **Als GPX laden** liefert je Hinweis einen Wegpunkt mit Befund und Prüffrage, für JOSM und für Karten-Apps unterwegs.
 
 Einen einzelnen Hinweis öffnen die Links an seinem Punkt in iD oder mit Umgebung in JOSM. Hinweise können falsch sein:
-nur ändern, was vor Ort oder im Luftbild zu erkennen ist.
+nur ändern, was vor Ort, im Luftbild oder auf aktuellen Straßenfotos zu erkennen ist. Zu Fotos der Stelle führen die
+Links zu Mapillary und Panoramax, nicht überall gibt es welche.
 
 ## Begriffe
 
