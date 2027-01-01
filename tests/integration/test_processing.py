@@ -258,7 +258,7 @@ def test_issues_lie_where_they_belong(osm, run):
 
 
 def test_implausible_capacity_is_estimated_and_reported(osm, run):
-    """Fünf Ziffern sind ein Tippfehler. Früher scheiterte daran die ganze Kachel."""
+    """Fünf Ziffern sind ein Tippfehler. Die Kachel wird trotzdem berechnet."""
     lane = {"parking__left": "lane", "parking__left__orientation": "parallel"}
     street = osm.way(
         (0, 0), (50, 0), (100, 0), width="10", parking__right="separate",

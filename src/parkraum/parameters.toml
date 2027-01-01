@@ -44,7 +44,7 @@ opposite_min_cosine = 0.7 # dasselbe Maß für den Bordstein, der an einem Mitte
 split_min_cosine = 0.985  # Richtungsfahrbahn läuft hinter der Teilung wieder in Richtung der Straße, 0.985 sind rund 10°
 split_reach_m = 30        # so weit hinter der Teilung zählt das als Knick der OSM-Linie, sonst als eigener Verlauf
 double_row_depth = 1.8    # Mittelstreifen: ab so vielen Parkstreifenbreiten zwei Reihen
-turning_circle_radius_m = 10 # freier Radius am Wendekreis, wie im Prototyp der Parkraumkarte
+turning_circle_radius_m = 10 # in diesem Umkreis um die Mitte eines Wendekreises wird nicht geparkt
 turning_loop_radius_m = 15   # dasselbe an der Wendeschleife
 stop_clearance_m = 15     # Parkverbot vor und hinter einem Haltestellenschild (Zeichen 224)
 stop_reach_m = 20         # so weit liegen Straße, Haltestelle und Bahnsteig höchstens auseinander
@@ -90,7 +90,7 @@ context_m = 120           # so weit beeinflusst ein Objekt andere; größer als 
 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist
 [road_width_m]
-default = 8                # Wohnstraßen und alle übrigen, wie street_parking.py seit Juni 2026
+default = 8                # Wohnstraßen und alle übrigen
 primary = 11              # Hauptstraßen: gemessen an kartierten Bordsteinen in Berlin
 secondary = 11
 tertiary = 11

@@ -78,7 +78,7 @@ def test_area_on_the_carriageway_takes_up_its_width(osm, run, position, left, ri
 
 @pytest.mark.parametrize("is_reversed", [False, True])
 def test_area_spans_several_ways(osm, run, is_reversed):
-    """Früher lagen hier Linien doppelt oder fehlten (#48)."""
+    """Der Streifen läuft als eine Linie über alle Ways, auch wenn einer umgedreht ist (#48)."""
     osm.way((0, 0), (50, 0), **SEPARATE)
     if is_reversed:
         osm.way((60, 0), (50, 0), width="10", parking__right="separate")
@@ -108,7 +108,7 @@ def test_bend_between_ways_is_not_counted_twice(osm, run, side):
 
 
 def test_two_areas_at_one_street_stay_separate(osm, run):
-    """Früher wurde der Streifen dadurch doppelt so lang wie die Straße (Ilsestraße)."""
+    """Jede Fläche bekommt nur ihren eigenen Streifen, nicht die Länge beider."""
     osm.way((0, 0), (100, 0), **SEPARATE)
     osm.area(10, 5, 30, 2)
     osm.area(60, 5, 30, 2)

@@ -407,8 +407,8 @@ cross join
 where own_road.name is distinct from a.street_name or a.street_name is null;
 
 -- Schräge Stellplätze ragen hinter das Ende der Kante an der Straße hinaus. Hat die Fläche vier Ecken
--- und ist gegenüber etwa gleich lang, zählt deshalb nur diese Kante, sonst wie bisher die ganze
--- Ausdehnung (ADR 0035).
+-- und ist gegenüber etwa gleich lang, zählt deshalb nur diese Kante, sonst die ganze Ausdehnung
+-- (ADR 0035).
 create table area_edge as
 with ring_part as (
     select
