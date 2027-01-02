@@ -13,7 +13,8 @@ Für eingezeichnete Flächen ohne erfasste Anzahl:
 
 1. **Tiefe** ist der Durchmesser des größten Kreises, der in die Fläche passt. **Länge** = Fläche ÷ Tiefe.
 2. **Einzelplatz:** Quer- und Schrägflächen unter 3,8 m Tiefe und 6,5 m Länge haben einen Platz.
-3. **Aufstellung** immer wie in `orientation`, ohne Angabe längs. Falsche Tags werden nicht ausgeglichen.
+3. **Aufstellung** immer wie in `orientation`. Falsche Tags werden nicht ausgeglichen. Fehlt die Angabe, gilt
+   [0043](0043-fehlende-ausrichtung.md).
 4. **Platz je Auto** entlang der Straße: längs 5,6 m, quer 2,45 m, schräg 2,45 m ÷ sin(Winkel). Behindertenparkplätze, die
    nicht längs liegen: 3,6 m.
 5. **Unterbrechungen:** Teilen Bäume, Zufahrten oder Einschnitte die Fläche, zählen nur die freien Stücke, zusammen
@@ -53,8 +54,8 @@ nur einem erfassten Platz.
 Zu tief für die Ausrichtung ist eine längs erfasste Fläche ohne Anzahl ab 4 m (`area_too_deep`). Von den 49 solchen
 Flächen in Berlin ab 3,5 m Tiefe und 6,5 m Länge (ohne Mittelstreifen, nach dem Luftbild 2026) liegen 16 unter 4 m: Auf
 10 wird längs geparkt, auf 2 quer, 4 sind nicht erkennbar. Von den 32 darüber, die nicht nur für bestimmte Fahrzeuge
-gelten, wird auf 25 quer geparkt, auf 5 längs, 2 sind nicht erkennbar. Fehlt `orientation`, nennt der Hinweis die Tiefe
-schon ab 3,5 m.
+gelten, wird auf 25 quer geparkt, auf 5 längs, 2 sind nicht erkennbar. Ab welcher Länge das gilt, steht in
+[0043](0043-fehlende-ausrichtung.md).
 
 ## Folgen
 - In Berlin sind es auf 28.670 Flächen ohne erfasste Anzahl rund 1,9 % mehr Stellplätze: 4.673 Flächen bekommen mehr,

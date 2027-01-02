@@ -98,12 +98,12 @@ const ISSUES = {
   capacity_beyond_length: ['contradictory', 'Anzahl passt nicht zur Länge', 'So viele Autos passen hier nicht hin. Stimmt die Anzahl? Oder wird anders geparkt als eingetragen, etwa quer statt längs?'],
   capacity_differs: ['contradictory', 'Anzahl weicht von der Berechnung ab', 'So eng oder so weit wird kaum geparkt. Gezählt wird die eingetragene Anzahl. Stimmt sie noch? Oder passen Umriss oder Ausrichtung der Fläche nicht?'],
   area_too_shallow: ['contradictory', 'Parkfläche sehr schmal', 'So wie die Fläche eingezeichnet ist, passt kaum ein Auto hinein. Reicht sie in Wirklichkeit weiter? Oder wird anders geparkt als eingetragen, etwa längs statt quer?'],
-  area_too_deep: ['contradictory', 'Parkfläche sehr tief fürs Längsparken', 'So tiefe Flächen sind meist zum Quer- oder Schrägparken da, dann passen hier mehr Autos hin als berechnet. Wird quer oder schräg geparkt? Oder reicht die Fläche in Wirklichkeit nicht so weit?'],
+  area_too_deep: ['contradictory', 'Parkfläche sehr tief fürs Längsparken', 'So tiefe Flächen sind meist zum Quer- oder Schrägparken da, dann passen hier mehr Autos hin als berechnet. Wird quer oder schräg geparkt? Oder stimmt längs, und die Fläche ist zu breit eingezeichnet?'],
   street_name_mismatch: ['contradictory', 'Straßenname passt nicht', 'Name und Lage der Parkfläche widersprechen sich. Ist der Name verwechselt, veraltet oder anders geschrieben als an der Straße? Oder stimmt der Name an der Straße nicht, etwa auf einer Brücke? Oder gehört die Fläche wirklich zur genannten Straße?'],
   side_and_both: ['contradictory', 'Widersprüchliche Parktags', 'Für diese Straßenseite gelten zwei verschiedene Angaben. Gerechnet wird mit der für die einzelne Seite.'],
   capacity_unusable: ['incomplete', 'Kapazität unplausibel', 'Die eingetragene Anzahl ist nicht verwendbar, die Plätze sind geschätzt. Wie viele sind es?'],
   stop_without_side: ['incomplete', 'Haltestelle ohne Straßenseite', 'Ohne Bahnsteig direkt daneben ist nicht erkennbar, auf welcher Seite die Haltestelle liegt. Dort bleibt deshalb nichts frei. Liegen Haltestelle und Bahnsteig an der richtigen Stelle? Oder fehlt hier ein Bahnsteig?'],
-  orientation_assumed: ['incomplete', 'Ausrichtung fehlt', 'Ohne Angabe wird mit Längsparken gerechnet. Wird hier längs, schräg oder quer geparkt?'],
+  orientation_assumed: ['incomplete', 'Ausrichtung fehlt', 'Gerechnet wird mit einer Annahme, sie kann falsch sein. Bitte nicht übernehmen, sondern nachsehen: Wird hier längs, schräg oder quer geparkt?'],
   car_sharing_without_space: ['incomplete', 'Carsharing ohne Stellplatz', 'In der Nähe der Station ist kein Carsharing-Platz erfasst. Gibt es hier einen?'],
 }
 const LEGENDS = { cutout: REASONS, tag_issue: CATEGORIES }

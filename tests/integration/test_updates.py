@@ -87,6 +87,20 @@ def test_carport_counts_again_once_the_area_below_is_private(conn, run, osm, dif
     assert query(lots) == [("carport", 4)]
 
 
+def test_area_without_orientation_follows_a_changed_street(conn, run, osm, diff_server):
+    street = osm.way((0, 0), (100, 0), width="10", parking__left="separate")
+    osm.area(20, 5, 20, 5, orientation=None)
+    query = run()
+    orientation = "select distinct orientation from api.segment"
+    assert query(orientation) == [("perpendicular",)]
+    before = osm.objects()
+    osm.tag(street, parking__left="street_side", parking__left__orientation="diagonal")
+    diff_server.publish(osm, before)
+    tools.update(conn, diff_server.url)
+    process(conn, load_parameters())
+    assert query(orientation) == [("diagonal",)]
+
+
 def test_only_changed_cells_are_calculated(conn, run, osm, command, diff_server):
     streets = [osm.way((x, 0), (x + 100, 0), parking__both="lane") for x in range(0, 9000, 1500)]
     query = run()

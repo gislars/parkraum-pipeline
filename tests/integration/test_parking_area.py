@@ -644,7 +644,7 @@ def test_only_counted_areas_are_reported(osm, run):
             {"orientation": None},
             (
                 "orientation_assumed",
-                "orientation fehlt, parallel angenommen. Die Fläche ist aber 3,8 m tief, "
+                "orientation fehlt, gerechnet wird mit perpendicular. Die Fläche ist 3,8 m tief, "
                 "das spricht für quer oder schräg",
             ),
         ),
@@ -661,6 +661,76 @@ def test_deep_area_is_probably_not_parallel(osm, run, depth, tags, expected):
     issues = "select code, detail from api.tag_issue where code in "
     issues += "('area_too_deep', 'orientation_assumed')"
     assert run()(issues) == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize(
+    ("length", "depth", "tags", "is_reported"),
+    [
+        (5.2, 4.3, {}, True),  # quer passen zwei Autos hin
+        (4.6, 4.3, {}, False),  # auch quer nur eines
+        (5.2, 4.3, {"disabled": "designated", "access": "no"}, False),  # breitere Plätze
+    ],
+)
+def test_short_deep_area_is_reported(  # noqa: PLR0913, PLR0917 - Fixtures
+    osm, run, length, depth, tags, is_reported
+):
+    """Auch eine kurze Fläche ist falsch erfasst, wenn dort zwei Autos quer stehen können."""
+    osm.way((0, 0), (100, 0), **SEPARATE)
+    osm.area(20, 5, length, depth, **tags)
+    query = run()
+    assert query("select count(*) from api.tag_issue where code = 'area_too_deep'") == [
+        (int(is_reported),)
+    ]
+    # Ein falsches Tag wird nur gemeldet, nicht ausgeglichen.
+    assert query("select orientation, sum(capacity) from api.segment group by 1") == [
+        ("parallel", 1)
+    ]
+
+
+DIAGONAL = {"parking__left": "street_side", "parking__left__orientation": "diagonal"}
+PARALLEL = {"parking__left": "street_side", "parking__left__orientation": "parallel"}
+ON_LANE = {"parking__left": "lane", "parking__left__orientation": "parallel"}
+
+
+@pytest.mark.parametrize(
+    ("depth", "street", "tags", "expected", "hint"),
+    [
+        (5, {"parking__left": "separate"}, {}, ("perpendicular", 8), "das spricht für quer"),
+        (2, {"parking__left": "separate"}, {}, ("parallel", 4), "parallel angenommen"),
+        (5, DIAGONAL, {}, ("diagonal", 6), "Am Way ist links diagonal eingetragen"),
+        (5, PARALLEL, {}, ("parallel", 4), "das ist viel fürs Längsparken. Am Way ist links"),
+        # Auf der Fahrbahn stehen sie längs, in der Bucht daneben nicht.
+        (5, ON_LANE, {}, ("perpendicular", 8), "das spricht für quer"),
+        # Fehlt die Angabe auch am Way, ist sein parallel selbst nur angenommen.
+        (5, {"parking__left": "street_side"}, {}, ("perpendicular", 8), "das spricht für quer"),
+        # Unbrauchbar am Way: Der Hinweis darf nicht behaupten, dort stünde quer.
+        (
+            5,
+            {**PARALLEL, "parking__left__orientation": "no"},
+            {},
+            ("perpendicular", 8),
+            "m tief, das spricht für quer oder schräg",
+        ),
+        # Flach genug fürs Längsparken: Die Angabe am Way passt nicht zur Fläche.
+        (2, DIAGONAL, {}, ("parallel", 4), "parallel angenommen"),
+        (5, {"parking__left": "separate"}, {"location": "median"}, ("parallel", 4), "parallel an"),
+        # Die Angabe an der Fläche hat Vorrang.
+        (5, DIAGONAL, {"orientation": "perpendicular"}, ("perpendicular", 8), None),
+    ],
+)
+def test_missing_orientation_follows_depth_and_street(  # noqa: PLR0913, PLR0917 - Fixtures
+    osm, run, depth, street, tags, expected, hint
+):
+    """Fehlt orientation, zählt ab 3,5 m Tiefe die Angabe am Way, sonst Querparken (ADR 0043)."""
+    osm.way((0, 0), (100, 0), width="10", **street)
+    area = osm.area(20, 5, 20, depth, **{"orientation": None, **tags})
+    query = run()
+    found = f"select orientation, sum(capacity) from api.segment where area_id = {area} group by 1"
+    assert query(found) == [expected]
+    hints = f"select detail from api.tag_issue where osm_type = 'W' and osm_id = {area}"
+    details = [detail for (detail,) in query(hints)]
+    assert len(details) == (hint is not None)
+    assert all(hint in detail for detail in details)
 
 
 def test_area_inside_another_is_reported(osm, run):

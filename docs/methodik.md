@@ -176,6 +176,9 @@ Besonderheiten:
   (quer) oder 2,45 m ÷ sin(Winkel) (schräg), gerundet. Der Winkel folgt den Enden der Fläche. Mindestens ein Stellplatz
   bleibt, außer die Fläche ist weniger als 1,4 m tief ([Beispiele mit Bildern](parkflaechen.md),
   [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)).
+- **Fehlt die Ausrichtung einer Parkfläche,** zählt sie längs, wenn sie weniger als 3,5 m tief ist. Sonst gilt die Angabe
+  an der Straße, ohne sie Querparken. Ausnahmen nennt [ADR 0043](adr/0043-fehlende-ausrichtung.md). Eine eingetragene
+  Ausrichtung gilt immer, auch wenn sie nicht zur Tiefe passt. Beides steht in den Hinweisen zu OSM-Daten.
 - **Weicht die eingetragene Anzahl** einer Parkfläche von der berechneten ab, gilt trotzdem die eingetragene. In den
   Hinweisen zu OSM-Daten steht das nur, wenn so eng oder so weit niemand parkt.
 - **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,33 m breit.

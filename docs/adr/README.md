@@ -53,3 +53,4 @@ Ein ADR hält fest, was entschieden wurde und warum.
 40. [Stellplätze eingezeichneter Parkflächen aus Fläche und Tiefe](0040-stellplaetze-der-parkflaechen.md)
 41. [Dashboards nach Thema und ein Verlauf der Hinweise](0041-dashboards-und-hinweise.md)
 42. [Straßenabschnitte enden nicht am Straßentyp](0042-strassenabschnitte.md)
+43. [Fehlende Ausrichtung von Parkflächen aus Way und Tiefe](0043-fehlende-ausrichtung.md)

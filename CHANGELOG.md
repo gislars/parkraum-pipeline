@@ -20,6 +20,9 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   Teilung in zwei Fahrbahnen trennen nicht mehr. Kurze Stücke ohne Stellplätze quer über den Mittelstreifen zählen zur
   Kreuzung. Einige Kennungen ändern sich
   ([ADR 0042](docs/adr/0042-strassenabschnitte.md)).
+- **Parkflächen ohne `orientation`** zählen ab 3,5 m Tiefe nicht mehr längs, sondern wie am Way eingetragen, sonst quer. Der
+  Hinweis „Parkfläche sehr tief fürs Längsparken“ erscheint auch an kurzen Flächen
+  ([ADR 0043](docs/adr/0043-fehlende-ausrichtung.md)).
 
 ## 0.4.0 – 2027-01-01
 

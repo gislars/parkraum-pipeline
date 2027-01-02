@@ -406,6 +406,75 @@ cross join
     ) as better
 where own_road.name is distinct from a.street_name or a.street_name is null;
 
+-- Fehlt `orientation`, ist eine Fläche nur dann zum Längsparken da, wenn sie dafür flach genug ist.
+-- Sonst gilt die Angabe am Way, ohne sie Querparken (ADR 0043). Mittelstreifen haben oft zwei Reihen,
+-- Lastwagen und Busse sind breiter.
+create table area_assumed as
+-- Nur für diese wenigen Flächen, die Suche nach dem Kreis ist teuer.
+with missing as materialized (
+    select
+        a.area_key,
+        a.position,
+        2 * (st_maximuminscribedcircle(a.geom_local)).radius as depth_m
+    from parking_area as a
+    where
+        not a.is_point
+        and a.location is distinct from 'median'
+        and not 'vehicle_restriction' = any(a.restrictions || a.restrictions_temporary)
+        and exists (
+            select 1 from osm.tag_issue as i
+            where
+                i.osm_type = a.osm_type
+                and i.osm_id = a.osm_id
+                and i.code = 'orientation_assumed'
+        )
+)
+
+select
+    m.area_key,
+    m.depth_m,
+    coalesce(tagged.orientation, 'perpendicular') as orientation,
+    -- Seite des Ways, von der die Angabe stammt
+    tagged.side
+from missing as m
+cross join param as p
+inner join area_anchor as n on m.area_key = n.area_key and n.row_no = 1
+left join area_street as named on m.area_key = named.area_key
+left join
+    lateral (
+        select
+            k.orientation,
+            k.side
+        from kerb_line as k
+        where
+            k.id = coalesce(named.kerb_line_id, n.kerb_line_id)
+            and k.status = 'parking'
+            -- Gegen Längsparken spricht die Tiefe. Steht es am Way, kann es eine andere Reihe meinen,
+            -- etwa die auf der Fahrbahn neben einer Parkbucht. Auch darf es dort nicht selbst nur
+            -- angenommen sein: Mit eigener Anzahl am Way ist das nicht zu erkennen.
+            and (
+                k.orientation in ('diagonal', 'perpendicular')
+                or k.orientation = 'parallel'
+                and k.position = m.position
+                and k.capacity_tagged is null
+                and not exists (
+                    select 1 from osm.tag_issue as i
+                    where
+                        i.osm_type = 'W'
+                        and i.osm_id = k.way_id
+                        and i.side = k.side
+                        and i.code = 'orientation_assumed'
+                )
+            )
+    ) as tagged on true
+-- Tiefere Flächen haben mehrere Reihen, dafür gilt weiter der Streifen.
+where m.depth_m >= p.area_assumed_max_m and m.depth_m < p.area_max_depth_m;
+
+update parking_area as a
+set orientation = s.orientation
+from area_assumed as s
+where a.area_key = s.area_key;
+
 -- Schräge Stellplätze ragen hinter das Ende der Kante an der Straße hinaus. Hat die Fläche vier Ecken
 -- und ist gegenüber etwa gleich lang, zählt deshalb nur diese Kante, sonst die ganze Ausdehnung
 -- (ADR 0035).
