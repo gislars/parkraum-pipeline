@@ -6,6 +6,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 
 ## Unveröffentlicht
 
+## 0.5.0 – 2027-01-02
+
 ### Hinzugefügt
 - **Dashboard „Nutzung“** in Grafana: Aufrufe je Seite und Region, Downloads je Datei, Herkunft sowie Bots und ihre Last,
   ohne Cookies und ohne IP-Adressen in den Messwerten ([ADR 0039](docs/adr/0039-nutzung.md)).
