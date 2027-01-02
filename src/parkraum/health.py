@@ -24,6 +24,7 @@ from parkraum import metrics
 from parkraum.database import Connection, connect
 from parkraum.errors import ParkraumError
 
+FOLLOW_HOURS = 24  # Takt von `parkraum follow`
 GRACE_HOURS = 6  # Spielraum über den Takt hinaus, bis eine Verspätung als Problem gilt
 MAX_DATA_HOURS = 72  # Geofabrik liefert täglich, üblich sind ein bis zwei Tage (ADR 0024)
 DISK_HINT_PERCENT = 85
@@ -63,7 +64,6 @@ class Finding:
 class Settings:
     """Was geprüft wird und wohin die Meldung geht."""
 
-    follow_hours: float = 24
     downloads_hours: float = 24  # 0 = nie
     downloads: Path = Path("output/downloads")
     web_url: str = "http://localhost:8080"
@@ -79,7 +79,6 @@ class Settings:
         if ping_url and not ping_url.startswith(("https://", "http://")):
             raise ParkraumError("HEALTHCHECK_URL muss mit https:// oder http:// beginnen.")
         return cls(
-            follow_hours=_number("FOLLOW_INTERVAL", cls.follow_hours * 3600) / 3600,
             downloads_hours=_number("DOWNLOADS_EVERY", cls.downloads_hours),
             web_url=os.environ.get("WEB_URL") or cls.web_url,
             tiles_url=os.environ.get("TILES_URL") or cls.tiles_url,
@@ -110,7 +109,7 @@ def check(settings: Settings) -> list[Finding]:
     try:
         with connect() as conn:
             conn.execute(f"set statement_timeout = '{TIMEOUT_SECONDS}s'")
-            findings = check_database(conn, settings)
+            findings = check_database(conn)
             tile = _any_tile(conn)
     except (ParkraumError, psycopg.Error):
         findings = [Finding("Datenbank", Level.PROBLEM, "antwortet nicht")]
@@ -123,11 +122,11 @@ def check(settings: Settings) -> list[Finding]:
     ]
 
 
-def check_database(conn: Connection, settings: Settings) -> list[Finding]:
+def check_database(conn: Connection) -> list[Finding]:
     """Datenstand, Durchgänge und Warteschlange."""
     if not (_exists(conn, "meta.follow") and _exists(conn, "osm.osm2pgsql_properties")):
         return [Finding("Datenbank", Level.PROBLEM, "Noch kein Import")]
-    limit = settings.follow_hours + GRACE_HOURS
+    limit = FOLLOW_HOURS + GRACE_HOURS
     data = _hours(
         conn,
         "select max(value)::timestamptz from osm.osm2pgsql_properties"
@@ -160,7 +159,7 @@ def check_downloads(settings: Settings) -> list[Finding]:
     except OSError:
         return [Finding("Downloads", Level.PROBLEM, "exports.json fehlt")]
     hours = (datetime.now(UTC).timestamp() - written) / 3600
-    limit = max(settings.downloads_hours, settings.follow_hours) + GRACE_HOURS
+    limit = max(settings.downloads_hours, FOLLOW_HOURS) + GRACE_HOURS
     return [Finding("Downloads", _late(hours, limit), _age(hours))]
 
 

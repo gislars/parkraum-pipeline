@@ -1,12 +1,17 @@
 """Laufende Aktualisierung: Warteschlange, Diffs und Gleichheit mit dem Vollauf."""
 
 import random
+import time
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import psycopg
 import pytest
 
 from parkraum import cli, tools
 from parkraum.config import load_parameters
+from parkraum.database import connect
+from parkraum.errors import ParkraumError
 from parkraum.pipeline import process
 from tests.integration.town import build_town, contents, edit_town
 
@@ -296,25 +301,169 @@ def test_temporary_failure_stops_the_run_and_cells_keep_waiting(  # noqa: PLR091
         assert versions() != before
 
 
-def test_follow_writes_downloads_in_every_run(one_street, command, monkeypatch, diff_server):
-    """Bei gleichem Takt darf die Dauer des Schreibens keinen Lauf auslassen."""
-    clock, runs, written = [0.0], [], []
+@pytest.fixture
+def nights(one_street, command, monkeypatch, diff_server):
+    """Lässt follow ab dem 1. Januar, 20 Uhr, mit gestellter Uhr laufen.
 
-    def pause(seconds):
-        runs.append(seconds)
-        clock[0] += seconds
-        if len(runs) == 3:
-            raise SystemExit(0)
+    `published` nennt je Datei Erscheinen und Datenstand. Zurück kommen die Abfragen mit Ergebnis
+    und die Zeiten der Downloads.
+    """
 
-    def write(*_):
-        written.append(len(runs))
-        clock[0] += 1800
+    def call(  # noqa: PLR0913 - Ablauf der Nacht
+        published,
+        until,
+        *,
+        minutes=0,
+        broken=(),
+        shift=0,
+        at="00:30,01:00,01:30",
+        start=datetime(2026, 1, 1, 20, tzinfo=UTC),
+        stamp=None,
+        failure=ParkraumError,
+        standstill=timedelta(0),
+        failing_downloads=(),
+    ):
+        clock, stamp = [start], [stamp]
+        asked, written = [], []
 
-    monkeypatch.setattr(cli, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=pause))
-    monkeypatch.setattr(cli, "_write_downloads", write)
-    command("follow", "--server", diff_server.url, "--interval", 3600, "--downloads-every", 1)
-    assert written == [0, 1, 2]
-    assert runs == [1800, 1800, 1800]
+        def update(*_):
+            asked.append(f"{clock[0]:%d. %H:%M}")
+            clock[0] += timedelta(minutes=minutes)
+            if asked[-1] in broken:
+                raise failure("Server antwortet nicht")
+            for appeared, data in published:
+                if appeared <= clock[0]:
+                    stamp[0] = data
+
+        def pause(seconds):
+            clock[0] += timedelta(seconds=seconds) + (timedelta(0) if asked else standstill)
+            if clock[0] >= until:
+                raise SystemExit(0)
+
+        def write(*_):
+            written.append(f"{clock[0]:%d. %H:%M}")
+            if written[-1] in failing_downloads:
+                raise ParkraumError("Platte voll")
+
+        monkeypatch.setattr(cli.schedule, "spread", lambda slot: slot + timedelta(minutes=shift))
+        monkeypatch.setattr(cli, "_now", lambda: clock[0])
+        monkeypatch.setattr(cli, "time", SimpleNamespace(monotonic=time.monotonic, sleep=pause))
+        monkeypatch.setattr(cli.tools, "update", update)
+        monkeypatch.setattr(cli.tools, "data_timestamp", lambda _: stamp[0])
+        monkeypatch.setattr(cli, "_write_downloads", write)
+        command("follow", "--server", diff_server.url, "--at", at, "--downloads-every", 24)
+        return asked, written
+
+    return call
+
+
+def january(day, hour, minute=0):
+    return datetime(2026, 1, day, hour, minute, tzinfo=UTC)
+
+
+def test_follow_asks_again_only_until_the_data_of_the_day_is_there(nights):
+    published = [
+        (january(2, 0, 10), january(1, 21, 21)),  # schon bei der ersten Abfrage da
+        (january(3, 0, 45), january(2, 21, 21)),
+        (january(4, 2), january(3, 21, 21)),  # nach der letzten Abfrage
+        (january(5, 0, 50), january(4, 21, 21)),  # die verspätete vom Vortag zählt nicht als Erfolg
+    ]
+    asked, written = nights(published, january(5, 12))
+    assert asked == [
+        "02. 00:30",
+        *("03. 00:30", "03. 01:00"),
+        *("04. 00:30", "04. 01:00", "04. 01:30"),
+        *("05. 00:30", "05. 01:00"),
+    ]
+    assert written == ["01. 20:00", "02. 00:30", "03. 01:00", "04. 01:30", "05. 01:00"]
+
+
+@pytest.mark.parametrize("failure", [ParkraumError, psycopg.OperationalError])
+def test_follow_asks_again_after_an_error(nights, failure):
+    published = [(january(2, 0, 10), january(1, 21, 21))]
+    asked, written = nights(published, january(2, 12), broken={"02. 00:30"}, failure=failure)
+    assert asked == ["02. 00:30", "02. 01:00"]
+    assert written == ["01. 20:00", "02. 01:00"]
+
+
+def test_downloads_are_written_even_if_the_last_request_fails(nights):
+    published = [(january(1, 23), january(1, 0))]
+    failing = {"02. 00:30", "02. 01:00", "02. 01:30"}
+    asked, written = nights(published, january(2, 12), broken=failing)
+    assert asked == sorted(failing)
+    assert written == ["01. 20:00", "02. 01:30"]
+
+
+def test_own_errors_are_repeated_hourly_without_asking(nights):
+    published = [(january(2, 0, 10), january(1, 21, 21))]
+    failing = {"02. 00:30", "02. 01:30"}
+    asked, written = nights(published, january(2, 12), failing_downloads=failing)
+    assert asked == ["02. 00:30"]
+    assert written == ["01. 20:00", "02. 00:30", "02. 01:30", "02. 02:30"]
+
+
+def test_missed_nights_are_asked_for_once(nights):
+    published = [(january(7, 0, 10), january(6, 21, 21))]
+    asked, written = nights(published, january(7, 12), standstill=timedelta(days=5))
+    assert asked == ["07. 00:30"]
+    assert written == ["01. 20:00", "07. 00:30"]
+
+
+def test_restart_does_not_repeat_a_request(nights):
+    assert nights([], january(2, 0, 50), shift=-5)[0] == ["02. 00:25"]
+    asked, _ = nights([], january(2, 12), shift=-5, start=january(2, 0, 26))
+    assert asked == ["02. 00:55", "02. 01:25"]
+
+
+def test_restart_does_not_ask_again_after_a_success(nights):
+    asked, _ = nights([], january(3, 0, 45), start=january(2, 0, 40), stamp=january(1, 21, 21))
+    assert asked == ["03. 00:30"]
+
+
+def test_failed_start_is_repeated_before_the_night(nights, monkeypatch):
+    calls = []
+
+    def fail_once(*arguments):
+        calls.append(arguments)
+        if len(calls) == 1:
+            raise ParkraumError("Datenbank antwortet nicht")
+        return connect()
+
+    monkeypatch.setattr(cli, "connect", fail_once)
+    asked, written = nights([], january(1, 23))
+    assert (asked, written) == ([], ["01. 21:00"])
+
+
+def test_slow_rounds_still_write_downloads_once_a_day(nights):
+    asked, written = nights([], january(2, 12), minutes=70)
+    assert asked == ["02. 00:30", "02. 01:40"]
+    assert written == ["01. 20:00", "02. 02:50"]
+
+
+@pytest.mark.parametrize(
+    ("shift", "expected"),
+    [(-5, ["02. 00:25", "02. 00:55", "02. 01:25"]), (5, ["02. 00:35", "02. 01:05", "02. 01:35"])],
+)
+def test_shifted_requests_keep_their_order(nights, shift, expected):
+    asked, written = nights([], january(2, 12), shift=shift)
+    assert asked == expected
+    assert written == ["01. 20:00", expected[-1]]
+
+
+def test_follow_recognizes_the_data_of_the_day(conn, run, osm, diff_server):
+    street = osm.way((0, 0), (100, 0), parking__both="lane")
+    run()
+    before = osm.objects()
+    osm.tag(street, parking__both="no")
+    diff_server.publish(osm, before)
+    tools.update(conn, diff_server.url)
+    assert tools.data_timestamp(conn) == january(1, 12, 1)
+
+
+def test_success_shortly_after_midnight_skips_no_night(nights):
+    published = [(january(1, 23), january(1, 22)), (january(2, 23), january(2, 22))]
+    asked, _ = nights(published, january(3, 12), shift=5, at="23:58")
+    assert asked == ["02. 00:03", "03. 00:03"]
 
 
 def test_update_needs_an_import(conn, command):

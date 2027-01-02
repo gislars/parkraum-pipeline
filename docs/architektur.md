@@ -170,7 +170,8 @@ Kachel: Tritt sie auch bei einer einzelnen Kachel auf, bricht der Lauf ab.
 Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
 einen Import während einer Berechnung.
 
-`parkraum follow` hält jeden Durchgang in `meta.follow` fest und versucht es nach einem Fehler nach einer Stunde erneut.
+`parkraum follow` hält jeden Durchgang in `meta.follow` fest. Wann es nach Änderungen fragt, steht in
+`schedule.py` ([ADR 0024](adr/0024-taegliche-aenderungen.md)).
 `parkraum health` prüft den Zustand (`health.py`), `parkraum monitor` tut das dauerhaft und meldet ihn nach außen
 ([ADR 0026](adr/0026-monitoring.md)).
 

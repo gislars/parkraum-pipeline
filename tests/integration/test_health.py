@@ -17,7 +17,7 @@ from tests.integration.osm import OsmFile
 def follow(command, monkeypatch):
     """Führt so viele Durchgänge aus und liefert Ausgabe und Pausen."""
 
-    def call(server, *arguments, rounds=1):
+    def call(server, *arguments, rounds=2):  # der erste beim Start fragt noch nicht nach
         pauses = []
 
         def pause(seconds):
@@ -41,31 +41,24 @@ def fill_metrics(conn):
 
 
 def levels(conn):
-    return {finding.name: finding.level for finding in health.check_database(conn, Settings())}
+    return {finding.name: finding.level for finding in health.check_database(conn)}
 
 
-def test_failed_rounds_are_recorded_and_repeated(one_street, follow, diff_server):
-    broken = f"{diff_server.url}/fehlt"
-    output, pauses = follow(broken, "--interval", "60", rounds=2)
-    assert output.count("nächster Versuch folgt") == 2
-    assert all(0 <= seconds <= 60 for seconds in pauses)
-    _, pauses = follow(broken, rounds=2)  # bei täglichem Takt schon nach einer Stunde
-    assert all(3000 < seconds <= 3600 for seconds in pauses)
-
-    output, pauses = follow(diff_server.url)
+def test_failed_rounds_are_recorded(one_street, follow, diff_server):
+    output, pauses = follow(f"{diff_server.url}/fehlt", rounds=3)
+    assert (output.count("  Fehler: "), len(pauses)) == (2, 3)
+    output, _ = follow(diff_server.url)
     assert "Fehler" not in output
-    assert pauses[0] > 80_000
     rows = one_street.execute(
         "select error is null, finished_at >= started_at from meta.follow order by id"
     ).fetchall()
-    assert rows == [(False, True)] * 4 + [(True, True)]
+    assert rows == [(True, True), (False, True), (False, True), (True, True), (True, True)]
 
 
 def test_follow_survives_a_missing_database(follow, monkeypatch):
     monkeypatch.setenv("PGPORT", "1")
     output, pauses = follow("http://127.0.0.1:1", rounds=2)
-    assert output.count("nächster Versuch folgt") == 2
-    assert len(pauses) == 2
+    assert (output.count("  Fehler: "), len(pauses)) == (2, 2)
 
 
 def test_old_data_and_waiting_cells_are_problems(one_street, follow, diff_server):
@@ -78,6 +71,8 @@ def test_old_data_and_waiting_cells_are_problems(one_street, follow, diff_server
     healthy = levels(one_street)
     assert set(healthy.values()) == {Level.OK}
 
+    # Der nächste Termin, sonst bliebe die Abfrage aus
+    one_street.execute("delete from meta.setting where key = 'follow_slot'")
     follow(f"{diff_server.url}/fehlt")
     assert levels(one_street)["Aktualisierung"] is Level.HINT
 

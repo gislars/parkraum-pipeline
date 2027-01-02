@@ -58,17 +58,15 @@ def watch(monkeypatch, settings, results):
 
 
 def test_settings_come_from_the_environment(monkeypatch):
-    monkeypatch.setenv("FOLLOW_INTERVAL", "3600")
     monkeypatch.setenv("DOWNLOADS_EVERY", "")
     monkeypatch.setenv("HEALTHCHECK_URL", "https://example.org/abc/")
     settings = Settings.from_environment()
-    assert settings.follow_hours == 1
     assert settings.downloads_hours == 24
     assert settings.ping_url == "https://example.org/abc"
 
 
 @pytest.mark.parametrize(
-    ("name", "value"), [("HEALTHCHECK_URL", "file:///etc/passwd"), ("FOLLOW_INTERVAL", "täglich")]
+    ("name", "value"), [("HEALTHCHECK_URL", "file:///etc/passwd"), ("DOWNLOADS_EVERY", "täglich")]
 )
 def test_wrong_settings_are_named(monkeypatch, name, value):
     monkeypatch.setenv(name, value)

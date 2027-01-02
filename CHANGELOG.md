@@ -25,6 +25,9 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
 - **Parkflächen ohne `orientation`** zählen ab 3,5 m Tiefe nicht mehr längs, sondern wie am Way eingetragen, sonst quer. Der
   Hinweis „Parkfläche sehr tief fürs Längsparken“ erscheint auch an kurzen Flächen
   ([ADR 0043](docs/adr/0043-fehlende-ausrichtung.md)).
+- **`make follow`** fragt zu festen Uhrzeiten nach OSM-Änderungen, voreingestellt ab 1:00 Uhr UTC mit höchstens drei
+  Versuchen. In `.env` ersetzt `FOLLOW_AT` das bisherige `FOLLOW_INTERVAL`
+  ([ADR 0024](docs/adr/0024-taegliche-aenderungen.md)).
 
 ## 0.4.0 – 2027-01-01
 
