@@ -24,14 +24,30 @@ select
     c.x as cell_x,
     c.y as cell_y,
     true as is_output,
-    l.kind = 'space' and exists (
-        select 1 from osm.parking_area as a
-        where
-            a.osm_type != 'N' and not a.is_space
-            and st_intersects(a.geom, st_pointonsurface(l.geom))
-    ) as is_in_street_area,
+    case l.kind
+        when 'space'
+            then exists (
+                select 1 from osm.parking_area as a
+                where
+                    a.osm_type != 'N' and not a.is_space
+                    and st_intersects(a.geom, st_pointonsurface(l.geom))
+            )
+        -- Das Dach steht über denselben Stellplätzen. Private Parkflächen zählen selbst nicht.
+        when 'carport'
+            then exists (
+                select 1 from osm.parking_area as a
+                where
+                    a.osm_type != 'N'
+                    and a.access is distinct from 'private' and not a.is_taxi_rank
+                    and st_intersects(a.geom, l.geom)
+                    and st_area(st_intersection(a.geom, l.geom))
+                    >= p.lot_overlap_share * st_area(l.geom)
+            )
+        else false
+    end as is_in_street_area,
     l.geom
 from cell as c
+cross join param as p
 inner join osm.parking_lot as l
     on
         l.geom && st_tileenvelope(15, c.x, c.y)

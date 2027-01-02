@@ -31,12 +31,13 @@ analyze lot_shape;
 create table lot as
 with counted as (
     -- Doppelt Erfasstes zählt nur einmal, einzelne Stellplätze nur außerhalb von Parkplätzen.
+    -- Was auf einer Parkfläche an der Straße liegt, zählt dort.
     select a.*
     from lot_shape as a
     cross join param as p
     where
         a.is_output
-        and not (a.kind = 'space' and a.is_in_street_area)
+        and not a.is_in_street_area
         and not exists (
             select 1 from lot_shape as b
             where

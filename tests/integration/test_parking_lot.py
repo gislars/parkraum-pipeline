@@ -136,6 +136,32 @@ def test_same_lot_mapped_twice_counts_once(osm, run):
     assert run()("select osm_id from api.parking_lot order by osm_id") == [(larger,), (garage,)]
 
 
+@pytest.mark.parametrize(
+    ("depth", "tags", "expected"),
+    [
+        # Way 521054388 in Berlin: Das Dach deckt nur einen Teil der Parkfläche ab.
+        (4, {}, []),
+        (4, {"capacity": "6"}, []),
+        # Nur die Kante des Dachs ragt über die Fläche.
+        (1, {}, [("carport", 4, "tag")]),
+        # Solche Parkflächen zählen nicht, dann bleiben die Stellplätze unter dem Dach.
+        (4, {"access": "private"}, [("carport", 4, "tag")]),
+    ],
+)
+def test_carport_above_a_street_area_counts_once(osm, run, depth, tags, expected):
+    osm.way((0, 0), (100, 0), width="6", parking__left="separate")
+    osm.area(20, 4, 16, 5, orientation="perpendicular", **tags)
+    building(osm, 22, 9 - depth, 11, 5, building="carport", capacity="4")
+    assert run()(LOTS) == expected
+
+
+def test_garage_beside_a_street_area_still_counts(osm, run):
+    osm.way((0, 0), (100, 0), width="6", parking__left="separate")
+    osm.area(20, 4, 16, 5, orientation="perpendicular")
+    building(osm, 22, 5, 11, 4, building="garages", capacity="4")
+    assert run()(LOTS) == [("garage", 4, "tag")]
+
+
 def test_neighbouring_lots_both_count(osm, run):
     lot(osm, 0, 50, 50, 20)
     lot(osm, 45, 50, 50, 20)

@@ -21,7 +21,8 @@ mit 12,2 m² je Stellplatz. Auf Parkplätzen über 200 m² ergibt das mehr als d
 - **Etagen** zählen nur bei Parkhäusern. Bei Tiefgaragen beschreibt `building:levels` das Haus darüber.
 - **Nichts doppelt:** Von zwei Objekten gleicher Art, die sich zu mehr als der Hälfte überdecken, zählt das
   größere. Einzelne Stellplätze zählen nur außerhalb von Parkplätzen und Parkflächen an der Straße.
-  Parkstreifen auf dem Parkplatz verringern dessen Schätzung.
+  Parkstreifen auf dem Parkplatz verringern dessen Schätzung. Ein Carport, der mindestens zur Hälfte auf einer gezählten
+  Parkfläche an der Straße steht, zählt nur dort: Beide Objekte sind in OSM richtig, gemeint sind dieselben Stellplätze.
 - **Zugang:** Ohne `access` ist er `other`. An der Straße gilt dann `public`, hier wäre das falsch.
 - **Einfahrten** zählen nicht mit, auch nicht mit Kapazitäts-Tag: Eine Garage kann mehrere haben.
 

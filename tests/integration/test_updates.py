@@ -71,6 +71,22 @@ def test_updates_give_the_same_result_as_a_full_run(  # noqa: PLR0913, PLR0917
         assert versions() == new_versions
 
 
+def test_carport_counts_again_once_the_area_below_is_private(conn, run, osm, diff_server):
+    osm.way((0, 0), (100, 0), width="6", parking__left="separate")
+    area = osm.area(20, 4, 16, 5, orientation="perpendicular")
+    roof = (22, 5), (33, 5), (33, 10), (22, 10), (22, 5)
+    osm.way(*roof, highway="", building="carport", capacity="4")
+    query = run()
+    lots = "select kind, capacity from api.parking_lot"
+    assert query(lots) == []
+    before = osm.objects()
+    osm.tag(area, access="private")
+    diff_server.publish(osm, before)
+    tools.update(conn, diff_server.url)
+    process(conn, load_parameters())
+    assert query(lots) == [("carport", 4)]
+
+
 def test_only_changed_cells_are_calculated(conn, run, osm, command, diff_server):
     streets = [osm.way((x, 0), (x + 100, 0), parking__both="lane") for x in range(0, 9000, 1500)]
     query = run()

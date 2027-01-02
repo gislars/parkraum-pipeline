@@ -223,7 +223,8 @@ Für die Berechnung wird die Fläche durch den Platzbedarf je Stellplatz geteilt
 | Carport | 14,9 m² |
 
 Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen berechneter Zahl
-abgezogen. Ist von einer Tiefgarage nur die Einfahrt eingetragen, fehlt sie in der Summe.
+abgezogen. Ein Carport über einer Parkfläche an der Straße zählt nur dort. Ist von einer Tiefgarage nur die Einfahrt
+eingetragen, fehlt sie in der Summe.
 
 ### 8. Zahlen je Gebiet
 
