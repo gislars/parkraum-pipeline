@@ -171,4 +171,10 @@ einen Import während einer Berechnung.
 
 `make metrics` ergänzt den Verlauf: Prometheus fragt den Prüfdienst (`metrics.py`), den Webserver (`web/metrics.js`),
 den Server und die Antwortzeiten ab, Grafana zeigt sie. Die Einstellungen liegen in `monitoring/`
-([ADR 0029](adr/0029-diagramme.md)).
+([ADR 0029](adr/0029-diagramme.md)). Der Webserver zählt auch die Nutzung je Seite, Region und Datei
+([ADR 0039](adr/0039-nutzung.md)).
+
+Jeder Lauf vergleicht am Ende die Hinweise mit denen des vorigen (`issue_record.sql`). `meta.issue_open` enthält die
+offenen, `meta.issue_change` die Anzahl neuer und erledigter je Region und Art. Beide überstehen eine Neuberechnung.
+Nach Import und Update zählt `extent_record.sql` einmal am Tag, wie viele Knoten außerhalb der Regionen liegen
+([ADR 0041](adr/0041-dashboards-und-hinweise.md)).

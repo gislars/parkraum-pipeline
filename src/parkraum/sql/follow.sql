@@ -5,3 +5,7 @@ create table if not exists meta.follow (
     finished_at timestamptz not null default clock_timestamp(),
     error text
 );
+
+-- Für ältere Datenbanken ergänzt: Sekunden je Schritt und neu berechnete Kacheln.
+alter table meta.follow add column if not exists steps jsonb;
+alter table meta.follow add column if not exists cells integer;

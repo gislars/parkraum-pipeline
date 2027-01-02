@@ -60,13 +60,29 @@ def test_only_real_network_cards_count(tmp_path):
         folder.mkdir(parents=True)
         (folder / "rx_bytes").write_text("5\n")
         (folder / "tx_bytes").write_text("6\n")
+        for number, kind in enumerate(("rx_errors", "rx_dropped", "tx_errors", "tx_dropped")):
+            (folder / kind).write_text(f"{number}\n")
     (tmp_path / "class/net/eth0/device").mkdir()
     assert system.network(tmp_path) == {
         "parkraum_network_bytes_total": [
             ({"device": "eth0", "direction": "rx"}, 5),
             ({"device": "eth0", "direction": "tx"}, 6),
-        ]
+        ],
+        "parkraum_network_problems_total": [
+            ({"device": "eth0", "direction": "rx", "kind": "errors"}, 0),
+            ({"device": "eth0", "direction": "rx", "kind": "dropped"}, 1),
+            ({"device": "eth0", "direction": "tx", "kind": "errors"}, 2),
+            ({"device": "eth0", "direction": "tx", "kind": "dropped"}, 3),
+        ],
     }
+
+
+def test_downloads_report_when_they_were_written(tmp_path):
+    listing = tmp_path / "exports.json"
+    assert system.downloads(listing) == {"parkraum_downloads_timestamp_seconds": []}
+    listing.write_text("[]")
+    os.utime(listing, (1000, 1000))
+    assert system.downloads(listing) == {"parkraum_downloads_timestamp_seconds": [({}, 1000)]}
 
 
 def write_status(tmp_path, pending):

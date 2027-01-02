@@ -26,6 +26,10 @@ Schwachstellen bitte nicht als öffentliches Issue melden, sondern auf GitHub ü
   ([ADR 0030](docs/adr/0030-missbrauch.md)).
 - Die Protokolle des Reverse Proxy enthalten IP-Adressen. Aufbewahrung und Sperren gehören in die
   Datenschutzerklärung.
+- Der Webserver zählt Seitenaufrufe, Downloads und verweisende Domains ohne Kennung einzelner Besucher. Für die Limits
+  und die Anzahl aktiver Adressen hält er IP-Adressen kurz im Arbeitsspeicher ([ADR 0039](docs/adr/0039-nutzung.md)).
+  Sein eigenes Protokoll enthält Browser und verweisende Seite, begrenzt nach Größe statt nach Zeit. Auch das gehört in
+  die Datenschutzerklärung.
 - `PUBLIC_URL` in `.env` auf die öffentliche Adresse setzen. Sie steht in `exports.json`.
 - Weitere Dienste mit einem eigenen Login betreiben, der Mitglied von `parkraum_reader` ist, nie mit dem Nutzer
   `parkraum`.

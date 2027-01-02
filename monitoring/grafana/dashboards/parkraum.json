@@ -12,6 +12,18 @@
   "to": "now"
  },
  "editable": false,
+ "links": [
+  {
+   "type": "dashboards",
+   "tags": [
+    "parkraum"
+   ],
+   "title": "Dashboards",
+   "asDropdown": false,
+   "includeVars": false,
+   "keepTime": false
+  }
+ ],
  "panels": [
   {
    "id": 1,
@@ -112,7 +124,7 @@
    "gridPos": {
     "x": 0,
     "y": 9,
-    "w": 6,
+    "w": 4,
     "h": 4
    },
    "targets": [
@@ -163,15 +175,15 @@
   {
    "id": 4,
    "type": "stat",
-   "title": "Letzte Aktualisierung vor",
+   "title": "Aktualisiert vor",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 6,
+    "x": 4,
     "y": 9,
-    "w": 6,
+    "w": 4,
     "h": 4
    },
    "targets": [
@@ -220,9 +232,76 @@
    }
   },
   {
-   "id": 5,
+   "id": 101,
    "type": "stat",
-   "title": "Zertifikat gültig noch",
+   "title": "Letzter Durchgang",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_follow_succeeded",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Fehler"
+        },
+        "1": {
+         "text": "ok"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 102,
+   "type": "stat",
+   "title": "Fehler in 7 Tagen",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -230,7 +309,124 @@
    "gridPos": {
     "x": 12,
     "y": 9,
-    "w": 6,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_follow_failures",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 7
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "description": "Gescheiterte Durchgänge von follow. Nach einem Fehler folgt der nächste Versuch nach höchstens einer Stunde."
+  },
+  {
+   "id": 103,
+   "type": "stat",
+   "title": "Alter der Downloads",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "time() - parkraum_downloads_timestamp_seconds",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 90000
+       },
+       {
+        "color": "red",
+        "value": 108000
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Zertifikat noch",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 9,
+    "w": 4,
     "h": 4
    },
    "targets": [
@@ -279,66 +475,6 @@
     "graphMode": "none"
    },
    "description": "Nur mit einer öffentlichen Adresse in PUBLIC_URL"
-  },
-  {
-   "id": 6,
-   "type": "stat",
-   "title": "Festplatte belegt",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 18,
-    "y": 9,
-    "w": 6,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}",
-     "legendFormat": "",
-     "instant": true
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percentunit",
-     "min": 0,
-     "decimals": 0,
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "orange",
-        "value": 0.85
-       },
-       {
-        "color": "red",
-        "value": 0.95
-       }
-      ]
-     },
-     "color": {
-      "mode": "thresholds"
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "colorMode": "value",
-    "graphMode": "none"
-   }
   },
   {
    "id": 7,
@@ -740,7 +876,7 @@
   {
    "id": 14,
    "type": "row",
-   "title": "Pipeline und Datenbank",
+   "title": "Pipeline",
    "collapsed": false,
    "panels": [],
    "gridPos": {
@@ -751,9 +887,9 @@
    }
   },
   {
-   "id": 15,
+   "id": 104,
    "type": "timeseries",
-   "title": "Dauer eines Durchgangs",
+   "title": "Dauer je Schritt",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -767,19 +903,18 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "parkraum_follow_duration_seconds",
-     "legendFormat": "Dauer"
+     "expr": "parkraum_follow_step_seconds",
+     "legendFormat": "{{step}}"
     }
    ],
    "fieldConfig": {
     "defaults": {
      "unit": "s",
-     "min": 0,
      "custom": {
-      "fillOpacity": 8,
+      "fillOpacity": 40,
       "showPoints": "never",
       "stacking": {
-       "mode": "none"
+       "mode": "normal"
       }
      },
      "thresholds": {
@@ -790,9 +925,83 @@
         "value": null
        }
       ]
-     }
+     },
+     "min": 0
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "update"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "OSM-Änderungen"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "extent"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Lage der OSM-Daten"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "process"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Berechnung"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "statistics"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Kennzahlen"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "network"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Straßennetz"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "downloads"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "Downloads"
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "legend": {
@@ -800,9 +1009,11 @@
      "placement": "bottom"
     },
     "tooltip": {
-     "mode": "multi"
+     "mode": "multi",
+     "sort": "desc"
     }
-   }
+   },
+   "description": "Im jeweils letzten Durchgang, Schritte übereinander"
   },
   {
    "id": 16,
@@ -853,9 +1064,9 @@
    }
   },
   {
-   "id": 17,
+   "id": 105,
    "type": "timeseries",
-   "title": "Offene Kacheln",
+   "title": "Berechnete Kacheln",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -864,6 +1075,62 @@
     "x": 16,
     "y": 38,
     "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "parkraum_follow_cells",
+     "legendFormat": "Kacheln"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "description": "Im jeweils letzten Durchgang. Viele Kacheln heißt viele Änderungen in OSM oder neue Regeln."
+  },
+  {
+   "id": 17,
+   "type": "timeseries",
+   "title": "Offene Kacheln",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 46,
+    "w": 12,
     "h": 8
    },
    "targets": [
@@ -912,143 +1179,29 @@
    }
   },
   {
-   "id": 18,
+   "id": 106,
    "type": "timeseries",
-   "title": "Größe der Datenbank",
+   "title": "Älteste wartende Änderung",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
    },
    "gridPos": {
-    "x": 0,
+    "x": 12,
     "y": 46,
-    "w": 8,
+    "w": 12,
     "h": 8
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "parkraum_database_bytes",
-     "legendFormat": "Größe"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "min": 0,
-     "custom": {
-      "fillOpacity": 8,
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   }
-  },
-  {
-   "id": 19,
-   "type": "timeseries",
-   "title": "Verbindungen",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 8,
-    "y": 46,
-    "w": 8,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "parkraum_database_connections",
-     "legendFormat": "offen"
-    },
-    {
-     "refId": "B",
-     "expr": "parkraum_database_max_connections",
-     "legendFormat": "erlaubt"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "short",
-     "min": 0,
-     "custom": {
-      "fillOpacity": 8,
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   }
-  },
-  {
-   "id": 20,
-   "type": "timeseries",
-   "title": "Längste laufende Abfrage",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 46,
-    "w": 8,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "parkraum_database_longest_query_seconds",
-     "legendFormat": "Dauer"
+     "expr": "parkraum_oldest_change_seconds",
+     "legendFormat": "wartet seit"
     }
    ],
    "fieldConfig": {
     "defaults": {
      "unit": "s",
-     "min": 0,
      "custom": {
       "fillOpacity": 8,
       "showPoints": "never",
@@ -1064,75 +1217,8 @@
         "value": null
        }
       ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   }
-  },
-  {
-   "id": 21,
-   "type": "row",
-   "title": "Server",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 54,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 22,
-   "type": "timeseries",
-   "title": "Prozessor",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 55,
-    "w": 8,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum(rate(node_cpu_seconds_total{mode!=\"idle\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
-     "legendFormat": "ausgelastet"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percentunit",
-     "min": 0,
-     "max": 1,
-     "custom": {
-      "fillOpacity": 8,
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
      },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       }
-      ]
-     }
+     "min": 0
     },
     "overrides": []
    },
@@ -1142,139 +1228,11 @@
      "placement": "bottom"
     },
     "tooltip": {
-     "mode": "multi"
+     "mode": "multi",
+     "sort": "desc"
     }
-   }
-  },
-  {
-   "id": 23,
-   "type": "timeseries",
-   "title": "Arbeitsspeicher",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
    },
-   "gridPos": {
-    "x": 8,
-    "y": 55,
-    "w": 8,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
-     "legendFormat": "belegt"
-    },
-    {
-     "refId": "B",
-     "expr": "node_memory_MemTotal_bytes",
-     "legendFormat": "vorhanden"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "min": 0,
-     "custom": {
-      "fillOpacity": 8,
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   }
-  },
-  {
-   "id": 24,
-   "type": "timeseries",
-   "title": "Festplatte",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 55,
-    "w": 8,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "node_filesystem_size_bytes{mountpoint=\"/\"} - node_filesystem_avail_bytes{mountpoint=\"/\"}",
-     "legendFormat": "belegt"
-    },
-    {
-     "refId": "B",
-     "expr": "node_filesystem_size_bytes{mountpoint=\"/\"}",
-     "legendFormat": "vorhanden"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "min": 0,
-     "custom": {
-      "fillOpacity": 8,
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   }
-  }
- ],
- "links": [
-  {
-   "type": "dashboards",
-   "tags": [
-    "parkraum"
-   ],
-   "title": "Dashboards",
-   "asDropdown": false,
-   "includeVars": false,
-   "keepTime": true
+   "description": "Ab dem Abruf aus OSM, ob der klappt, zeigt „Alter der OSM-Daten“. Neue Regionen, neue Regeln und gescheiterte Kacheln zählen nicht."
   }
  ]
 }

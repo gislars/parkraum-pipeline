@@ -1351,6 +1351,172 @@
      "mode": "multi"
     }
    }
+  },
+  {
+   "id": 26,
+   "type": "timeseries",
+   "title": "Wartezeit der Festplatte",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 50,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(rate(node_disk_read_time_seconds_total{device!~\"dm-.*|loop.*\"}[5m])) / (sum(rate(node_disk_reads_completed_total{device!~\"dm-.*|loop.*\"}[5m])) > 0)",
+     "legendFormat": "lesen"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(rate(node_disk_write_time_seconds_total{device!~\"dm-.*|loop.*\"}[5m])) / (sum(rate(node_disk_writes_completed_total{device!~\"dm-.*|loop.*\"}[5m])) > 0)",
+     "legendFormat": "schreiben"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "description": "Im Mittel je Zugriff. Steigt sie dauerhaft, ist die Festplatte der Engpass."
+  },
+  {
+   "id": 27,
+   "type": "timeseries",
+   "title": "Probleme im Netzwerk",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 50,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (direction, kind) (rate(parkraum_network_problems_total[5m])) * 60",
+     "legendFormat": "{{direction}} {{kind}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "fillOpacity": 8,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "rx errors"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "empfangen, fehlerhaft"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "rx dropped"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "empfangen, verworfen"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "tx errors"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "gesendet, fehlerhaft"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "tx dropped"
+      },
+      "properties": [
+       {
+        "id": "displayName",
+        "value": "gesendet, verworfen"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "description": "Pakete je Minute. Einzelne verworfene sind normal."
   }
  ]
 }

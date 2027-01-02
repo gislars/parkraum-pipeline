@@ -20,6 +20,12 @@ from parkraum.config import load_parameters
         ("network/010_way.sql", False),
         # Rechte des Prüfdienstes
         ("monitor_role.sql", False),
+        # Verlauf der Hinweise
+        ("issue_table.sql", False),
+        ("issue_record.sql", False),
+        # Lage der OSM-Daten
+        ("extent_table.sql", False),
+        ("extent_record.sql", False),
     ],
 )
 def test_only_rules_trigger_recalculation(tmp_path, monkeypatch, name, is_rule):

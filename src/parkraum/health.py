@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from parkraum import metrics
 from parkraum.database import Connection, connect
@@ -88,12 +89,15 @@ class Settings:
         )
 
 
-def record_round(started_at: datetime, error: str | None) -> None:
-    """Hält einen Durchgang von follow fest."""
+def record_round(
+    started_at: datetime, error: str | None, steps: dict[str, float], cells: int
+) -> None:
+    """Hält einen Durchgang von follow fest: Sekunden je Schritt und berechnete Kacheln."""
     # Ohne Datenbank geht das nicht. Dann fehlt der Erfolg, und genau das fällt der Prüfung auf.
     with suppress(ParkraumError, psycopg.Error), connect() as conn:
         conn.execute(
-            "insert into meta.follow (started_at, error) values (%s, %s)", (started_at, error)
+            "insert into meta.follow (started_at, error, steps, cells) values (%s, %s, %s, %s)",
+            (started_at, error, Jsonb(steps), cells),
         )
         conn.execute(
             "delete from meta.follow where started_at < now() - %s::interval", (KEEP_ROUNDS,)

@@ -17,9 +17,13 @@ services:
       POSTGRES_USER: parkraum
       POSTGRES_DB: parkraum
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Bitte zuerst make setup ausführen}
+    # track=all: Die Stufen rechnen in `create table … as`, sichtbar ist nur die Abfrage darin.
+    # track_utility=off: Sonst stünden Passwörter aus `alter role` in der Liste der Abfragen (ADR 0041).
     command: >-
       postgres -c shared_buffers=1GB -c work_mem=64MB -c maintenance_work_mem=512MB
       -c max_wal_size=4GB -c jit=off
+      -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=all
+      -c pg_stat_statements.track_utility=off
     volumes:
       # Eigenes Volume je Hauptversion, die Daten der vorigen bleiben liegen (ADR 0025).
       - db19:/var/lib/postgresql
