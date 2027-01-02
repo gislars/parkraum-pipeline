@@ -3,7 +3,7 @@ import SETTINGS from './density.mjs'
 import { keepBeside, linesOf } from './beside.mjs'
 import COLORS from './colors.mjs'
 import { $, LIMITS, MANAGEMENT, asDialog, base, coverage, element, getJson, items, number, replaceContent, swatch } from './common.mjs'
-import { links, osmLink, titleLink } from './links.mjs'
+import { links, osmId, osmLink } from './links.mjs'
 import { streetNumbers } from './numbers.mjs'
 import { sideName } from './sides.mjs'
 import { feeTimes, listOf, timesOf } from './times.mjs'
@@ -153,6 +153,24 @@ function sidesOf(all) {
   })
 }
 
+const TYPES = {
+  living_street: 'verkehrsberuhigter Bereich', residential: 'Wohnstraße', unclassified: 'Nebenstraße',
+  primary: 'Hauptstraße (primary)', secondary: 'Hauptstraße (secondary)', tertiary: 'Hauptstraße (tertiary)',
+}
+
+/** Stellplätze und Länge je Straßentyp, leer bei nur einem */
+function typesOf(rows) {
+  const types = Map.groupBy(rows, ({ highway }) => highway)
+  if (types.size < 2) return []
+  const lengthOf = (parts) =>
+    [...new Map(parts.map(({ edge_id: id, length_m: length }) => [id, length])).values()].reduce((sum, each) => sum + each, 0)
+  return [...types]
+    .map(([type, parts]) => [type, sumBy(parts, () => '')[0][1], lengthOf(parts)])
+    .sort(([, , a], [, , b]) => b - a)
+    .map(([type, count, length]) =>
+      [TYPES[type] ?? type, count, [element('div', { className: 'note', textContent: `${number(length)} m` })]])
+}
+
 /** Name der Parkregel. Bei reservierten Plätzen steht statt des Sammelbegriffs der Legende, wofür sie es sind. */
 function ruleName(row) {
   const rule = ruleOf(row)
@@ -195,8 +213,10 @@ function sources(rows) {
     const object = node ? `node/${node}` : area ? `${area < 0 ? 'relation' : 'way'}/${Math.abs(area)}` : `way/${way}`
     counts.set(object, (counts.get(object) ?? 0) + (capacity ?? 0))
   }
-  // Bei einem einzigen Way stünde hier nur noch einmal der Verweis der Zeile darüber.
-  if (counts.size === 1) return []
+  if (counts.size === 1) {
+    const [kind, id] = osmId([...counts.keys()][0])
+    return [element('p', { className: 'muted' }, `${kind} `, id)]
+  }
   const isWay = ([object]) => ways.includes(object)
   const isNode = ([object]) => object.startsWith('node/')
   const groups = [
@@ -222,16 +242,18 @@ function describe(section, rows, place, points, pending) {
       element('td', { className: 'number', textContent: typeof count === 'string' ? count : number(count) })))))
   const counted = (rows ?? []).filter((row) => row.capacity)
   const limited = counted.filter(isLimited).reduce((sum, { capacity }) => sum + capacity, 0)
+  const types = typesOf(rows ?? [])
   const reach = reachOf(section)
   const line = (textContent) => element('p', { textContent })
   return element('div', {},
-    element('h3', {}, titleLink(waysOf(rows ?? []), section.name ?? NO_NAME)),
+    element('h3', {}, section.name ?? NO_NAME),
     ...(reach ? [line(reach)] : []),
     figures(section),
     ...(isPartial(section) && section.capacity ? [line(`Parken nur zu ${coverage(section.coverage_percent)} erfasst.`)] : []),
     ...(limited ? [line(`${limited === section.capacity ? 'Alle' : `${number(limited)} davon`} zeitweise eingeschränkt.`)] : []),
     element('p', { className: 'muted', textContent: origin(section) }),
     ...(counted.length ? [table('Straßenseiten', sidesOf(rows)), table('Bewirtschaftung', rulesOf(counted))] : []),
+    ...(counted.length && types.length ? [table('Straßentyp', types)] : []),
     ...(rows?.length ? [
       ...links(waysOf(rows), `${items(SOURCE)}?${new URLSearchParams({ id: section.id })}`, place, { points }),
       ...sources(rows),
@@ -249,9 +271,10 @@ const detailsOf = (id) =>
 
 /**
  * `source` ist die Quelle der Kacheln, `strips` sind die Ebenen der Parkstreifen. Sie weichen den Straßen.
- * `chosen` läuft nach der Wahl einer Ansicht, `shown`, sobald die Karte sie zeigt, `save` nach dem Schalter der Zahlen.
+ * `chosen` läuft nach der Wahl einer Ansicht, `shown`, sobald die Karte sie zeigt, `save` nach dem Schalter der Zahlen,
+ * `selected` mit dem Fenster eines Abschnitts.
  */
-export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, chosen: viewChosen, shown: viewShown, save }) {
+export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, chosen: viewChosen, shown: viewShown, save, selected }) {
   const input = (value) => document.querySelector(`[name="view"][value="${value}"]`)
   const isOn = () => input('streets').checked
   // Ohne Straßen bleiben die Parkstreifen stehen, sonst wäre die Karte leer.
@@ -259,6 +282,7 @@ export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, 
   const numbers = streetNumbers({ map, isOn: isShown, isLayerOn, changed: save })
   let loading
   let isReady = false
+  let showing // läuft, solange die gewählte Ansicht lädt
   let problem = ''
   let isDark = false // Luftbild im Hintergrund
   let searchedWidth // Breite der gesuchten Straße bei den Parkstreifen
@@ -338,12 +362,12 @@ export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, 
     input(value).addEventListener('change', () => {
       if (isReady) choose()
       viewChosen()
-      show()
+      showing = show()
     })
   }
   if (new URLSearchParams(location.search).get('ansicht') === 'strassen') {
     input('streets').checked = true
-    show()
+    showing = show()
   }
 
   return {
@@ -358,11 +382,17 @@ export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, 
     /** Abschnitt an dieser Stelle */
     at: (box) => (isShown() ? map.queryRenderedFeatures(box, { layers: CLICKABLE })[0]?.properties : undefined),
     title: titleOf,
-    open(section, lngLat) {
+    /** Wartet auf die gewählte Ansicht und sagt, ob sie Straßen zeigt. */
+    async ready() {
+      await showing
+      return isShown()
+    },
+    /** Öffnet das Fenster eines Abschnitts. `whole` ist seine ganze Linie, wenn sie schon da ist. */
+    open(section, lngLat, whole) {
       choose(section.id)
       const own = (request = {})
       // Eine Straße kann in mehreren Kacheln liegen, jede enthält nur ihr Stück.
-      const pieces = map.querySourceFeatures(SOURCE, { sourceLayer: `api.${SOURCE}`, filter: only(section.id) })
+      const pieces = whole ?? map.querySourceFeatures(SOURCE, { sourceLayer: `api.${SOURCE}`, filter: only(section.id) })
         .map(({ geometry }) => geometry)
       const ends = [[section.from_lon, section.from_lat], [section.to_lon, section.to_lat]]
       const points = [...ends, ...pieces.flatMap(linesOf).flat()]
@@ -381,6 +411,7 @@ export function comparison({ map, loaded, source, strips, isLayerOn, showPopup, 
         choose(section.id)
         changed = keepBeside(map, popup, pieces)
         popup.on('close', () => chosen === section.id && choose())
+        selected(SOURCE, section, lngLat, popup)
       }
       const wait = () => show(undefined, element('p', { className: 'muted', role: 'status', textContent: 'Weitere Angaben werden geladen …' }))
       async function load() {

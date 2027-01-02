@@ -22,6 +22,9 @@ die Fläche herum, einmal 57 m für eine 6 m lange Fläche. Oder er folgte ihrer
 - **Straße biegt um die Fläche ab:** Ist der Streifen länger als die Längskante geteilt durch `area_straight_share`, folgt er
   ebenfalls ihr. Eine Mindesttiefe braucht es dafür nicht, denn länger als die Fläche ist er nie richtig. Bei Parkinseln
   (`location=median`), um die eine Straße wie ein U führt, gilt das auch für tiefere Flächen mit mehreren Reihen.
+- **Zweite Reihe gegenüber:** Auf beiden Seiten einer solchen Parkinsel liegt derselbe Bordstein. Ist sie gerade und tief
+  genug für zwei Reihen (`double_row_depth`), ist die zweite die erste, an der Mitte der Insel gespiegelt. Sie reicht nur
+  so weit, wie der Bordstein neben ihr verläuft. Eine erfasste Anzahl teilen sich beide Reihen.
 
 ## Folgen
 In Berlin betrifft das 96 Flächen. 29 davon haben eine erfasste Anzahl, damit lässt sich die Berechnung prüfen:

@@ -33,9 +33,10 @@ area_angle_max_deg = 70   # und höchstens so steil ist
 area_angle_edge_share = 0.6 # und seine gerade Kante über diesen Anteil der Tiefe reicht
 area_overlap_share = 0.5  # liegt so viel einer Parkfläche in einer größeren, sind sie doppelt erfasst
 area_parts_share = 0.7    # decken die kleineren zusammen so viel der größeren ab, zählen sie statt ihr
-area_assumed_max_m = 3.5  # fehlt orientation, spricht eine Fläche ab dieser Tiefe für Querparken oder Schrägparken
+area_assumed_max_m = 3.5  # fehlt orientation, gilt ab dieser Tiefe die Angabe am Way, sonst Querparken; flachere Flächen zählen längs
 area_parallel_max_m = 4.0 # als längs erfasste werden erst ab dieser gemeldet, bis dahin sind Längsparkplätze oft so breit
-area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet
+area_beyond_share = 0.9   # liegt laut width so viel einer Parkfläche mit parking=lane neben der Fahrbahn, wird sie gemeldet,
+area_centred_share = 0.5  # aber nicht, wenn so viel auf ihr liegt, sobald der Way als Mitte der ganzen Fahrbahn gilt
 point_reach_m = 6         # dasselbe für einen als Punkt erfassten Stellplatz
 separate_gap_m = 50       # so nah muss die Parkfläche sein, wenn sie erst an der Fortsetzung der Straßenseite liegt
 separate_min_m = 20       # kürzere Straßenseiten mit parking=separate dürfen ohne Parkfläche sein, oft liegen sie an einer Kreuzung
@@ -44,7 +45,7 @@ opposite_min_cosine = 0.7 # dasselbe Maß für den Bordstein, der an einem Mitte
 split_min_cosine = 0.985  # Richtungsfahrbahn läuft hinter der Teilung wieder in Richtung der Straße, 0.985 sind rund 10°
 split_reach_m = 30        # so weit hinter der Teilung zählt das als Knick der OSM-Linie, sonst als eigener Verlauf
 double_row_depth = 1.8    # Mittelstreifen: ab so vielen Parkstreifenbreiten zwei Reihen
-turning_circle_radius_m = 10 # freier Radius am Wendekreis, wie im Prototyp der Parkraumkarte
+turning_circle_radius_m = 10 # in diesem Umkreis um die Mitte eines Wendekreises wird nicht geparkt
 turning_loop_radius_m = 15   # dasselbe an der Wendeschleife
 stop_clearance_m = 15     # Parkverbot vor und hinter einem Haltestellenschild (Zeichen 224)
 stop_reach_m = 20         # so weit liegen Straße, Haltestelle und Bahnsteig höchstens auseinander
@@ -73,7 +74,9 @@ lot_road_m = 40           # so nah muss eine Straße sein, damit ihre Parkstreif
 lot_small_m2 = 200        # Parkplatz bis zu dieser Größe: meist ohne eigene Zufahrtswege
 lot_medium_m2 = 500       # bis zu dieser Größe: mit wenigen Zufahrtswegen
 lot_mapped_share = 0.3    # ab diesem Flächenanteil zählen eingezeichnete Stellplätze statt der Schätzung
-lot_overlap_share = 0.5   # so weit überdeckt, gilt ein Parkplatz als doppelt erfasst
+lot_overlap_share = 0.5   # so weit überdeckt, gilt ein Parkplatz als doppelt erfasst, ebenso ein Carport auf einer Parkfläche an der Straße
+lot_side_reach_m = 3      # eingezeichnete Stellplätze bis zu diesem Abstand vom Straßenrand sind wohl die aus parking:* am Weg,
+lot_side_share = 0.5      # gemeldet wird das, wenn sie neben mindestens diesem Anteil der Straßenseite liegen
 statistics_min_cover = 0.99 # so weit muss ein Gebiet in einer Region liegen, um in der Statistik zu stehen
 statistics_min_coverage = 0.75 # ab diesem Anteil erfasster Straßenseiten gelten Gebiete als vergleichbar
 cutout_width_m = 2        # so breit zeigt die Karte freigehaltene Stellen, ohne Einfluss auf Stellplätze
@@ -82,6 +85,7 @@ label_offset_m = 3.6      # Beschriftung in Karten so weit neben dem Parkstreife
 network_context_m = 500   # Straßennetz: so weit um eine Region zählen Straßen mit, damit Kreuzungen an der Grenze vollständig sind
 network_connector_m = 25  # kürzere Stücke zwischen zwei Kreuzungen ohne Stellplätze liegen im Inneren einer Kreuzung
 network_junction_m = 100  # dasselbe, wenn beide Enden schon zur selben Kreuzung gehören
+network_median_m = 60     # dasselbe, wenn das Stück quer zwischen zwei Richtungsfahrbahnen derselben Straße liegt
 network_lane_min_m = 5    # erst ab dieser Länge zählt ein Parkstreifen für die schmalste Stelle der Fahrgasse
 carriageway_gap_m = 40    # so weit liegen zwei Richtungsfahrbahnen derselben Straße höchstens auseinander
 carriageway_beside_share = 0.5 # so viel der kürzeren Fahrbahn muss dabei neben der längeren verlaufen
@@ -89,7 +93,7 @@ context_m = 120           # so weit beeinflusst ein Objekt andere; größer als 
 
 # Fahrbahnbreite, wenn kein width-Tag vorhanden ist
 [road_width_m]
-default = 8                # Wohnstraßen und alle übrigen, wie street_parking.py seit Juni 2026
+default = 8                # Wohnstraßen und alle übrigen
 primary = 11              # Hauptstraßen: gemessen an kartierten Bordsteinen in Berlin
 secondary = 11
 tertiary = 11

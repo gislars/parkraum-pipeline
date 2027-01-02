@@ -355,7 +355,7 @@
     "colorMode": "value",
     "graphMode": "none"
    },
-   "description": "Gescheiterte Durchgänge von follow. Nach einem Fehler folgt der nächste Versuch nach höchstens einer Stunde."
+   "description": "Gescheiterte Durchgänge von follow. Der nächste Versuch folgt zum nächsten Termin, bei eigenen Fehlern spätestens nach einer Stunde."
   },
   {
    "id": 103,

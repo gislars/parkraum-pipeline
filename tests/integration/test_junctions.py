@@ -291,6 +291,27 @@ def test_split_carriageways_do_not_clear_each_other(osm, run, oneway):
     assert query("select count(*) from api.segment") == [(6,)]
 
 
+@pytest.mark.parametrize(
+    ("name", "oneway", "length_m"),
+    [
+        ("Hermannstraße", "yes", 100),
+        ("Hermannstraße", "-1", 100),
+        ("Hermannstraße", "no", 91),  # eine Straße mit Gegenverkehr teilt sich nicht
+        ("Andere Straße", "yes", 91),
+    ],
+)
+def test_both_carriageways_in_one_way_do_not_clear_the_street(osm, run, name, oneway, length_m):
+    """Wie an der Kehre der Parchimer Allee in Berlin (Way 85327967)."""
+    street = osm.way((0, 0), (100, 0), name="Hermannstraße", **PARALLEL)
+    fork = (200, 20), (112, 5), (100, 0), (112, -5), (200, -20)
+    around = osm.way(*fork, name=name, oneway=oneway, **PARALLEL)
+    query = run()
+    lengths = "select length_m from api.segment where way_id = {} order by 1"
+    assert query(lengths.format(street)) == [(near(length_m),), (near(length_m),)]
+    # Innen ein Streifen, außen zwei: Um die Gabelung herum lägen sie auf der Fahrbahn.
+    assert len(query(lengths.format(around))) == 3
+
+
 def test_street_crossing_at_a_carriageway_split_is_still_cleared(osm, run):
     carriageway_split(osm)
     osm.way((100, -80), (100, 0), (100, 80), name="Querstraße", **WIDTH)

@@ -4,7 +4,7 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -13,9 +13,9 @@ import typer
 
 from parkraum import health as monitoring
 from parkraum import history as past
-from parkraum import pipeline, regions, tools
+from parkraum import pipeline, regions, schedule, tools
 from parkraum.config import DEFAULT_PARAMETERS, Parameters, load_parameters
-from parkraum.database import Connection, connect, is_set_up, setup
+from parkraum.database import Connection, connect, is_set_up, setting_changed, setup
 from parkraum.errors import ParkraumError
 
 app = typer.Typer(
@@ -48,7 +48,7 @@ UrlOption = Annotated[
 
 PROGRESS_SECONDS = 10
 NO_RUN = "Noch kein Lauf. Reihenfolge: import, region add, process"
-RETRY_SECONDS = 3600  # nach einem Fehler, sonst fehlten beim täglichen Takt die Daten eines Tages
+RETRY_SECONDS = 3600  # nach einem eigenen Fehler, etwa weil die Datenbank noch nicht läuft
 
 
 @app.command("import")
@@ -97,7 +97,10 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
     server: ServerOption = GERMANY,
     parameters: ParametersOption = DEFAULT_PARAMETERS,
     jobs: JobsOption = 1,
-    interval: Annotated[int, typer.Option(min=1, help="Sekunden zwischen zwei Läufen.")] = 86400,
+    at: Annotated[
+        str,
+        typer.Option(help="Uhrzeiten in UTC. Die späteren gelten nur, wenn noch nichts da war."),
+    ] = "01:00,02:30,04:00",
     downloads_every: Annotated[
         float, typer.Option(min=0, help="Stunden zwischen zwei Downloads-Läufen, 0 = nie.")
     ] = 0,
@@ -105,36 +108,54 @@ def follow(  # noqa: PLR0913, PLR0917 - Schalter der Kommandozeile
 ) -> None:
     """Dauerhaft aktuell bleiben: Änderungen holen und berechnen, bis zum Abbruch."""
     values = load_parameters(parameters)
-    downloads_at = 0.0
+    times = schedule.parse(at)
+    downloads_from: datetime | None = None
+    # Ohne Termin wird nur gerechnet, was wartet: beim Start und nach eigenen Fehlern.
+    slot: datetime | None = None
     while True:
-        started, started_at, error = time.monotonic(), datetime.now(UTC), None
+        started_at = _now()
+        if slot is not None:
+            slot = schedule.latest(times, slot, started_at)
+        day = slot or started_at
+        # Gefragt wird auch kurz vor dem Termin, er zählt dann trotzdem als erreicht.
+        reached = max(started_at, day)
+        last = schedule.following(times, reached).date() > day.date()
         steps: dict[str, float] = {}
-        cells = 0
-        typer.echo(f"{datetime.now():%Y-%m-%d %H:%M:%S} Aktualisierung")
+        cells, current = 0, False
+        fetch_error = own_error = None
+        typer.echo(f"{started_at:%Y-%m-%d %H:%M:%S} UTC Aktualisierung")
         try:
             with connect() as conn:
-                try:
-                    with _timed(steps, "update"):
-                        tools.update(conn, server)
-                    with _timed(steps, "extent"):
-                        _record_extent(conn)
-                finally:
-                    # Neue Regionen auch dann rechnen, wenn der Server nicht erreichbar ist.
-                    with _timed(steps, "process"):
-                        result = _process(conn, values, jobs)
-                    cells = result.cells
-                    for failure in result.failures.values():
-                        typer.echo(f"  Fehler: {failure}", err=True)
-                if downloads_every and started >= downloads_at:
+                if slot is not None:
+                    fetch_error = _fetch(conn, server, slot, steps)
+                # Auch ohne Abfrage: Sind die Daten des Tages schon da, wird nicht mehr gefragt.
+                current = schedule.is_current(times, tools.data_timestamp(conn), day)
+                with _timed(steps, "process"):
+                    cells = _process_waiting(conn, values, jobs)
+                if downloads_every and (
+                    slot is None
+                    # Erst mit den Daten des Tages, sonst entstünden sie in einer Nacht mehrmals.
+                    or ((current or last) and (downloads_from is None or slot >= downloads_from))
+                ):
                     _write_downloads(conn, values, DOWNLOADS, url, jobs, steps)
-                    # Ab Beginn gezählt, sonst fiele bei gleichem Takt jeder zweite Lauf aus.
-                    downloads_at = started + downloads_every * 3600
-        except ParkraumError as failure:
-            error = str(failure)
-            typer.echo(f"  Fehler, nächster Versuch folgt: {error}", err=True)
-        monitoring.record_round(started_at, error, steps, cells)
-        pause = min(interval, RETRY_SECONDS) if error else interval
-        time.sleep(max(0, pause - (time.monotonic() - started)))
+                    if slot is not None:
+                        # Ab dem ersten Termin gezählt, damit ein später Erfolg den nächsten Tag
+                        # nicht auslässt.
+                        first = datetime.combine(slot.date(), times[0], UTC)
+                        downloads_from = first + timedelta(hours=downloads_every)
+        except (ParkraumError, psycopg.Error) as failure:
+            own_error = str(failure)
+        _finish_round(started_at, [fetch_error, own_error], steps, cells)
+        following = schedule.following(times, day if current else reached, done=current)
+        start = schedule.spread(following)
+        pause = max(0, (start - _now()).total_seconds())
+        if own_error is not None and pause > RETRY_SECONDS:
+            slot, pause = None, RETRY_SECONDS
+            typer.echo("  Nächster Versuch ohne neue Abfrage in einer Stunde.")
+        else:
+            slot = following
+            typer.echo(f"  Nächste Abfrage: {start:%Y-%m-%d %H:%M:%S} UTC")
+        time.sleep(pause)
 
 
 @app.command()
@@ -346,6 +367,10 @@ def region_search(text: Annotated[str, typer.Argument(help="Teil des Namens")]) 
         typer.echo("Nichts gefunden.")
 
 
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
 @contextmanager
 def _timed(steps: dict[str, float], step: str) -> Iterator[None]:
     """Merkt sich die Dauer eines Schritts, auch wenn er scheitert."""
@@ -354,6 +379,38 @@ def _timed(steps: dict[str, float], step: str) -> Iterator[None]:
         yield
     finally:
         steps[step] = time.monotonic() - started
+
+
+def _fetch(conn: Connection, server: str, slot: datetime, steps: dict[str, float]) -> str | None:
+    """Holt OSM-Änderungen, je Termin nur einmal, und liefert den Fehler, falls es misslingt."""
+    try:
+        setup(conn)
+        # Vor der Abfrage gemerkt: Auch nach einem Absturz fragt derselbe Termin nicht erneut.
+        if not setting_changed(conn, "follow_slot", slot.isoformat()):
+            return None
+        with _timed(steps, "update"):
+            tools.update(conn, server)
+        with _timed(steps, "extent"):
+            _record_extent(conn)
+    except (ParkraumError, psycopg.Error) as failure:
+        return str(failure)
+    return None
+
+
+def _finish_round(
+    started_at: datetime, errors: list[str | None], steps: dict[str, float], cells: int
+) -> None:
+    found = [error for error in errors if error is not None]
+    for error in found:
+        typer.echo(f"  Fehler: {error}", err=True)
+    monitoring.record_round(started_at, "\n".join(found) or None, steps, cells)
+
+
+def _process_waiting(conn: Connection, parameters: Parameters, jobs: int) -> int:
+    result = _process(conn, parameters, jobs)
+    for failure in result.failures.values():
+        typer.echo(f"  Fehler: {failure}", err=True)
+    return result.cells
 
 
 def _record_extent(conn: Connection) -> None:

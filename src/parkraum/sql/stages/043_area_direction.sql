@@ -168,3 +168,124 @@ update strip as s
 set geom = t.geom
 from straight_strip as t
 where s.id = t.id;
+
+-- Führt eine einzige Straße wie ein U um eine Parkinsel, liegt gegenüber derselbe Bordstein. Die
+-- zweite Reihe ist dann die erste, an der Mitte der Insel gespiegelt (ADR 0036).
+create table second_row as
+select
+    s.id,
+    s.area_key,
+    opposite.geom as full_geom,
+    beside.geom as kerb_geom,
+    st_linesubstring(opposite.geom, along.from_share, along.to_share) as geom
+from strip as s
+inner join parking_area as a on s.area_key = a.area_key
+inner join kerb_line as k on s.kerb_line_id = k.id
+inner join param_strip_width as w on w.orientation = coalesce(s.orientation, 'parallel')
+cross join param as p
+cross join
+    lateral st_rotate(
+        s.geom, pi(), st_centroid(st_orientedenvelope(a.geom_local))
+    ) as opposite (geom)
+-- Die Reihe reicht nur so weit, wie der Bordstein neben ihr verläuft.
+cross join
+    lateral st_intersection(
+        k.geom, st_buffer(opposite.geom, w.width_m, 'endcap=flat')
+    ) as beside (geom)
+cross join
+    lateral (
+        select
+            min(st_linelocatepoint(opposite.geom, v.geom)) as from_share,
+            max(st_linelocatepoint(opposite.geom, v.geom)) as to_share
+        from st_dumppoints(beside.geom) as v
+    ) as along
+where
+    a.location = 'median'
+    and not a.is_point
+    and not exists (
+        select 1 from strip as o
+        where o.area_key = s.area_key and o.id != s.id
+    )
+    -- Liegt nur ein Teil der Insel an der Straße, zählt für die Tiefe trotzdem ihre ganze Kante.
+    and st_area(a.geom_local) >= p.double_row_depth * w.width_m * greatest(
+        st_length(s.geom),
+        (
+            select max(st_length(d.geom))
+            from
+                st_dumpsegments(
+                    st_exteriorring(st_simplify(a.geom_local, p.area_straight_m))
+                ) as d
+        )
+    )
+    -- Gebogene Reihen lassen sich nicht spiegeln.
+    and st_hausdorffdistance(
+        s.geom, st_makeline(st_startpoint(s.geom), st_endpoint(s.geom))
+    ) <= p.area_straight_m
+    and (along.to_share - along.from_share) * st_length(s.geom) >= p.min_segment_m;
+
+insert into
+    strip (
+        id, row_no, geom, capacity_group, cell_x, cell_y, is_output, kerb_line_id,
+        area_key, area_id, node_id, position, orientation, capacity_tagged, fee,
+        fee_conditional, access, zone, maxstay, restriction, restriction_conditional,
+        access_conditional, maxstay_conditional, disabled, management, restrictions,
+        restrictions_temporary, access_type, operator_type, is_staggered, overhang_m
+    )
+select
+    s.id + 1,
+    2,
+    o.geom,
+    s.capacity_group,
+    s.cell_x,
+    s.cell_y,
+    s.is_output,
+    s.kerb_line_id,
+    s.area_key,
+    s.area_id,
+    s.node_id,
+    s.position,
+    s.orientation,
+    s.capacity_tagged,
+    s.fee,
+    s.fee_conditional,
+    s.access,
+    s.zone,
+    s.maxstay,
+    s.restriction,
+    s.restriction_conditional,
+    s.access_conditional,
+    s.maxstay_conditional,
+    s.disabled,
+    s.management,
+    s.restrictions,
+    s.restrictions_temporary,
+    s.access_type,
+    s.operator_type,
+    s.is_staggered,
+    s.overhang_m
+from second_row as o
+inner join strip as s on o.id = s.id;
+
+insert into strip_kerb (strip_id, kerb_line_id)
+select
+    s.id + 1,
+    s.kerb_line_id
+from second_row as o
+inner join strip as s on o.id = s.id;
+
+-- Kante und Bordstein der zweiten Reihe, wie sie die erste schon hat.
+insert into area_edge (area_key, row_no, geom, overhang_m)
+select
+    o.area_key,
+    2,
+    o.full_geom,
+    e.overhang_m
+from second_row as o
+inner join area_edge as e on o.area_key = e.area_key and e.row_no = 1;
+
+insert into straight_strip (id, geom, kerb_geom)
+select
+    id + 1,
+    geom,
+    kerb_geom
+from second_row;

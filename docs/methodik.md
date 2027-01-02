@@ -176,6 +176,9 @@ Besonderheiten:
   (quer) oder 2,45 m ÷ sin(Winkel) (schräg), gerundet. Der Winkel folgt den Enden der Fläche. Mindestens ein Stellplatz
   bleibt, außer die Fläche ist weniger als 1,4 m tief ([Beispiele mit Bildern](parkflaechen.md),
   [ADR 0040](adr/0040-stellplaetze-der-parkflaechen.md)).
+- **Fehlt die Ausrichtung einer Parkfläche,** zählt sie längs, wenn sie weniger als 3,5 m tief ist. Sonst gilt die Angabe
+  an der Straße, ohne sie Querparken. Ausnahmen nennt [ADR 0043](adr/0043-fehlende-ausrichtung.md). Eine eingetragene
+  Ausrichtung gilt immer, auch wenn sie nicht zur Tiefe passt. Beides steht in den Hinweisen zu OSM-Daten.
 - **Weicht die eingetragene Anzahl** einer Parkfläche von der berechneten ab, gilt trotzdem die eingetragene. In den
   Hinweisen zu OSM-Daten steht das nur, wenn so eng oder so weit niemand parkt.
 - **Behindertenparkplätze als Punkt** sind längs 7 m lang, quer 3,5 m und schräg am Bordstein 4,33 m breit.
@@ -223,7 +226,8 @@ Für die Berechnung wird die Fläche durch den Platzbedarf je Stellplatz geteilt
 | Carport | 14,9 m² |
 
 Doppelt Eingetragenes zählt nur einmal. Parkstreifen, die auf einem Parkplatz liegen, werden von dessen berechneter Zahl
-abgezogen. Ist von einer Tiefgarage nur die Einfahrt eingetragen, fehlt sie in der Summe.
+abgezogen. Ein Carport über einer Parkfläche an der Straße zählt nur dort. Ist von einer Tiefgarage nur die Einfahrt
+eingetragen, fehlt sie in der Summe.
 
 ### 8. Zahlen je Gebiet
 
@@ -246,7 +250,10 @@ Dort zählt auch das frühere Schema `parking:lane`, das die übrigen Zahlen nic
 Für Fragen wie „Wie viele Stellplätze hat diese Straße zwischen zwei Kreuzungen?“ gibt es die Ergebnisse auch je
 Straßenabschnitt und Straßenseite: auf der Karte als „Stellplätze je Straße“ und in den Downloads als
 `street_network_<Region>.gpkg`. Zwei Richtungsfahrbahnen derselben Straße zählen als ein Abschnitt. Ein Abschnitt endet
-auch, wo Name, Straßentyp oder Einbahnrichtung wechseln.
+auch, wo der Name wechselt oder eine Fußgängerzone beginnt. Wechselt nur der Straßentyp, etwa zum verkehrsberuhigten
+Bereich, geht er weiter, und das Fenster der Karte zeigt Länge und Stellplätze je Typ. Ebenso, wo sich die Straße nur in
+zwei Fahrbahnen teilt oder eine Wendestelle hat. Kurze Stücke ohne Stellplätze, die nur den Mittelstreifen queren,
+gehören zur Kreuzung ([ADR 0042](adr/0042-strassenabschnitte.md)).
 
 - **Nicht enthalten** sind Zufahrten samt ihren Stellplätzen sowie Autobahnen und Schnellstraßen. Wie viele Stellplätze
   fehlen, nennt die `README.txt` der Region.
@@ -321,7 +328,8 @@ gewählte Gebiet, die eigene Fläche oder den Ausschnitt und auf Wunsch nur für
 - **Als GPX laden** liefert je Hinweis einen Wegpunkt mit Befund und Prüffrage, für JOSM und für Karten-Apps unterwegs.
 
 Einen einzelnen Hinweis öffnen die Links an seinem Punkt in iD oder mit Umgebung in JOSM. Hinweise können falsch sein:
-nur ändern, was vor Ort oder im Luftbild zu erkennen ist.
+nur ändern, was vor Ort, im Luftbild oder auf aktuellen Straßenfotos zu erkennen ist. Zu Fotos der Stelle führen die
+Links zu Mapillary und Panoramax, nicht überall gibt es welche.
 
 ## Begriffe
 

@@ -33,24 +33,36 @@ issue as (
         i.osm_id,
         i.side,
         i.code,
-        i.detail || coalesce(deep.hint, '') as detail,
+        coalesce(assumed.detail, i.detail) as detail,
         -- Lage in EPSG:3857, soweit sie sich nicht aus dem Objekt ergibt
         null::geometry as place
     from object as o
     inner join osm.tag_issue as i
         on o.osm_type = i.osm_type and o.osm_id = i.osm_id
+    -- Die Annahme ist nur zum Rechnen da: Der Hinweis nennt ihren Grund, empfiehlt sie aber nicht.
     left join
         lateral (
             select
-                '. Die Fläche ist aber ' || d.depth
-                || ' m tief, das spricht für quer oder schräg' as hint
-            from deep_area as d
-            inner join parking_area as a on d.area_key = a.area_key
+                'orientation fehlt, gerechnet wird mit ' || s.orientation || '. Die Fläche ist '
+                || replace(round(s.depth_m::numeric, 1)::text, '.', ',') || ' m tief'
+                || case
+                    when s.side is null then ', das spricht für quer oder schräg'
+                    else
+                        case
+                            when s.orientation = 'parallel'
+                                then ', das ist viel fürs Längsparken. Am Way ist '
+                            else '. Am Way ist '
+                        end
+                        || case s.side when 'left' then 'links ' else 'rechts ' end
+                        || s.orientation || ' eingetragen'
+                end as detail
+            from area_assumed as s
+            inner join parking_area as a on s.area_key = a.area_key
             where
                 i.code = 'orientation_assumed'
                 and a.osm_type = i.osm_type
                 and a.osm_id = i.osm_id
-        ) as deep on true
+        ) as assumed on true
     union all
     select
         o.cell_x,
@@ -211,6 +223,48 @@ issue as (
         null
     from shallow_area as s
     inner join parking_area as a on s.area_key = a.area_key
+    cross join param as p
+    where
+        -- Längs ragen Autos über eine flache Bucht hinaus. Zählen dort trotzdem Stellplätze, ändert
+        -- ein genauerer Umriss nichts.
+        not (
+            a.orientation = 'parallel'
+            and exists (
+                select 1 from strip as t
+                inner join segment as g on t.id = g.strip_id
+                where t.area_key = a.area_key and g.capacity > 0
+            )
+        )
+        -- Zeigt ein einzelner Stellplatz mit der langen Seite von der Straße weg, ist er tief genug.
+        -- Gemessen ist dort seine kurze Seite, weil der Streifen der langen folgt.
+        and not exists (
+            select 1
+            from strip as t
+            inner join area_space as e on t.id = e.strip_id
+            -- An einer Ecke zählt die Straße, der die Fläche im Ergebnis zugeordnet ist.
+            left join area_street as named on t.area_key = named.area_key and t.row_no = 1
+            inner join kerb_line as k on coalesce(named.kerb_line_id, t.kerb_line_id) = k.id
+            inner join road as r on k.way_id = r.way_id
+            cross join
+                lateral (
+                    select st_azimuth(st_startpoint(d.geom), st_endpoint(d.geom)) as azimuth
+                    from
+                        st_dumpsegments(
+                            st_exteriorring(st_orientedenvelope(a.geom_local))
+                        ) as d
+                    order by st_length(d.geom) desc, d.path
+                    limit 1
+                ) as long_side
+            where
+                t.area_key = a.area_key
+                and e.is_single
+                and abs(
+                    cos(
+                        long_side.azimuth
+                        - meta.azimuth_beside(r.geom, st_centroid(a.geom_local))
+                    )
+                ) < p.area_turn_min_cosine
+        )
     union all
     select
         a.cell_x,
@@ -223,7 +277,6 @@ issue as (
         null
     from deep_area as d
     inner join parking_area as a on d.area_key = a.area_key
-    where not d.is_assumed
     union all
     -- Gezählt wird nur ein Eintrag. Welcher weg soll, lässt sich nur in OSM entscheiden. Einzelne
     -- Stellplätze (amenity=parking_space) in einer Parkfläche sind dagegen richtig erfasst.
@@ -312,7 +365,9 @@ issue as (
     inner join road as r on k.way_id = r.way_id
     cross join
         lateral (
-            select st_union(st_buffer(along.geom, abs(beside.offset_m))) as geom
+            select
+                st_union(st_buffer(along.geom, abs(beside.offset_m))) as geom,
+                st_union(st_buffer(along.geom, along.width_m / 2)) as centred
             from kerb_line as beside
             inner join road as along on beside.way_id = along.way_id
             where
@@ -360,6 +415,10 @@ issue as (
         -- Ragt sie nur teilweise hinaus, ist oft bloß die Linie der Straße ungenau.
         and st_area(st_difference(a.geom_local, carriageway.geom))
         >= p.area_beyond_share * st_area(a.geom_local)
+        -- Die Bordsteine gehen vom Way in der Mitte der Fahrgasse aus. Oft liegt er stattdessen
+        -- mitten auf der Fahrbahn, dann ist die Fläche richtig erfasst.
+        and st_area(st_intersection(a.geom_local, carriageway.centred))
+        < p.area_centred_share * st_area(a.geom_local)
     union all
     select
         a.cell_x,
@@ -593,7 +652,11 @@ issue as (
     cross join param as p
     cross join
         lateral (
-            select bool_or(l.kind = 'surface') as has_capacity
+            select
+                bool_or(l.kind = 'surface') as has_capacity,
+                st_union(
+                    st_buffer(local.geom, p.lot_side_reach_m)
+                ) filter (where l.kind = 'space') as spaces
             from input_recorded_lot as l
             cross join lateral st_transform(l.geom, p.srid) as local (geom)
             where
@@ -605,7 +668,14 @@ issue as (
                     and st_distance(local.geom, k.geom) < st_distance(local.geom, facing.geom)
                 )
         ) as recorded
-    where r.is_output and k.status = 'parking' and recorded.has_capacity is not null
+    where
+        r.is_output
+        and k.status = 'parking'
+        and (
+            recorded.has_capacity
+            or st_length(st_intersection(k.geom, recorded.spaces))
+            >= p.lot_side_share * st_length(k.geom)
+        )
 )
 
 select

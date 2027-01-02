@@ -7,15 +7,28 @@ const OSM = 'https://www.openstreetmap.org'
 
 const link = (textContent, href) => element('a', { href, target: '_blank', rel: 'noopener', textContent })
 /** Verweis auf ein Objekt in OpenStreetMap, `object` wie way/123 */
-export const osmLink = (object, text) => link(text, `${OSM}/${object}`)
-/** Überschrift eines Fensters. Gehört es zu genau einem Objekt, führt sie zu OpenStreetMap. */
-export const titleLink = (objects, text) =>
-  objects.length === 1 ? Object.assign(osmLink(objects[0], text), { title: 'In OpenStreetMap ansehen' }) : text
+export const osmLink = (object, text) =>
+  Object.assign(link(text, `${OSM}/${object}`), { className: 'osm-link' })
+
+const KINDS = { way: 'OSM-Way', node: 'OSM-Knoten', relation: 'OSM-Relation' }
+/** Zeile eines Fensters mit der Kennung als Verweis, `object` wie way/123 */
+export const osmId = (object) => {
+  const [type, id] = object.split('/')
+  return [KINDS[type], Object.assign(osmLink(object, id), { title: 'In OpenStreetMap ansehen' })]
+}
+
+/** Straßenfotos rund um eine Stelle. Ob es dort welche gibt, zeigt erst die Karte des Dienstes. */
+const photos = (lat, lon) =>
+  element('p', { className: 'choices photos' },
+    'Straßenfotos: ',
+    link('Mapillary', `https://www.mapillary.com/app/?lat=${lat}&lng=${lon}&z=18`),
+    ' · ',
+    link('Panoramax', `https://api.panoramax.xyz/#focus=map&map=18/${lat}/${lon}`))
 
 /**
- * Verweise zu OpenStreetMap, zu den Editoren und zu den Daten, dazu die Meldung von JOSM. Bearbeiten ist nur für wenige
- * gedacht und deshalb zugeklappt, außer mit `isTask`. `objects` wie way/123, `place` ist die angeklickte Stelle,
- * `points` sind Stellen, deren Umgebung JOSM laden soll.
+ * Verweise zu Straßenfotos, zu den Editoren und zu den Daten, dazu die Meldung von JOSM.
+ * Bearbeiten ist nur für wenige gedacht und deshalb zugeklappt, außer mit `isTask`. `objects` wie way/123, `place` ist
+ * die angeklickte Stelle, `points` sind Stellen, deren Umgebung JOSM laden soll.
  */
 export function links(objects, json, place, { points = [place], isTask = false } = {}) {
   const isSingle = objects.length === 1
@@ -40,8 +53,7 @@ export function links(objects, json, place, { points = [place], isTask = false }
     status,
   ]
   return [
-    // Sonst ist die Überschrift der Verweis. Bei einer Aufgabe nennt sie das Problem, nicht das Objekt.
-    ...(isTask && isSingle ? [element('p', { className: 'choices' }, osmLink(objects[0], 'In OpenStreetMap ansehen'))] : []),
+    photos(lat, lon),
     ...(isTask ? more : [element('details', {}, element('summary', { textContent: 'Bearbeiten und Rohdaten' }), ...more)]),
   ]
 }

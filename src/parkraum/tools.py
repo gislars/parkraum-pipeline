@@ -203,6 +203,17 @@ def update(conn: Connection, server: str) -> None:
         _run([*replication, "update", *schema, "--", *options])
 
 
+def data_timestamp(conn: Connection) -> datetime | None:
+    """Stand der zuletzt eingespielten Datei mit Änderungen, wie ihn der Server angibt."""
+    if conn.execute("select to_regclass('osm.osm2pgsql_properties')").fetchone() == (None,):
+        return None
+    row = conn.execute(
+        "select value::timestamptz from osm.osm2pgsql_properties"
+        " where property = 'replication_timestamp'"
+    ).fetchone()
+    return row[0] if row else None
+
+
 def export(
     conn: Connection, target: Path, file_format: str, region: str | None = None
 ) -> list[Path]:

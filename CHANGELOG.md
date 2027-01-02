@@ -13,6 +13,21 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   erledigte Hinweise zu OSM-Daten, Zustand der Datenbank, ihre aufwendigsten Abfragen und OSM-Daten außerhalb der
   Regionen. Die Datenbank startet dafür beim nächsten `make up` einmal neu
   ([ADR 0041](docs/adr/0041-dashboards-und-hinweise.md)).
+- **Karte:** Der Link zu einer Ansicht öffnet auch das ausgewählte Objekt. Das Fenster nennt die Kennung in OSM, und Pfeile
+  zeigen die Zeichenrichtung des Ways, damit links und rechts erkennbar sind.
+
+### Geändert
+- **Stellplätze je Straße:** Ein Abschnitt geht weiter, wo zwischen zwei Kreuzungen nur Straßentyp oder Einbahnrichtung
+  wechselt. `highway` nennt dann den längsten Typ, neu ist `is_highway_mixed`. Auch Wendestellen, Mittelinseln und die
+  Teilung in zwei Fahrbahnen trennen nicht mehr. Kurze Stücke ohne Stellplätze quer über den Mittelstreifen zählen zur
+  Kreuzung. Einige Kennungen ändern sich
+  ([ADR 0042](docs/adr/0042-strassenabschnitte.md)).
+- **Parkflächen ohne `orientation`** zählen ab 3,5 m Tiefe nicht mehr längs, sondern wie am Way eingetragen, sonst quer. Der
+  Hinweis „Parkfläche sehr tief fürs Längsparken“ erscheint auch an kurzen Flächen
+  ([ADR 0043](docs/adr/0043-fehlende-ausrichtung.md)).
+- **`make follow`** fragt zu festen Uhrzeiten nach OSM-Änderungen, voreingestellt ab 1:00 Uhr UTC mit höchstens drei
+  Versuchen. In `.env` ersetzt `FOLLOW_AT` das bisherige `FOLLOW_INTERVAL`
+  ([ADR 0024](docs/adr/0024-taegliche-aenderungen.md)).
 
 ## 0.4.0 – 2027-01-01
 

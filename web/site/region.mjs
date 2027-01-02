@@ -1,7 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import COLORS from './colors.mjs'
 import {
-  $, GERMAN, MANAGEMENT, NONE, areaSize, asDialog, attribution, background, boundsOf, coverage, coverageCell, details, element, getJson, items, loadRegions,
+  $, GERMAN, MANAGEMENT, NONE, areaSize, asDialog, attribution, background, boundsOf, coverage, coverageCell, dataDates, details, element, getJson, items, loadRegions, moment,
   number, share, showTable, swatch,
 } from './common.mjs'
 import { showHistory } from './history.mjs'
@@ -305,9 +305,8 @@ function fileTable(region, files) {
 async function showFiles(region) {
   const listing = await getJson(`export/${region.name}/files.json`)
   const [data, ...others] = listing.sections
-  const time = (value) => new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
-  const dates = [`Dateien erstellt: ${time(listing.created_at)}`]
-  if (listing.osm_timestamp) dates.unshift(`OSM-Datenstand: ${time(listing.osm_timestamp)}`)
+  const dates = [`Dateien erstellt: ${moment(listing.created_at)}`]
+  if (listing.osm_timestamp) dates.unshift(`OSM-Datenstand: ${moment(listing.osm_timestamp)}`)
   $('files').replaceChildren(
     fileTable(region, data.files),
     ...others.map(({ title, files }) => element('details', {},
@@ -331,9 +330,9 @@ async function start() {
     return
   }
   const region = withShares(found)
-  const osmDate = region.osm_timestamp && new Date(region.osm_timestamp).toLocaleDateString('de-DE')
   $('summary').replaceChildren(
-    osmDate ? `Stand: ${osmDate}. ` : '',
+    dataDates(region),
+    element('br'),
     region.open_cells ? 'Noch nicht vollständig berechnet, Zahlen vorläufig. ' : '',
     element('a', { href: mapLink(region.place), textContent: 'Auf der Karte ansehen' }),
     ' · ',

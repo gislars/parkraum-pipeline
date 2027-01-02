@@ -1,13 +1,14 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import COLORS from './colors.mjs'
 import {
-  $, DASHED, GERMAN, LIMITS, MANAGEMENT, RESTRICTIONS, areaSize, asDialog, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, replaceContent, source as origin, swatch, titled, within,
+  $, DASHED, GERMAN, LIMITS, MANAGEMENT, RESTRICTIONS, areaSize, asDialog, attribution, base, boundsOf, coverage, dataDates, details, element, extent, getJson, items, number, regionPage, replaceContent, source as origin, swatch, titled, within,
 } from './common.mjs'
-import { keepBeside, markObject, unmarkObject } from './beside.mjs'
+import { keepBeside, markObject, showSpot, unmarkObject } from './beside.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
+import { addDirection, showDirection } from './direction.mjs'
 import { borderText, drawing, fromAddress, polygonText, shape, squareMetres, toAddress } from './draw.mjs'
 import { MAX_OBJECTS, TYPES, gpx, josmObjects, objectsOf, sendToJosm } from './josm.mjs'
-import { links, titleLink } from './links.mjs'
+import { links, osmId } from './links.mjs'
 import { comparison } from './streets.mjs'
 import { lineSide, networkSide } from './sides.mjs'
 import { duration, feeTimes, listOf, timesOf } from './times.mjs'
@@ -98,12 +99,12 @@ const ISSUES = {
   capacity_beyond_length: ['contradictory', 'Anzahl passt nicht zur Länge', 'So viele Autos passen hier nicht hin. Stimmt die Anzahl? Oder wird anders geparkt als eingetragen, etwa quer statt längs?'],
   capacity_differs: ['contradictory', 'Anzahl weicht von der Berechnung ab', 'So eng oder so weit wird kaum geparkt. Gezählt wird die eingetragene Anzahl. Stimmt sie noch? Oder passen Umriss oder Ausrichtung der Fläche nicht?'],
   area_too_shallow: ['contradictory', 'Parkfläche sehr schmal', 'So wie die Fläche eingezeichnet ist, passt kaum ein Auto hinein. Reicht sie in Wirklichkeit weiter? Oder wird anders geparkt als eingetragen, etwa längs statt quer?'],
-  area_too_deep: ['contradictory', 'Parkfläche sehr tief fürs Längsparken', 'So tiefe Flächen sind meist zum Quer- oder Schrägparken da, dann passen hier mehr Autos hin als berechnet. Wird quer oder schräg geparkt? Oder reicht die Fläche in Wirklichkeit nicht so weit?'],
+  area_too_deep: ['contradictory', 'Parkfläche sehr tief fürs Längsparken', 'So tiefe Flächen sind meist zum Quer- oder Schrägparken da, dann passen hier mehr Autos hin als berechnet. Wird quer oder schräg geparkt? Oder stimmt längs, und die Fläche ist zu breit eingezeichnet?'],
   street_name_mismatch: ['contradictory', 'Straßenname passt nicht', 'Name und Lage der Parkfläche widersprechen sich. Ist der Name verwechselt, veraltet oder anders geschrieben als an der Straße? Oder stimmt der Name an der Straße nicht, etwa auf einer Brücke? Oder gehört die Fläche wirklich zur genannten Straße?'],
   side_and_both: ['contradictory', 'Widersprüchliche Parktags', 'Für diese Straßenseite gelten zwei verschiedene Angaben. Gerechnet wird mit der für die einzelne Seite.'],
   capacity_unusable: ['incomplete', 'Kapazität unplausibel', 'Die eingetragene Anzahl ist nicht verwendbar, die Plätze sind geschätzt. Wie viele sind es?'],
   stop_without_side: ['incomplete', 'Haltestelle ohne Straßenseite', 'Ohne Bahnsteig direkt daneben ist nicht erkennbar, auf welcher Seite die Haltestelle liegt. Dort bleibt deshalb nichts frei. Liegen Haltestelle und Bahnsteig an der richtigen Stelle? Oder fehlt hier ein Bahnsteig?'],
-  orientation_assumed: ['incomplete', 'Ausrichtung fehlt', 'Ohne Angabe wird mit Längsparken gerechnet. Wird hier längs, schräg oder quer geparkt?'],
+  orientation_assumed: ['incomplete', 'Ausrichtung fehlt', 'Gerechnet wird mit einer Annahme, sie kann falsch sein. Bitte nicht übernehmen, sondern nachsehen: Wird hier längs, schräg oder quer geparkt?'],
   car_sharing_without_space: ['incomplete', 'Carsharing ohne Stellplatz', 'In der Nähe der Station ist kein Carsharing-Platz erfasst. Gibt es hier einen?'],
 }
 const LEGENDS = { cutout: REASONS, tag_issue: CATEGORIES }
@@ -328,6 +329,7 @@ let chosenBackground = address.get('hintergrund') in BACKGROUNDS ? address.get('
 let opacity = /^\d+$/.test(address.get('deckkraft')) ? Math.min(100, address.get('deckkraft')) : 100
 map.addControl(new BackgroundControl({ value: chosenBackground, opacity, before: 'districts', changed: showBackground }), 'top-left')
 const loaded = new Promise((resolve) => map.once('style.load', resolve))
+loaded.then(() => addDirection(map, 'place'))
 
 const streets = comparison({
   map,
@@ -338,10 +340,12 @@ const streets = comparison({
   save: () => writeAddress(),
   showPopup: (...values) => showPopup(...values),
   chosen() {
+    linked = undefined
     popup?.remove()
     writeAddress()
   },
   shown: () => update(),
+  selected: (...values) => select(...values),
 })
 
 // ---- Auswahl: Aufteilung, abgewählte Klassen, Gebiet
@@ -360,6 +364,9 @@ let wanted = {
   street: address.get('strasse') ?? undefined,
   area: fromAddress(address.get('flaeche')) ?? undefined,
 }
+let selected = null // Objekt im offenen Fenster, wie es in der Adresse steht
+// Objekt aus der Adresse, bis es geladen ist
+let linked = address.get('objekt') ?? undefined
 let area = null // selbst gezeichnete Fläche als Liste von Punkten
 let visible = null // Parkstreifen im Ausschnitt oder in der gezeichneten Fläche
 let theme = address.get('thema') in THEMES ? address.get('thema') : 'parking_rule'
@@ -378,6 +385,7 @@ function writeAddress() {
     gebiet: place?.id ?? wanted.place,
     strasse: street?.id ?? wanted.street,
     flaeche: area ? toAddress(area) : wanted.area && toAddress(wanted.area),
+    objekt: selected ?? linked,
     ansicht: streets.isOn() ? 'strassen' : undefined,
     zahlen: streets.isOn() && streets.hasNumbers() ? 'an' : undefined,
     thema: theme === 'parking_rule' ? undefined : theme,
@@ -513,6 +521,23 @@ $('share').addEventListener('click', () => {
   if (!/[#&]map=/.test(url.hash)) url.hash = `map=${map.getZoom().toFixed(2)}/${lat.toFixed(5)}/${lng.toFixed(5)}`
   copy($('share'), url.href, () => 'Bitte aus der Adresszeile kopieren')
 })
+
+/**
+ * Merkt sich das Objekt im Fenster `opened` für die Adresse: Ebene, Kennung und angeklickte Stelle. Freigehaltene
+ * Flächen haben keine Kennung, bei Stellplätzen ist es die des Parkstreifens. Dort entscheidet die Stelle.
+ */
+function select(source, p, lngLat, opened) {
+  const key = { tag_issue: `${p.osm_type}${p.osm_id}`, space: p.segment_id, cutout: '' }[source] ?? p.id
+  const own = [source, key, lngLat.toArray().map((value) => value.toFixed(6)).join()].join('/')
+  selected = own
+  linked = undefined
+  writeAddress()
+  opened.on('close', () => {
+    if (selected !== own) return
+    selected = null
+    writeAddress()
+  })
+}
 
 // ---- Zahlen
 
@@ -863,6 +888,7 @@ async function chooseArea(points, move) {
 }
 
 $('draw').addEventListener('click', async () => {
+  linked = undefined
   await clearChoice()
   pen.start()
   showPen()
@@ -953,11 +979,14 @@ async function loadPlaces() {
   const url = new URL(items('statistics'))
   url.search = new URLSearchParams({
     limit: LIMIT,
-    properties: 'id,name,admin_level,regions,relation_id',
+    properties: 'id,name,admin_level,regions,relation_id,osm_timestamp,calculated_at',
     transform: 'ST_PointOnSurface',
   })
   const { features } = await getJson(url)
   const rows = features.map((feature) => feature.properties)
+  // Alle Zeilen entstehen im selben Lauf.
+  $('dates').textContent = dataDates(rows[0])
+  $('dates').hidden = !$('dates').textContent
   // Eine Region aus einer Verwaltungsgrenze steht doppelt da, die Grenze hat den besseren Namen.
   const covered = new Set(rows.filter((row) => row.admin_level).flatMap((row) => row.regions))
   for (const { id, name, admin_level: level, regions } of rows) {
@@ -1016,6 +1045,7 @@ async function chooseStreet(id, move = true) {
 $('clear').addEventListener('click', async () => {
   // Der Knopf verschwindet gleich, siehe showPen()
   $('share').focus({ preventScroll: true })
+  linked = undefined
   await clearChoice()
   countVisible()
 })
@@ -1047,6 +1077,7 @@ function closeHits() {
   showHits()
 }
 function take(choose) {
+  linked = undefined
   closeHits()
   choose().catch((error) => {
     console.error(error)
@@ -1173,19 +1204,21 @@ const rows = {
   maxstay: (p) => ['Höchstparkdauer', duration(p.maxstay)],
   length: (p) => ['Länge', `${number(p.length_m)} m`],
   side: (p) => ['Straßenseite', p.sideName],
+  // Wie im Tag, sonst fände man beim Bearbeiten die falsche Seite. Die Pfeile zeichnet showDirection().
+  drawn: (p) => ['Seite in OSM', p.side && `${p.side === 'left' ? 'links' : 'rechts'} in Pfeilrichtung`],
 }
 const pick = (p, ...names) => names.map((name) => rows[name](p))
 const DETAILS = {
   segment: (p) => [
     p.name ?? 'Straße ohne Namen',
-    pick(p, 'capacity', 'management', 'fee', 'restrictions', 'temporary', 'zone', 'maxstay', 'position', 'orientation', 'length', 'side'),
+    pick(p, 'capacity', 'management', 'fee', 'restrictions', 'temporary', 'zone', 'maxstay', 'position', 'orientation', 'length', 'side', 'drawn'),
   ],
   // Die Regeln stehen nur am Parkstreifen.
   space: (p, segment) => [
     segment ? `Stellplatz, ${segment.name ?? 'Straße ohne Namen'}` : 'Stellplatz',
     [
       ...(segment ? pick(segment, 'management', 'fee', 'restrictions', 'temporary', 'zone', 'maxstay') : []),
-      ...pick(p, 'position', 'orientation', 'side'),
+      ...pick(p, 'position', 'orientation', 'side', 'drawn'),
     ],
   ],
   parking_area: (p) => [
@@ -1212,7 +1245,7 @@ const DETAILS = {
     [
       ['Parken', p.status === 'no_parking' ? 'nein' : 'nicht erfasst'],
       ['Verbot', RESTRICTIONS[p.restriction] ?? p.restriction],
-      ...pick(p, 'length', 'side'),
+      ...pick(p, 'length', 'side', 'drawn'),
     ],
   ],
 }
@@ -1239,11 +1272,11 @@ function issue({ properties, geometry }) {
     title,
     [
       ['Befund', detail],
-      // Wie im Tag, sonst fände man beim Bearbeiten die falsche Seite.
-      ['Straßenseite', side && `${side === 'left' ? 'links' : 'rechts'} in Zeichenrichtung in OSM`],
+      rows.drawn({ side }),
+      osmId(object),
     ],
     ...(advice ? [element('p', { textContent: advice })] : []),
-    element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort oder im Luftbild zu erkennen ist.' }),
+    element('p', { className: 'muted', textContent: 'Der Hinweis kann falsch sein. Bitte in OpenStreetMap nur ändern, was vor Ort, im Luftbild oder auf aktuellen Straßenfotos zu erkennen ist.' }),
     ...links(
       [object],
       `${items('tag_issue')}?osm_type=${type}&osm_id=${id}`,
@@ -1319,20 +1352,24 @@ map.on('zoomend', () => map.getZoom() >= MIN_ZOOM && highlight())
  * Öffnet das Fenster neben dem Objekt und markiert es. Freigehaltene Flächen überlappen sich, dort gilt die Stelle.
  * Auch bei Stellplätzen gilt die Stelle: Ihre Kennung kann größer als 2^53 sein, gerundet träfe sie auch Nachbarn.
  */
-function showBeside(lngLat, content, { source, layer: { id }, properties, geometry }) {
+function showBeside(lngLat, content, { source, layer: shown, properties, geometry }) {
   const spot = { cutout: { type: 'Point', coordinates: lngLat.toArray() }, space: geometry }[source]
   const isPoint = spot || geometry.type.endsWith('Point')
   const keys = source === 'tag_issue' ? ['osm_type', 'osm_id'] : ['id']
   const filter = ['all', ...keys.map((key) => ['==', ['get', key], properties[key]])]
   const sourceLayer = `api.${source}`
-  // Ein Objekt kann in mehreren Kacheln liegen, jede enthält nur ihr Stück.
-  const pieces = spot ? [{ geometry: spot }] : map.querySourceFeatures(source, { sourceLayer, filter })
+  // Ein Objekt kann in mehreren Kacheln liegen, jede enthält nur ihr Stück. Aus einem Link ist es schon ganz da.
+  const pieces = spot || !shown ? [{ geometry: spot ?? geometry }] : map.querySourceFeatures(source, { sourceLayer, filter })
   const opened = showPopup(lngLat, asDialog(content))
   if (spot) map.getSource('spot').setData(spot)
   // Bänder liegen unter ihrer Ebene, Ringe über allen.
-  const before = isPoint ? 'place' : Object.values(LAYERS).find(({ ids }) => ids.includes(id)).ids[0]
+  const { ids } = LAYERS[source === 'kerb_line' && properties.status === 'no_parking' ? 'no_parking' : source]
+  const before = isPoint ? 'place' : ids[0]
   markObject(map, spot ? { source: 'spot' } : { source, 'source-layer': sourceLayer, filter }, isPoint, width, before)
   opened.on('close', () => unmarkObject(map))
+  const way = properties.way_id ?? (source === 'tag_issue' && properties.osm_type === 'W' ? properties.osm_id : undefined)
+  if (way) showDirection(map, way, opened).catch(console.error)
+  select(source, properties, lngLat, opened)
   return { opened, changed: keepBeside(map, opened, pieces.map((piece) => piece.geometry)) }
 }
 
@@ -1343,6 +1380,7 @@ map.on('click', (event) => press(event, isTouch ? TOUCH : [4]))
 /** Klick auf die Karte oder Enter am Fadenkreuz, `reaches` sind die Umgebungen in Pixeln von klein nach groß. */
 function press(event, reaches) {
   if (pen.click(event)) return
+  linked = undefined
   streets.drop()
   const boxes = reaches.map((reach) => boxAround(event.point, reach))
   const box = boxes.find((each) => featureIn(each) || streets.at(each)) ?? boxes.at(-1)
@@ -1358,10 +1396,25 @@ function press(event, reaches) {
     if (district) pickPlace(district.properties.id, event.lngLat).catch(console.error)
     return
   }
+  const { source } = feature
+  // Flächen überlappen sich, und zu einem Objekt kann es mehrere Hinweise geben.
+  const all = source in LEGENDS ? map.queryRenderedFeatures(box, { layers: LAYERS[source].ids }) : []
+  // Aus der Ferne liegen viele Punkte übereinander.
+  if (source === 'tag_issue' && uniqueIssues(all).length > 3 && map.getZoom() < MIN_ZOOM) {
+    map.easeTo({ center: event.lngLat, zoom: map.getZoom() + 2 })
+    return
+  }
+  openFeature(feature, event.lngLat, all)
+}
+
+// Am Rand einer Kachel steht ein Hinweis doppelt.
+const uniqueIssues = (found) =>
+  [...new Map(found.map((one) => [ISSUE_KEYS.map((key) => one.properties[key]).join('|'), one])).values()]
+
+/** Öffnet das Fenster zu einem Objekt der Karte oder der API. `all` sind alle Flächen oder Hinweise an der Stelle. */
+function openFeature(feature, lngLat, all) {
   if (feature.source === 'cutout') {
-    // Die Flächen überlappen sich, deshalb alle Gründe an dieser Stelle.
-    const found = map
-      .queryRenderedFeatures(box, { layers: LAYERS.cutout.ids })
+    const found = all
       .map(({ properties: { reason, kind, streets } }) => {
         const name = REASONS[reason]?.[0] ?? reason
         return [kind ? `${name} (${KINDS[kind] ?? kind})` : name, streets ?? 'Straße ohne Namen']
@@ -1372,20 +1425,11 @@ function press(event, reaches) {
     const content = details('Freigehaltene Fläche',
       [...reasons].map(([streets, entries]) => [streets, entries.map(([reason]) => reason)]),
       element('p', { className: 'muted', textContent: 'Hier werden keine Stellplätze gezählt.' }))
-    showBeside(event.lngLat, content, feature)
+    showBeside(lngLat, content, feature)
     return
   }
   if (feature.source === 'tag_issue') {
-    // Zu einem Objekt kann es mehrere Hinweise an derselben Stelle geben, am Rand einer Kachel doppelt.
-    const found = map.queryRenderedFeatures(box, { layers: LAYERS.tag_issue.ids })
-    const unique = [...new Map(found.map((one) => [ISSUE_KEYS.map((key) => one.properties[key]).join('|'), one])).values()]
-    // Aus der Ferne liegen viele Punkte übereinander.
-    if (unique.length > 3 && map.getZoom() < MIN_ZOOM) {
-      map.easeTo({ center: event.lngLat, zoom: map.getZoom() + 2 })
-      return
-    }
-    const content = element('div', { className: 'issues' }, ...unique.map(issue))
-    showBeside(event.lngLat, content, feature)
+    showBeside(lngLat, element('div', { className: 'issues' }, ...uniqueIssues(all).map(issue)), feature)
     return
   }
   const p = feature.properties
@@ -1396,19 +1440,19 @@ function press(event, reaches) {
   const query = feature.source === 'space' ? `segment_id=${p.segment_id}&limit=10000` : `id=${p.id}`
   // Die Seite von Parkstreifen und Stellplätzen kommt aus dem Straßennetz und wird nachgetragen.
   const segment = { segment: p.id, space: p.segment_id }[feature.source]
-  const ownSide = p.side && lineSide(feature.geometry, p.side, event.lngLat)
+  const ownSide = p.side && lineSide(feature.geometry, p.side, lngLat)
   let sideText = segment ? element('div', { textContent: '…' }) : ownSide
   // Namen stammen aus OpenStreetMap, deshalb nur als Text einsetzen.
   // `more` ist die Garage zur Einfahrt oder der Parkstreifen zum Stellplatz und wird nachgetragen.
   const content = (more) => {
     const [title, entries] = DETAILS[feature.source]({ ...p, sideName: sideText }, more)
     return details(
-      titleLink([object], title),
-      entries,
-      ...links([object], `${items(feature.source)}?${query}`, event.lngLat.toArray()),
+      title,
+      [...entries, osmId(object)],
+      ...links([object], `${items(feature.source)}?${query}`, lngLat.toArray()),
     )
   }
-  const { opened, changed } = showBeside(event.lngLat, content(), feature)
+  const { opened, changed } = showBeside(lngLat, content(), feature)
   if (segment) {
     networkSide(segment).catch(console.error).then((name) => {
       if (name ?? ownSide) sideText.textContent = name ?? ownSide
@@ -1429,6 +1473,74 @@ function press(event, reaches) {
     replaceContent(opened, next)
     changed() // Das Fenster ist jetzt höher.
   }).catch(console.error)
+}
+
+// Ebenen, auf die ein Link zeigen kann, mit der Form ihrer Kennung
+const LINKABLE = {
+  ...Object.fromEntries(['segment', 'space', 'parking_area', 'parking_lot', 'parking_entrance', 'kerb_line'].map((key) => [key, /^-?\d+$/])),
+  cutout: /^$/,
+  tag_issue: /^[NWR]\d+$/,
+  street_section: /./,
+}
+
+/** Zerlegt `objekt` aus der Adresse, siehe select(). Bei unbrauchbaren Angaben leer. */
+function parseLinked(text) {
+  const [, source, key, x, y] = /^(\w+)\/(.*)\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(text) ?? []
+  if (!Object.hasOwn(LINKABLE, source) || !LINKABLE[source].test(key) || Math.abs(x) > 180 || Math.abs(y) > 85) return undefined
+  return { source, key, lngLat: new maplibregl.LngLat(Number(x), Number(y)) }
+}
+
+/** Freigehaltene Flächen an einer Stelle. Ein Klick trifft auch knapp daneben, deshalb notfalls im weiteren Umkreis. */
+async function cutoutsAt({ lng, lat }) {
+  for (const metres of [0.5, 12]) {
+    const dy = metres / 111320
+    const dx = dy / Math.cos((lat * Math.PI) / 180)
+    const box = [[lng - dx, lat - dy], [lng + dx, lat - dy], [lng + dx, lat + dy], [lng - dx, lat + dy]]
+    const url = `${items('cutout')}?${new URLSearchParams({ filter: `INTERSECTS(geom,${polygonText(box)})`, limit: 100 })}`
+    const { features } = await getJson(url)
+    if (features?.length) return features
+  }
+  return []
+}
+
+/** Öffnet das Objekt aus einem Link, siehe select(). Nach einer neuen Berechnung kann es fehlen. */
+async function openLinked() {
+  const own = linked
+  const forget = () => {
+    linked = undefined
+    writeAddress()
+  }
+  const { source, key, lngLat } = parseLinked(own) ?? {}
+  if (!source) return forget()
+  const isStreet = source === 'street_section'
+  const query = {
+    tag_issue: { osm_type: key[0], osm_id: key.slice(1) },
+    space: { segment_id: key, limit: LIMIT },
+  }[source] ?? { id: key }
+  const load = async () => (await getJson(`${items(source)}?${new URLSearchParams(query)}`)).features ?? []
+  let found = (await (source === 'cutout' ? cutoutsAt(lngLat) : load())).map((feature) => ({ ...feature, source }))
+  await loaded
+  const isReady = !isStreet || (await streets.ready())
+  if (linked !== own) return // Inzwischen ist etwas anderes gewählt.
+  if (!hasPosition) map.jumpTo({ center: lngLat, zoom: 18 })
+  // Der Absender kann die Karte nach dem Anklicken verschoben haben.
+  else if (!map.getBounds().contains(lngLat)) map.jumpTo({ center: lngLat })
+  if (source === 'space' || source === 'tag_issue') {
+    const away = ({ geometry: { coordinates } }) => lngLat.distanceTo(maplibregl.LngLat.convert(coordinates))
+    found.sort((a, b) => away(a) - away(b))
+    // Hinweise zu einem Objekt können weit auseinanderliegen, gemeint sind die an dieser Stelle.
+    found = found.filter((each) => away(each) < away(found[0]) + 0.1)
+  }
+  const [feature] = found
+  if (!feature || !isReady) {
+    forget()
+    showPopup(lngLat, asDialog(details('Objekt nicht gefunden', [],
+      element('p', { textContent: 'Der Link zeigt auf diese Stelle. Das Objekt gibt es so nicht mehr, vielleicht wurde es in OpenStreetMap geändert.' }))))
+    return
+  }
+  if (isStreet) await streets.open(feature.properties, lngLat, [feature.geometry])
+  else openFeature(feature, lngLat, found)
+  if (popup?.isOpen()) showSpot(map, popup)
 }
 
 // ---- Fadenkreuz: die Karte mit der Tastatur bedienen
@@ -1512,6 +1624,11 @@ const failed = (error) => {
   running?.abort()
   note('Die Auswahl aus dem Link ließ sich nicht laden. Bitte die Seite neu laden.')
 }
-if (wanted.place) choosePlace(wanted.place, !hasPosition).catch(failed)
-else if (wanted.street) chooseStreet(wanted.street, !hasPosition).catch(failed)
-else if (wanted.area) chooseArea(wanted.area, !hasPosition).catch(failed)
+async function openAddress() {
+  if (wanted.place) await choosePlace(wanted.place, !hasPosition)
+  else if (wanted.street) await chooseStreet(wanted.street, !hasPosition)
+  else if (wanted.area) await chooseArea(wanted.area, !hasPosition)
+  // Zuletzt, denn jede andere Auswahl schließt das Fenster.
+  if (linked) await openLinked()
+}
+openAddress().catch(failed)

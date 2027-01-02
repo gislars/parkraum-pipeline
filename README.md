@@ -82,8 +82,10 @@ Der nächste Lauf berechnet die neue Region. Eine einzelne exportiert
 ## Aktuell bleiben
 
 `make follow` startet einen Dienst, der einmal am Tag OSM-Änderungen holt, nur die betroffenen Kacheln neu
-berechnet und danach Statistik und Downloads erneuert. Den Takt legen `FOLLOW_INTERVAL` (Sekunden) und
-`DOWNLOADS_EVERY` (Stunden) in `.env` fest. `make unfollow` beendet ihn. Einmalig geht es mit `make update`,
+berechnet und danach Statistik und Downloads erneuert. Er fragt um 1:00 Uhr UTC nach, um 2:30 und 4:00 Uhr nur, wenn
+die Änderungen des Tages vorher noch fehlten, jeweils bis zu 5 Minuten früher oder später. Die Uhrzeiten stehen als
+`FOLLOW_AT` in `.env`, mit mindestens 30 Minuten Abstand, die Stunden zwischen zwei Downloads als `DOWNLOADS_EVERY`.
+Beim Start rechnet der Dienst nur, was noch wartet. `make unfollow` beendet ihn. Einmalig geht es mit `make update`,
 `make process` und `make downloads`.
 
 Die Änderungen kommen voreingestellt einmal am Tag von Geofabrik und umfassen ganz Deutschland. Wer nur einen Teil
@@ -91,7 +93,7 @@ importiert hat, setzt `REPLICATION_SERVER` in `.env` auf die Adresse für dieses
 `https://download.geofabrik.de/europe/germany/berlin/updates`. Sonst sammeln sich fremde Daten an. Die
 importierte Datei darf höchstens etwa drei Monate alt sein, ältere Änderungen gibt es dort nicht mehr.
 
-Scheitert ein Durchgang, folgt nach einer Stunde der nächste Versuch.
+Fehlen die Änderungen auch beim letzten Versuch, kommen sie in der folgenden Nacht mit.
 
 ## Verlauf der Erfassung
 

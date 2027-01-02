@@ -198,6 +198,12 @@ export const LIMITS = {
   ...RESTRICTIONS,
 }
 
+export const moment = (value) => new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+
+/** Stand der OSM-Daten und Zeitpunkt der Kennzahlen aus einer Zeile von api.statistics, leer ohne Kennzahlen. */
+export const dataDates = ({ osm_timestamp: osm, calculated_at: calculated } = {}) =>
+  [osm && `OSM-Datenstand: ${moment(osm)}`, calculated && `Kennzahlen berechnet: ${moment(calculated)}`].filter(Boolean).join(' · ')
+
 export const regionPage = (name) => `region.html?name=${encodeURIComponent(name)}`
 
 /** Alle Regionen mit Namen, Kennzahlen und Grenze. Mit `areas` auch die Zahlen aller Gebiete darin. */

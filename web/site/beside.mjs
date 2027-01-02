@@ -93,6 +93,17 @@ export function keepBeside(map, popup, geometries) {
   return () => (isFixed(popup) ? clear(map, popup) : moved())
 }
 
+/** Verdeckt das Fenster die Stelle mangels Platz, rückt die Karte sie an den linken Rand. Danach passt es daneben. */
+export function showSpot(map, popup) {
+  if (isFixed(popup)) return
+  const frame = map.getContainer().getBoundingClientRect()
+  const box = popup.getElement().getBoundingClientRect()
+  const { x, y } = map.project(popup.getLngLat())
+  const isOver = x > box.left - frame.left && x < box.right - frame.left && y > box.top - frame.top && y < box.bottom - frame.top
+  const free = frame.width - box.width - BAND - 2 * MARGIN
+  if (isOver && free > BAND) map.panBy([x - Math.max(free - EDGE, free / 2), 0], { animate: false })
+}
+
 /** Größe des Fensters mit aufgeklapptem erstem Block: So viel Platz bekommt es von Anfang an. */
 function sizeOf(popup) {
   const node = popup.getElement()

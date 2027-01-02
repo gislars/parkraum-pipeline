@@ -1,7 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import COLORS from './colors.mjs'
 import {
-  $, GERMAN, attribution, background, boundsOf, coverageCell, element, loadRegions, number, regionPage, showTable,
+  $, GERMAN, attribution, background, boundsOf, coverageCell, dataDates, element, loadRegions, number, regionPage, showTable,
 } from './common.mjs'
 
 const COLUMNS = [
@@ -55,9 +55,9 @@ function showMap(regions) {
 
 try {
   const { regions } = await loadRegions()
-  const osm = regions.find((region) => region.osm_timestamp)?.osm_timestamp
+  const dates = dataDates(regions.find((region) => region.calculated_at))
   $('summary').textContent = regions.length
-    ? `Ein Klick auf eine Region öffnet ihre Statistik.${osm ? ` Stand: ${new Date(osm).toLocaleDateString('de-DE')}.` : ''}`
+    ? `Ein Klick auf eine Region öffnet ihre Statistik.${dates && ` ${dates}`}`
     : 'Noch keine Region angelegt.'
   showTable($('head'), $('rows'), COLUMNS, regions, row)
   // Ohne Karte bleibt die Tabelle.

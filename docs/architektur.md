@@ -114,6 +114,11 @@ Kacheln: Dort sind Objekte am Kachelrand zerteilt und bekämen zwei Zahlen. Lüc
 ohne bekannte Anzahl bleiben ohne Zahl. Parkflächen sind in der Zahl der Straße schon enthalten. Die Zahl einer
 eingezeichneten Garage steht nur einmal da, an ihr selbst oder, wenn ihre Ebene aus ist, an der Einfahrt.
 
+Ein ausgewähltes Objekt steht in der Adresse als `objekt=<Ebene>/<Kennung>/<Länge>,<Breite>` (`select()` und
+`openLinked()` in `web/site/app.mjs`). Stellplätze stehen dort mit der Kennung ihres Parkstreifens, freigehaltene Flächen
+ohne: Bei beiden entscheidet die Stelle. Die Linie mit Pfeilen in Zeichenrichtung rechnet `web/site/direction.mjs` aus
+`api.kerb_line` zurück, der Way selbst ist nicht öffentlich.
+
 ## Verlauf der Erfassung
 
 `meta.history` hält je Gebiet und Tag fest, wie viele Kilometer Straßenseite im heutigen Schema, nur im alten oder gar
@@ -165,7 +170,8 @@ Kachel: Tritt sie auch bei einer einzelnen Kachel auf, bricht der Lauf ab.
 Bricht ein Lauf ab, warten die offenen Kacheln weiter. Sperren verhindern zwei gleichzeitige Updates und
 einen Import während einer Berechnung.
 
-`parkraum follow` hält jeden Durchgang in `meta.follow` fest und versucht es nach einem Fehler nach einer Stunde erneut.
+`parkraum follow` hält jeden Durchgang in `meta.follow` fest. Wann es nach Änderungen fragt, steht in
+`schedule.py` ([ADR 0024](adr/0024-taegliche-aenderungen.md)).
 `parkraum health` prüft den Zustand (`health.py`), `parkraum monitor` tut das dauerhaft und meldet ihn nach außen
 ([ADR 0026](adr/0026-monitoring.md)).
 

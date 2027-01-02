@@ -24,7 +24,7 @@ create index on vertex (way_id, ord);
 create index on vertex (node_id);
 analyze vertex;
 
--- Hier endet ein Abschnitt: Kreuzung, Straßenende oder Wechsel von Name, Straßentyp, Fahrtrichtung.
+-- Hier endet eine Kante: Kreuzung, Straßenende oder Wechsel von Name, Straßentyp, Fahrtrichtung.
 create table break_node as
 with way_end as (
     select
@@ -200,7 +200,11 @@ select
     p.node_from,
     p.node_to
 from piece as p
-where p.piece_id not in (select c.piece_id from chain as c);
+where
+    not exists (
+        select 1 from chain as c
+        where c.piece_id = p.piece_id
+    );
 
 insert into break_node (node_id, arms, geom, kind)
 select distinct on (v.node_id)
