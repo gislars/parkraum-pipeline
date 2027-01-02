@@ -13,6 +13,8 @@ Was sich für Nutzer der Daten und der Befehle ändert, Neuestes zuerst. Aufbau 
   erledigte Hinweise zu OSM-Daten, Zustand der Datenbank, ihre aufwendigsten Abfragen und OSM-Daten außerhalb der
   Regionen. Die Datenbank startet dafür beim nächsten `make up` einmal neu
   ([ADR 0041](docs/adr/0041-dashboards-und-hinweise.md)).
+- **Karte:** Der Link zu einer Ansicht öffnet auch das ausgewählte Objekt. Das Fenster nennt die Kennung in OSM, und Pfeile
+  zeigen die Zeichenrichtung des Ways, damit links und rechts erkennbar sind.
 
 ### Geändert
 - **Stellplätze je Straße:** Ein Abschnitt geht weiter, wo zwischen zwei Kreuzungen nur Straßentyp oder Einbahnrichtung
