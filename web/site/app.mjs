@@ -1,7 +1,7 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs'
 import COLORS from './colors.mjs'
 import {
-  $, DASHED, GERMAN, LIMITS, MANAGEMENT, RESTRICTIONS, areaSize, asDialog, attribution, base, boundsOf, coverage, details, element, extent, getJson, items, number, regionPage, replaceContent, source as origin, swatch, titled, within,
+  $, DASHED, GERMAN, LIMITS, MANAGEMENT, RESTRICTIONS, areaSize, asDialog, attribution, base, boundsOf, coverage, dataDates, details, element, extent, getJson, items, number, regionPage, replaceContent, source as origin, swatch, titled, within,
 } from './common.mjs'
 import { keepBeside, markObject, unmarkObject } from './beside.mjs'
 import { BACKGROUNDS, BackgroundControl, DEFAULT, lightAerial } from './background.mjs'
@@ -953,11 +953,14 @@ async function loadPlaces() {
   const url = new URL(items('statistics'))
   url.search = new URLSearchParams({
     limit: LIMIT,
-    properties: 'id,name,admin_level,regions,relation_id',
+    properties: 'id,name,admin_level,regions,relation_id,osm_timestamp,calculated_at',
     transform: 'ST_PointOnSurface',
   })
   const { features } = await getJson(url)
   const rows = features.map((feature) => feature.properties)
+  // Alle Zeilen entstehen im selben Lauf.
+  $('dates').textContent = dataDates(rows[0])
+  $('dates').hidden = !$('dates').textContent
   // Eine Region aus einer Verwaltungsgrenze steht doppelt da, die Grenze hat den besseren Namen.
   const covered = new Set(rows.filter((row) => row.admin_level).flatMap((row) => row.regions))
   for (const { id, name, admin_level: level, regions } of rows) {

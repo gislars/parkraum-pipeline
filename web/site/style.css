@@ -79,6 +79,7 @@ code { display: block; padding: .5rem .6rem; font: 12.5px/1.45 ui-monospace, mon
 #request { max-height: 8.5rem; overflow: auto; }
 .links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: .5rem 0 0; }
 footer { margin-top: 1.6rem; font-size: .85rem; color: var(--muted); }
+#dates { margin: 0 0 .3rem; }
 .maplibregl-popup-content { display: flex; flex-direction: column; max-height: min(40rem, var(--room, 28rem)); padding: 0; color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
 /* Nur der Inhalt scrollt. Das Kreuz steht neben der haftenden Überschrift, nur sie hält ihm Platz frei. */
 .maplibregl-popup-content > :not(button) {
